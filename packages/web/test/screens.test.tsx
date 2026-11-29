@@ -7,7 +7,7 @@ import { App, PausedBanner, WorkspaceSheet } from "../src/App";
 import { type DraftsAnswer, type Me, type Shared, SharedCtx } from "../src/common";
 import { DraftsPage } from "../src/Drafts";
 import { ApprovedText, TrialCopy } from "../src/Item";
-import { LeaveCard, VersionInfo, YouCard } from "../src/Settings";
+import { DashboardLink, LeaveCard, VersionInfo, YouCard } from "../src/Settings";
 import { fakeApi } from "./fake-api";
 
 afterEach(() => {
@@ -309,5 +309,22 @@ describe("the theme (#141)", () => {
       { method: "POST", path: "me/theme", body: { theme: "light" } },
     ]);
     location.hash = "";
+  });
+});
+
+describe("the dashboard link", () => {
+  const as = (role: "admin" | "editor" | "creator"): Me => ({
+    ...base,
+    workspaces: [{ id: "w1", name: "Demo Travel", role, iconUrl: null, shownAs: null }],
+  });
+
+  it("admins and editors get the dashboard link, creators don't", () => {
+    for (const role of ["admin", "editor"] as const) {
+      render(<DashboardLink me={as(role)} />);
+      expect(screen.getByRole("link", { name: "Dashboard" }).getAttribute("href")).toBe("/dashboard/");
+      cleanup();
+    }
+    render(<DashboardLink me={as("creator")} />);
+    expect(screen.queryByRole("link", { name: "Dashboard" })).toBeNull();
   });
 });

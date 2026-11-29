@@ -409,6 +409,17 @@ export function LeaveCard({ me, onLeft }: { me: Me; onLeft: () => void }) {
   );
 }
 
+/** The workspace dashboard is for admins and editors; a creator has nothing there. */
+export function DashboardLink({ me }: { me: Me }) {
+  const role = me.workspaces?.find((w) => w.id === me.workspace?.id)?.role;
+  if (role !== "admin" && role !== "editor") return null;
+  return (
+    <div className="card">
+      <a href="/dashboard/">{t("nav.dashboard")}</a>
+    </div>
+  );
+}
+
 export function SettingsPage({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   const { status, refresh } = useShared();
   const [msg, setMsg] = useState<{ card: string; text: string; ok: boolean } | null>(null);
@@ -523,6 +534,7 @@ export function SettingsPage({ me, onSignOut }: { me: Me; onSignOut: () => void 
         <NotifyGroups me={me} />
       </div>
       {me.connects && <ConnectCard />}
+      <DashboardLink me={me} />
       <TimeZoneCard me={me} />
       <ThemeCard me={me} />
       <MediaStoresCard />
