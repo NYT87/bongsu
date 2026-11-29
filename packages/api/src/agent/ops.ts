@@ -240,6 +240,7 @@ export async function queue(
   });
   const approvals = await latestApprovals(
     c.env.DB,
+    c.caller.workspaceId,
     items.map((i) => i.item_key),
   );
   const platformOf = new Map(
@@ -322,6 +323,7 @@ export async function exportPlan(c: OpCtx, opts: { texts?: boolean } = {}) {
   ).results;
   const approvals = await latestApprovals(
     db,
+    workspaceId,
     items.map((i) => i.item_key),
   );
   const posted = new Map(
@@ -376,7 +378,7 @@ export async function item(c: OpCtx, key: string) {
   if (!i) throw new ApiError(404, `${key} isn't planned`);
   const paths = contentPaths(i, (await workspaceSettings(c.env.DB, c.caller.workspaceId)).mediaFolder);
   const caption = captionText((await readText(c.env.DB, paths.caption)) ?? "");
-  const a = (await latestApprovals(c.env.DB, [key])).get(key);
+  const a = (await latestApprovals(c.env.DB, c.caller.workspaceId, [key])).get(key);
   const due = i.due_at;
   const posted = await getPosted(c.env.DB, key);
   return {
@@ -965,7 +967,7 @@ export async function planUpdate(c: OpCtx, b: Record<string, unknown>) {
     .bind(next.due_at, next.hold, next.options ?? "{}", next.note, c.caller.id, key, nowS(c), c.caller.workspaceId)
     .run();
   const texts = plat ? await setTexts(c, i, plat, b, video) : undefined;
-  const a = (await latestApprovals(c.env.DB, [key])).get(key);
+  const a = (await latestApprovals(c.env.DB, c.caller.workspaceId, [key])).get(key);
   const stillApproved = !!a && a.dueAt !== null && a.dueAt === next.due_at;
   await audit(c, "plan_update", key, {
     from: { due_at: iso(i.due_at), hold: i.hold },

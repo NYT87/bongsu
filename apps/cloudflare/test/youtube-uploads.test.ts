@@ -15,6 +15,7 @@ import { clearPlan, igHappyPath, localToUnix, postedRows, seedReel, serveLinks, 
 describe("YouTube uploads: data", () => {
   it("an approval keeps its texts fingerprint", async () => {
     const base = {
+      workspaceId: "default",
       account: "demo_channel",
       dueAt: 1000,
       captionSha256: "a".repeat(64),
@@ -26,7 +27,7 @@ describe("YouTube uploads: data", () => {
     };
     await addApproval(env.DB, { ...base, key: "yt-with", textsSha256: "f".repeat(64) });
     await addApproval(env.DB, { ...base, key: "yt-without" });
-    const got = await latestApprovals(env.DB, ["yt-with", "yt-without"]);
+    const got = await latestApprovals(env.DB, "default", ["yt-with", "yt-without"]);
     expect(got.get("yt-with")?.textsSha256).toBe("f".repeat(64));
     expect(got.get("yt-without")?.textsSha256).toBeNull();
   });
@@ -99,6 +100,7 @@ async function approveVideo(
 ) {
   await addApproval(env.DB, {
     key: o.key ?? KEY,
+    workspaceId: "default",
     account: "main",
     dueAt: await localToUnix("2026-10-20", o.time ?? "18:00"),
     captionSha256: await sha256Hex(captionText(CAPTION)),
@@ -376,6 +378,7 @@ describe("YouTube uploads: the tick", () => {
       .run();
     await addApproval(env.DB, {
       key: KEY,
+      workspaceId: "default",
       account: "main",
       dueAt,
       captionSha256: await sha256Hex(captionText(CAPTION)),

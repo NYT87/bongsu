@@ -452,16 +452,45 @@ function toApproval(r: ApprovalRow): Approval {
   };
 }
 
-/** The latest approval per key (the last row wins), for the given keys. */
-export async function latestApprovals(db: Db, keys: string[]): Promise<Map<string, Approval>> {
+/** The latest approval per key (the last row wins), for the given keys of one workspace. */
+export async function latestApprovals(db: Db, workspaceId: string, keys: string[]): Promise<Map<string, Approval>> {
   if (!keys.length) return new Map();
   const r = await db
     .prepare(
-      `SELECT a.* FROM approvals a JOIN (SELECT item_key, MAX(id) AS id FROM approvals WHERE item_key IN ${jsonList(db, 1)} GROUP BY item_key) m ON m.id = a.id`,
+      `SELECT a.* FROM approvals a JOIN (SELECT item_key, MAX(id) AS id FROM approvals
+         WHERE workspace_id = ?2 AND item_key IN ${jsonList(db, 1)} GROUP BY item_key) m ON m.id = a.id`,
     )
-    .bind(JSON.stringify(keys))
+    .bind(JSON.stringify(keys), workspaceId)
     .all<ApprovalRow>();
   return new Map(r.results.map((x) => [x.item_key, toApproval(x)]));
+}
+
+/** How latestApprovalsFor keys its answer: a key is only an item within its workspace. */
+export const approvalRef = (workspaceId: string, key: string) => `${workspaceId}\n${key}`;
+
+/** The latest approval of each (workspace, key), for the scheduler's runs across workspaces; keyed by approvalRef. */
+export async function latestApprovalsFor(
+  db: Db,
+  refs: { workspaceId: string; key: string }[],
+): Promise<Map<string, Approval>> {
+  if (!refs.length) return new Map();
+  // the pairs as one JSON parameter (D1 binds at most 100), matched on the ref built the same way in SQL; the
+  // workspaces and keys alone narrow the rows read through approvals_ws_key first
+  const r = await db
+    .prepare(
+      `SELECT a.* FROM approvals a JOIN (SELECT workspace_id, item_key, MAX(id) AS id FROM approvals
+         WHERE workspace_id IN ${jsonList(db, 3)} AND item_key IN ${jsonList(db, 4)}
+           AND workspace_id || CAST(?2 AS TEXT) || item_key IN ${jsonList(db, 1)}
+         GROUP BY workspace_id, item_key) m ON m.id = a.id`,
+    )
+    .bind(
+      JSON.stringify(refs.map((x) => approvalRef(x.workspaceId, x.key))),
+      "\n",
+      JSON.stringify([...new Set(refs.map((x) => x.workspaceId))]),
+      JSON.stringify([...new Set(refs.map((x) => x.key))]),
+    )
+    .all<ApprovalRow & { workspace_id: string }>();
+  return new Map(r.results.map((x) => [approvalRef(x.workspace_id, x.item_key), toApproval(x)]));
 }
 
 /** Where an item stands with its latest approval: one for another time (the item moved) needs approving again. */
@@ -484,6 +513,7 @@ export async function waitingApproval(db: Db, workspaceId: string, now: number):
     .all<{ item_key: string; due_at: number }>();
   const approvals = await latestApprovals(
     db,
+    workspaceId,
     r.results.map((p) => p.item_key),
   );
   return r.results.filter((p) => approvalState(approvals.get(p.item_key), p.due_at) !== "approved").length;
@@ -493,6 +523,8 @@ export async function addApproval(
   db: Db,
   a: {
     key: string;
+    /** The item's workspace: the approval counts only there. */
+    workspaceId: string;
     /** The account the approval is for (the item's; a Shorts comment's channel). */
     account: string;
     dueAt: number | null;
@@ -513,7 +545,7 @@ export async function addApproval(
 ): Promise<void> {
   await db
     .prepare(
-      "INSERT INTO approvals (item_key, due_at, caption_sha, comment_sha, alt_sha, media, approved_at, approved_by, comment2_sha, user_id, account, texts_sha, trial) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+      "INSERT INTO approvals (item_key, due_at, caption_sha, comment_sha, alt_sha, media, approved_at, approved_by, comment2_sha, user_id, account, texts_sha, trial, workspace_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
     )
     .bind(
       a.key,
@@ -529,6 +561,7 @@ export async function addApproval(
       a.account,
       a.textsSha256 ?? null,
       a.trial == null ? null : a.trial ? 1 : 0,
+      a.workspaceId,
     )
     .run();
 }
@@ -538,16 +571,14 @@ export async function addApproval(
 export const isPosted = async (db: Db, key: string) =>
   !!(await db.prepare("SELECT 1 FROM posted WHERE item_key = ?1").bind(key).first());
 
-/** Whether another workspace has, or ever had, an item under this key: planned, approved (an approval names its
- *  account), recorded as posted, or left a job. Keys are shared by every workspace and those rows are looked up by key
+/** Whether another workspace has, or ever had, an item under this key: planned, approved, recorded as posted, or left a job. Keys are shared by every workspace and those rows are looked up by key
  *  alone, so a new item under it would be skipped or refused without a word (#91), or its notes would name the other
  *  workspace's account (#100). The answer says only that the name is taken. */
 export const keyTakenElsewhere = async (db: Db, key: string, workspaceId: string) =>
   !!(await db
     .prepare(
       `SELECT 1 FROM plan_items WHERE item_key = ?1 AND workspace_id != ?3
-       UNION ALL SELECT 1 FROM approvals ap JOIN accounts ac ON ac.id = ap.account
-         WHERE ap.item_key = ?1 AND ac.workspace_id != ?3
+       UNION ALL SELECT 1 FROM approvals WHERE item_key = ?1 AND workspace_id != ?3
        UNION ALL SELECT 1 FROM posted WHERE item_key = ?1 AND workspace_id != ?3
        UNION ALL SELECT 1 FROM jobs WHERE item_key IN (?1, ?2) AND workspace_id != ?3 LIMIT 1`,
     )

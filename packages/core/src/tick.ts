@@ -34,6 +34,7 @@ import {
   SUBREQUESTS_KEPT,
 } from "./constants";
 import {
+  approvalRef,
   contentPaths,
   dbMedia,
   dueItems,
@@ -43,7 +44,7 @@ import {
   isPosted,
   itemDue,
   itemOptions,
-  latestApprovals,
+  latestApprovalsFor,
   pausedState,
   pendingShorts,
   readText,
@@ -486,16 +487,16 @@ async function discover(c: Ctx, a: Account) {
     });
   }
   if (!cands.length) return;
-  const approvals = await latestApprovals(
+  const approvals = await latestApprovalsFor(
     c.env.DB,
-    cands.map((x) => x.key),
+    cands.map((x) => ({ workspaceId: x.workspaceId, key: x.key })),
   ); // only when something is due
   const existing = await c.env.DB.prepare(`SELECT * FROM jobs WHERE item_key IN ${jsonList(c.env.DB, 1)}`)
     .bind(JSON.stringify(cands.map((x) => x.key)))
     .all<JobRow>();
   const byKey = new Map(existing.results.map((j) => [j.item_key, j]));
   for (const cand of cands) {
-    const a = approvals.get(cand.key);
+    const a = approvals.get(approvalRef(cand.workspaceId, cand.key));
     const job = byKey.get(cand.key);
     if (job) {
       const p = JSON.parse(job.payload) as Payload;
@@ -1486,12 +1487,15 @@ async function shortsComments(c: Ctx) {
       .bind(JSON.stringify(keys))
       .all<{ item_key: string; state: string; dry_run: number }>();
     const jobsOf = new Map(known.results.map((r) => [r.item_key, r]));
-    const approvals = await latestApprovals(c.env.DB, keys);
+    const approvals = await latestApprovalsFor(
+      c.env.DB,
+      keys.map((key) => ({ workspaceId: s.workspaceId, key })),
+    );
     // new ones, refused ones whose approval has arrived since, and ones a dry run closed once it's live
     const todo: { r: ShortRow; why: string | null }[] = [];
     for (const r of pending) {
       const job = jobsOf.get(`comment:${r.video_id}`);
-      const why = await shortsVerdict(r, s.id, approvals.get(`comment:${r.video_id}`));
+      const why = await shortsVerdict(r, s.id, approvals.get(approvalRef(s.workspaceId, `comment:${r.video_id}`)));
       const reopens = job?.state === "refused" || (job?.state === "done" && !!job.dry_run && !c.dry);
       if (!job || (reopens && why === null)) todo.push({ r, why });
     }

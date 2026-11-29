@@ -137,6 +137,7 @@ describe("the tick", () => {
     const f = (await own.resolve(`client-b/${mp4(base)}`))!;
     await addApproval(env.DB, {
       key,
+      workspaceId: B,
       account: "b_shop",
       dueAt: await localToUnix("2026-10-20", "18:00"),
       captionSha256: await sha256Hex(caption),
@@ -199,6 +200,7 @@ describe("cleanup", () => {
     const f = (await own.resolve(`client-b/${mp4("short1_d")}`))!;
     await addApproval(env.DB, {
       key,
+      workspaceId: B,
       account: "b_shop",
       dueAt: 1_790_000_000,
       captionSha256: "c",

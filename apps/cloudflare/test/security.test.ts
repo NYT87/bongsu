@@ -201,6 +201,7 @@ describe("Shorts comments need the owner's approval", () => {
     sha256Hex(text).then((sha) =>
       addApproval(env.DB, {
         key: `comment:${video}`,
+        workspaceId: "default",
         account,
         dueAt: 0,
         captionSha256: sha,
