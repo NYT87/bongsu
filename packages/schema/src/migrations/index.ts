@@ -26,6 +26,7 @@ import { steps as alertMail } from "./0029_alert_mail";
 import { steps as userTheme } from "./0030_user_theme";
 import { steps as userDeleted } from "./0031_user_deleted";
 import { steps as approvalWorkspace } from "./0032_approval_workspace";
+import { steps as workspaceKeyIndexes } from "./0033_workspace_key_indexes";
 
 export const MIGRATIONS: Migration[] = [
   {
@@ -62,4 +63,5 @@ export const MIGRATIONS: Migration[] = [
   { name: "0030_user_theme", steps: userTheme },
   { name: "0031_user_deleted", steps: userDeleted },
   { name: "0032_approval_workspace", steps: approvalWorkspace },
+  { name: "0033_workspace_key_indexes", steps: workspaceKeyIndexes },
 ];

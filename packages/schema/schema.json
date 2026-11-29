@@ -344,7 +344,17 @@
           "notNull": true,
           "default": "default"
         }
-      }
+      },
+      "indexes": [
+        {
+          "name": "comment_polls_ws_media",
+          "columns": [
+            "workspace_id",
+            "media_id"
+          ],
+          "unique": true
+        }
+      ]
     },
     "comments": {
       "description": "Comments on published posts, fetched from the platforms: what the app's inbox shows.",
@@ -727,6 +737,14 @@
             "state",
             "due_at"
           ]
+        },
+        {
+          "name": "jobs_ws_key",
+          "columns": [
+            "workspace_id",
+            "item_key"
+          ],
+          "unique": true
         }
       ]
     },
@@ -781,6 +799,7 @@
         {
           "name": "media_cleanup_item",
           "columns": [
+            "workspace_id",
             "item_key"
           ]
         }
@@ -1058,6 +1077,14 @@
             "account",
             "due_at"
           ]
+        },
+        {
+          "name": "plan_items_ws_key",
+          "columns": [
+            "workspace_id",
+            "item_key"
+          ],
+          "unique": true
         }
       ]
     },
@@ -1090,7 +1117,17 @@
           "notNull": true,
           "default": "default"
         }
-      }
+      },
+      "indexes": [
+        {
+          "name": "post_results_ws_key",
+          "columns": [
+            "workspace_id",
+            "item_key"
+          ],
+          "unique": true
+        }
+      ]
     },
     "posted": {
       "description": "What was published: by the scheduler, recorded by hand, or imported.",
@@ -1142,6 +1179,14 @@
             "account",
             "published_at"
           ]
+        },
+        {
+          "name": "posted_ws_key",
+          "columns": [
+            "workspace_id",
+            "item_key"
+          ],
+          "unique": true
         }
       ]
     },
@@ -1371,7 +1416,17 @@
           "notNull": true,
           "default": "default"
         }
-      }
+      },
+      "indexes": [
+        {
+          "name": "shorts_commented_ws_video",
+          "columns": [
+            "workspace_id",
+            "video_id"
+          ],
+          "unique": true
+        }
+      ]
     },
     "shorts_comments": {
       "description": "The Shorts comment list: which video gets which comment, in order.",
@@ -1410,7 +1465,17 @@
           "notNull": true,
           "default": "default"
         }
-      }
+      },
+      "indexes": [
+        {
+          "name": "shorts_comments_ws_video",
+          "columns": [
+            "workspace_id",
+            "video_id"
+          ],
+          "unique": true
+        }
+      ]
     },
     "snapshots": {
       "description": "Daily stats snapshots, as collected.",
@@ -1483,7 +1548,17 @@
           "notNull": true,
           "default": "default"
         }
-      }
+      },
+      "indexes": [
+        {
+          "name": "trial_posts_ws_key",
+          "columns": [
+            "workspace_id",
+            "item_key"
+          ],
+          "unique": true
+        }
+      ]
     },
     "users": {
       "description": "People: the first one owns the instance. Email identifies them; passkeys sign them in.",
@@ -1664,16 +1739,17 @@
       },
       "indexes": [
         {
-          "name": "post_metrics_item",
+          "name": "post_metrics_ws",
           "columns": [
-            "item_key",
+            "workspace_id",
             "taken_at"
           ]
         },
         {
-          "name": "post_metrics_ws",
+          "name": "post_metrics_item",
           "columns": [
             "workspace_id",
+            "item_key",
             "taken_at"
           ]
         }

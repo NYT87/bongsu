@@ -140,6 +140,8 @@ Published posts whose new comments are checked, for 14 days after they went out.
 | `checked_at` | timestamp | no | 0 |  |
 | `workspace_id` | text | no | "default" |  |
 
+Index `comment_polls_ws_media`: (workspace_id, media_id), unique.
+
 ## `comments`
 
 Comments on published posts, fetched from the platforms: what the app's inbox shows.
@@ -269,6 +271,7 @@ One per plan item due to go out: the publishing state machine the tick advances.
 
 Index `jobs_workspace`: (workspace_id, state).
 Index `jobs_state_due`: (state, due_at).
+Index `jobs_ws_key`: (workspace_id, item_key), unique.
 
 ## `locks`
 
@@ -294,7 +297,7 @@ Media moved aside after publishing (to the workspace folder's `_posted/`), or re
 | `workspace_id` | text | yes |  | the workspace of the item; NULL: an older row nothing named |
 
 Primary key: (store, media_id).
-Index `media_cleanup_item`: (item_key).
+Index `media_cleanup_item`: (workspace_id, item_key).
 
 ## `media_store`
 
@@ -422,6 +425,7 @@ The plan: every post to publish, with its time, texts, media and options.
 
 Index `plan_items_workspace_due`: (workspace_id, due_at).
 Index `plan_items_account_due`: (account, due_at).
+Index `plan_items_ws_key`: (workspace_id, item_key), unique.
 
 ## `post_metrics`
 
@@ -445,8 +449,8 @@ The metrics series: one row per sample of a published post's lifetime counts (NU
 | `follows` | int | yes |  | accounts that followed or subscribed because of this post, lifetime (NULL: not reported) |
 | `profile_visits` | int | yes |  | profile visits from this post, lifetime (Instagram; NULL: not reported) |
 
-Index `post_metrics_item`: (item_key, taken_at).
 Index `post_metrics_ws`: (workspace_id, taken_at).
+Index `post_metrics_item`: (workspace_id, item_key, taken_at).
 
 ## `post_results`
 
@@ -460,6 +464,8 @@ The 24 hours result of each published post: the marker that its notification wen
 | `median_views` | real | yes |  | the account's median views over earlier results (NULL: none yet) |
 | `fetched_at` | timestamp | no |  |  |
 | `workspace_id` | text | no | "default" |  |
+
+Index `post_results_ws_key`: (workspace_id, item_key), unique.
 
 ## `posted`
 
@@ -477,6 +483,7 @@ What was published: by the scheduler, recorded by hand, or imported.
 | `workspace_id` | text | no | "default" |  |
 
 Index `posted_account_published`: (account, published_at).
+Index `posted_ws_key`: (workspace_id, item_key), unique.
 
 ## `push_subs`
 
@@ -570,6 +577,8 @@ YouTube videos the Shorts comment was posted on.
 | `at` | timestamp | no | now |  |
 | `workspace_id` | text | no | "default" |  |
 
+Index `shorts_commented_ws_video`: (workspace_id, video_id), unique.
+
 ## `shorts_comments`
 
 The Shorts comment list: which video gets which comment, in order.
@@ -584,6 +593,8 @@ The Shorts comment list: which video gets which comment, in order.
 | `created_at` | timestamp | no | 0 |  |
 | `text` | text | yes |  |  |
 | `workspace_id` | text | no | "default" |  |
+
+Index `shorts_comments_ws_video`: (workspace_id, video_id), unique.
 
 ## `snapshots`
 
@@ -611,6 +622,8 @@ The Trial Reel copies published after their regular Reel.
 | `published_at` | timestamp | yes |  |  |
 | `at` | timestamp | no | now |  |
 | `workspace_id` | text | no | "default" |  |
+
+Index `trial_posts_ws_key`: (workspace_id, item_key), unique.
 
 ## `users`
 
