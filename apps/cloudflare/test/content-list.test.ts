@@ -28,17 +28,17 @@ const approve = (key: string, dueAt: number, account = "demo_travel") =>
     approvedAt: "2026-11-01T00:00:00Z",
     approvedBy: "owner@app",
   });
-const job = (key: string, state: string, updatedAt: number) =>
+const job = (key: string, state: string, updatedAt: number, ws = "default") =>
   env.DB.prepare(
-    "INSERT INTO jobs (item_key, kind, account, due_at, state, payload, created_at, updated_at, workspace_id) VALUES (?1, 'video', 'demo_travel', 1, ?2, '{}', 0, ?3, 'default')",
+    "INSERT INTO jobs (item_key, kind, account, due_at, state, payload, created_at, updated_at, workspace_id) VALUES (?1, 'video', 'demo_travel', 1, ?2, '{}', 0, ?3, ?4)",
   )
-    .bind(key, state, updatedAt)
+    .bind(key, state, updatedAt, ws)
     .run();
-const posted = (key: string, publishedAt: number) =>
+const posted = (key: string, publishedAt: number, ws = "default") =>
   env.DB.prepare(
-    "INSERT INTO posted (item_key, account, source, at, published_at, workspace_id) VALUES (?1, 'demo_travel', 'scheduler', ?2, ?2, 'default')",
+    "INSERT INTO posted (item_key, account, source, at, published_at, workspace_id) VALUES (?1, 'demo_travel', 'scheduler', ?2, ?2, ?3)",
   )
-    .bind(key, publishedAt)
+    .bind(key, publishedAt, ws)
     .run();
 
 async function setRole(userId: string, role: string) {
@@ -150,6 +150,43 @@ describe("the dashboard's content list", () => {
     expect(appr.rows.map((r) => r.key)).toEqual(["reel:T/b"]);
     const appr2 = await contentList(env.DB, "default", t, { show: "approval", limit: 1, cursor: appr.next ?? "" });
     expect([appr2.rows.map((r) => r.key), appr2.next]).toEqual([["reel:T/c"], null]);
+  });
+
+  it("on hold lists unscheduled items too, after the dated ones, and pages through them", async () => {
+    await item("reel:D/undated-b", { due: null, hold: true });
+    await item("reel:D/undated-a", { due: null, hold: true });
+    await item("reel:D/unscheduled", { due: null }); // not held: no filter lists it
+    const r = await get("?show=held");
+    expect(r.json.rows.map((x) => [x.key, x.due, x.due_at])).toEqual([
+      ["reel:D/held", expect.any(String), expect.any(String)],
+      ["reel:D/undated-a", null, null],
+      ["reel:D/undated-b", null, null],
+    ]);
+    const { contentList } = await import("@bongsu/core/content-list");
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await contentList(env.DB, "default", t, { show: "held", limit: 1, cursor });
+      seen.push(...page.rows.map((x) => x.key));
+      cursor = page.next ?? undefined;
+    } while (cursor);
+    expect(seen).toEqual(["reel:D/held", "reel:D/undated-a", "reel:D/undated-b"]);
+    for (const show of ["next", "missed", "approval"])
+      expect(await keys(`?show=${show}`), show).not.toContain("reel:D/unscheduled");
+  });
+
+  it("another workspace's posted or failed row under the same key changes nothing here", async () => {
+    // item keys are shared by every workspace: rows of workspace b under this workspace's keys
+    await posted("reel:D/soon", t, "b");
+    await job("reel:D/later", "failed", t, "b");
+    expect((await get()).json.rows.map((x) => [x.key, x.status])).toEqual([
+      ["reel:D/soon", "needs_approval"],
+      ["reel:D/moved", "needs_approval"],
+      ["reel:D/held", "held"],
+      ["reel:D/later", "approved"],
+    ]);
+    expect(await keys("?show=posted")).toEqual(["reel:D/posted"]);
+    expect(await keys("?show=failed")).toEqual(["reel:D/failed"]);
   });
 
   it("rows link to the item in the creator app, in this workspace", async () => {

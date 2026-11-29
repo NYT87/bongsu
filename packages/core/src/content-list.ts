@@ -15,8 +15,9 @@ export interface ContentRow {
   format: string | null;
   title: string | null;
   name: string;
-  /** Unix seconds: when it was posted (posted), when its job last failed (failed), else when it's due. */
-  at: number;
+  /** Unix seconds: when it was posted (posted), when its job last failed (failed), else when it's due; null: an
+   *  unscheduled item on hold. */
+  at: number | null;
   status: ContentStatus;
 }
 
@@ -37,10 +38,12 @@ export function itemStatus(
 
 // Each filter: the time it lists by, what it keeps, its order, and whether it reads `now` (?7).
 const AT_DUE = "p.due_at";
+/** Where an unscheduled held item sorts: after every real time (the year 9999), so the cursor never meets a NULL. */
+const UNDATED = 253402300799;
 const FILTERS: Record<ContentShow, { at: string; where: string; desc: boolean; now: boolean }> = {
   next: { at: AT_DUE, where: "x.item_key IS NULL AND p.due_at >= ?7", desc: false, now: true },
   approval: { at: AT_DUE, where: "x.item_key IS NULL AND p.due_at >= ?7 AND p.hold = 0", desc: false, now: true },
-  held: { at: AT_DUE, where: "x.item_key IS NULL AND p.hold <> 0 AND p.due_at IS NOT NULL", desc: false, now: false },
+  held: { at: `COALESCE(p.due_at, ${UNDATED})`, where: "x.item_key IS NULL AND p.hold <> 0", desc: false, now: false },
   missed: {
     at: AT_DUE,
     where: "x.item_key IS NULL AND p.hold = 0 AND p.due_at < ?7 AND (j.state IS NULL OR j.state <> 'failed')",
@@ -80,12 +83,12 @@ export async function contentList(
     after = { at: Number(m[1]), key: m[2] };
   }
   const [cmp, dir] = f.desc ? ["<", "DESC"] : [">", "ASC"];
-  // posted and jobs are keyed by item_key alone, as everywhere else (data.ts)
+  // item keys are shared by every workspace: another workspace's posted or job row must not colour a status here
   const sql = `SELECT p.item_key, p.account, a.platform, p.format, p.title, p.name, p.hold, p.due_at,
       x.item_key AS posted_key, j.state AS job_state, ${f.at} AS at
     FROM plan_items p
-    LEFT JOIN posted x ON x.item_key = p.item_key
-    LEFT JOIN jobs j ON j.item_key = p.item_key
+    LEFT JOIN posted x ON x.item_key = p.item_key AND x.workspace_id = p.workspace_id
+    LEFT JOIN jobs j ON j.item_key = p.item_key AND j.workspace_id = p.workspace_id
     LEFT JOIN accounts a ON a.id = p.account AND a.workspace_id = p.workspace_id
     WHERE p.workspace_id = ?1 AND ${f.where}
       AND (CAST(?2 AS TEXT) IS NULL OR p.account = ?2)
@@ -129,7 +132,7 @@ export async function contentList(
         format: r.format,
         title: r.title,
         name: r.name,
-        at: Number(r.at),
+        at: Number(r.at) === UNDATED ? null : Number(r.at),
         status,
       });
     }
@@ -139,5 +142,5 @@ export async function contentList(
   }
   const rows = out.slice(0, limit);
   const last = rows[rows.length - 1];
-  return { rows, next: out.length > limit && last ? `${last.at}:${last.key}` : null };
+  return { rows, next: out.length > limit && last ? `${last.at ?? UNDATED}:${last.key}` : null };
 }
