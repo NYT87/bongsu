@@ -3,7 +3,17 @@
 import { startAuthentication } from "@simplewebauthn/browser";
 import { useEffect, useMemo, useState } from "react";
 import { api, type NoteGroup, type NotifyPrefs, notifyPrefs, setNotifyPref } from "./api";
-import { BRAND, ConfirmButton, cachePrune, LegalLinks, type Me, Switch, useLoad, useShared } from "./common";
+import {
+  BRAND,
+  ConfirmButton,
+  cachePrune,
+  canDashboard,
+  LegalLinks,
+  type Me,
+  Switch,
+  useLoad,
+  useShared,
+} from "./common";
 import { type Key, t } from "./i18n";
 import { applyTheme, type ThemeChoice } from "./theme";
 
@@ -409,6 +419,19 @@ export function LeaveCard({ me, onLeft }: { me: Me; onLeft: () => void }) {
   );
 }
 
+/** On a phone the dashboard's link is here; a wide screen also has it in the side menu (App.tsx). */
+function DashboardLink({ me }: { me: Me }) {
+  if (!canDashboard(me)) return null;
+  return (
+    <div className="card">
+      <h2>{t("settings.dashboard")}</h2>
+      <a className="link" href="/dashboard/">
+        {t("nav.dashboard")}
+      </a>
+    </div>
+  );
+}
+
 export function SettingsPage({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   const { status, refresh } = useShared();
   const [msg, setMsg] = useState<{ card: string; text: string; ok: boolean } | null>(null);
@@ -523,6 +546,7 @@ export function SettingsPage({ me, onSignOut }: { me: Me; onSignOut: () => void 
         <NotifyGroups me={me} />
       </div>
       {me.connects && <ConnectCard />}
+      <DashboardLink me={me} />
       <TimeZoneCard me={me} />
       <ThemeCard me={me} />
       <MediaStoresCard />

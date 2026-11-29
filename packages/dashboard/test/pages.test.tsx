@@ -460,6 +460,20 @@ describe("the admin dashboard", () => {
     expect(location.pathname).toBe("/dashboard/admin/apps");
   });
 
+  it("Creator view opens the app in this workspace", async () => {
+    fakeApi(routes({}));
+    open("");
+    await heading("Overview");
+    expect(within(sidebar()).getByRole("link", { name: "Creator view" }).getAttribute("href")).toBe("/?w=w1");
+  });
+
+  it("has no Creator view link for an instance admin in no workspace", async () => {
+    fakeApi(routes({ instanceAdmin: true, noWorkspace: true, workspace: null, workspaces: [], role: null }));
+    open("");
+    await heading("Workspaces");
+    expect(within(sidebar()).queryByRole("link", { name: "Creator view" })).toBeNull();
+  });
+
   it("is where an instance admin in no workspace is, with their devices", async () => {
     fakeApi(routes({ instanceAdmin: true, noWorkspace: true, workspace: null, workspaces: [], role: null }));
     open("");
@@ -1277,7 +1291,9 @@ describe("Content", () => {
     fakeApi(routes(() => page([])));
     open("content");
     await screen.findByText(/^Nothing next to be posted/);
-    expect(screen.getByRole("link", { name: "Creator view" }).getAttribute("href")).toBe("/?w=w1");
+    expect(within(screen.getByRole("main")).getByRole("link", { name: "Creator view" }).getAttribute("href")).toBe(
+      "/?w=w1",
+    );
   });
 
   it("each filter's empty list says so in its own words", async () => {

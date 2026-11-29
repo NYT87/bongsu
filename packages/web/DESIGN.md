@@ -290,6 +290,12 @@ bar (96px plus the safe area; 210px when the approve bar is showing).
   Resume link. Top bar and banner stick together as one block.
 - **Bottom tab bar:** fixed; five tabs in order of use (Today, Calendar, Queue, Drafts, Stats), each a 24px icon over a
   12px label, about 76px wide. Queue and Drafts carry an amber count badge (items needing approval, open drafts).
+- **Wide screen (1024px and up):** the tab bar becomes a 220px side menu on the left (icon beside a 15px label), with
+  a **Dashboard** entry at its foot for admins and editors (on a phone that link is a Settings card instead). The
+  workspace picker stays in the header. The column widens to 1200px with 32px gutters; the workspace sheet sits centred
+  as a dialog; the Calendar shows the chosen day's list beside the month, and its cells name up to three posts (13px,
+  up to two lines, each with its channel dot) in place of the dots. The approve bar keeps the side menu beside it.
+  Below 1024px nothing changes.
 - **Approve bar:** on an item that can be approved, a card-coloured bar fixed to the bottom repeats the target and holds
   the full-width Approve button, in the thumb zone. While it shows, the tab bar is hidden so no tab sits next to Approve.
 - **Rhythm:** a 4/8/12/16px scale. Rows stack with 8px gaps; more space above a heading (18–22px) than below (8px).

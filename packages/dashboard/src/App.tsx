@@ -292,6 +292,12 @@ function Shell({
             )}
           </nav>
         )}
+        {/* a plain link to the same workspace in the app; the address is core/notify.ts withWorkspace's shape */}
+        {state.workspace && (
+          <nav className="nav dash-switch" aria-label="Creator app">
+            <a href={`/?w=${encodeURIComponent(state.workspace.id)}`}>Creator view</a>
+          </nav>
+        )}
         {/* Who is signed in, and the way out: an icon button with its name for screen readers and as a tooltip. */}
         <div className="user">
           <a

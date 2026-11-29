@@ -4,7 +4,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App, PausedBanner, WorkspaceSheet } from "../src/App";
-import { type DraftsAnswer, type Me, type Shared, SharedCtx } from "../src/common";
+import { type DraftsAnswer, type Me, type Shared, SharedCtx, zoneToday } from "../src/common";
 import { DraftsPage } from "../src/Drafts";
 import { ApprovedText, TrialCopy } from "../src/Item";
 import { LeaveCard, VersionInfo, YouCard } from "../src/Settings";
@@ -309,5 +309,103 @@ describe("the theme (#141)", () => {
       { method: "POST", path: "me/theme", body: { theme: "light" } },
     ]);
     location.hash = "";
+  });
+});
+
+describe("the dashboard link", () => {
+  const as = (role: "admin" | "editor" | "creator"): Me => ({
+    ...base,
+    workspaces: [{ id: "w1", name: "Demo Travel", role, iconUrl: null, shownAs: null }],
+  });
+  const app = async (role: "admin" | "editor" | "creator", hash: string) => {
+    location.hash = hash;
+    fakeApi({ "GET me": { body: as(role) } });
+    render(<App />);
+    return screen.findByRole("navigation", { name: "Sections" });
+  };
+  afterEach(() => {
+    location.hash = "";
+  });
+
+  it("admins and editors get it in Settings, creators don't", async () => {
+    for (const role of ["admin", "editor"] as const) {
+      await app(role, "#/settings");
+      const card = screen.getByRole("heading", { name: "Workspace dashboard" }).closest(".card") as HTMLElement;
+      expect(within(card).getByRole("link", { name: "Dashboard" }).getAttribute("href")).toBe("/dashboard/");
+      cleanup();
+    }
+    await app("creator", "#/settings");
+    expect(screen.queryByRole("heading", { name: "Workspace dashboard" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Dashboard" })).toBeNull();
+  });
+
+  // happy-dom applies no media queries: the class is what the CSS hides below the breakpoint (styles.test.ts)
+  it("the dashboard link sits in the side menu", async () => {
+    const nav = await app("admin", "#/");
+    const link = within(nav).getByRole("link", { name: "Dashboard" });
+    expect(link.getAttribute("href")).toBe("/dashboard/");
+    expect(link.classList.contains("side-only")).toBe(true);
+    cleanup();
+    expect(within(await app("creator", "#/")).queryByRole("link", { name: "Dashboard" })).toBeNull();
+  });
+});
+
+describe("the calendar", () => {
+  afterEach(() => {
+    location.hash = "";
+  });
+
+  it("the calendar's cells name their posts", async () => {
+    location.hash = "#/calendar";
+    const today = zoneToday();
+    fakeApi({
+      "GET me": { body: base },
+      [`GET calendar?month=${today.slice(0, 7)}`]: {
+        body: {
+          events: [
+            {
+              date: today,
+              time: "09:00",
+              platform: "instagram",
+              format: "reel",
+              label: "Reel",
+              title: "Harbour at dawn",
+              status: "approved",
+              key: "demo_travel:r1",
+              account: "demo_travel",
+            },
+          ],
+          warnings: [],
+        },
+      },
+    });
+    render(<App />);
+    const cell = await screen.findByRole("button", { name: /, today:/, pressed: true });
+    await waitFor(() => expect(cell.querySelector(".cal-name")?.textContent).toBe("Harbour at dawn"));
+    expect(cell.querySelector(".cal-name.muted")).toBeNull();
+  });
+
+  it("a day with more than three posts says how many more", async () => {
+    location.hash = "#/calendar";
+    const today = zoneToday();
+    const event = (i: number) => ({
+      date: today,
+      time: `0${i}:00`,
+      platform: "instagram",
+      format: "reel",
+      label: "Reel",
+      title: `Post ${i}`,
+      status: "approved",
+      key: `demo_travel:r${i}`,
+      account: "demo_travel",
+    });
+    fakeApi({
+      "GET me": { body: base },
+      [`GET calendar?month=${today.slice(0, 7)}`]: { body: { events: [1, 2, 3, 4].map(event), warnings: [] } },
+    });
+    render(<App />);
+    const cell = await screen.findByRole("button", { name: /, today:/, pressed: true });
+    await waitFor(() => expect(cell.querySelectorAll(".cal-name").length).toBe(4));
+    expect(cell.querySelector(".cal-name.muted")?.textContent).toBe("+1");
   });
 });
