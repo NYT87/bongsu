@@ -382,6 +382,12 @@ export const useShared = () => useContext(SharedCtx)!;
 
 export const MeCtx = createContext<Me | null>(null);
 
+/** The workspace dashboard is for admins and editors; a creator has nothing there. */
+export const canDashboard = (me: Me) => {
+  const role = me.workspaces?.find((w) => w.id === me.workspace?.id)?.role;
+  return role === "admin" || role === "editor";
+};
+
 /** True once /app-api/me says the workspace has no active account: every list shows the setup note instead. */
 export const useNoAccounts = () => useContext(MeCtx)?.accounts === 0;
 
@@ -475,6 +481,14 @@ export const ICON = {
     <>
       <circle cx="12" cy="12" r="3" />
       <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+    </>,
+  ),
+  dashboard: svg(
+    <>
+      <rect x="3" y="3" width="7" height="9" rx="1" />
+      <rect x="14" y="3" width="7" height="5" rx="1" />
+      <rect x="14" y="12" width="7" height="9" rx="1" />
+      <rect x="3" y="16" width="7" height="5" rx="1" />
     </>,
   ),
   check: svg(<path d="M20 6 9 17l-5-5" />, 20),

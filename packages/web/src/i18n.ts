@@ -142,6 +142,7 @@ export const en = {
     "Notifications are blocked for this site on this device. {steps}{brave} Then tap the button again.",
   "settings.thisDevice": "This device",
   "nav.dashboard": "Dashboard",
+  "settings.dashboard": "Workspace dashboard",
   "settings.leaveLabel": "Leave {name}",
   "settings.leaveConfirm": "Leave {name}?",
   "settings.leaveDetail": "You stop seeing its posts and notifications at once. An admin can invite you again.",

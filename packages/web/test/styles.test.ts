@@ -12,4 +12,24 @@ describe("styles", () => {
     expect(row).toBeGreaterThan(-1);
     expect(css.slice(row, css.indexOf("}", row))).toMatch(/display:\s*flex/);
   });
+
+  // happy-dom evaluates no media queries, so this reads the wide-screen block itself (screens.test.tsx checks the markup)
+  it("the desktop breakpoint turns the tabs into a side menu", () => {
+    const start = css.indexOf("@media (min-width: 1024px) {");
+    expect(start).toBeGreaterThan(-1);
+    const wide = css.slice(start);
+    const rule = (selector: string) => {
+      const i = wide.indexOf(`\n  ${selector} {`);
+      expect(i, selector).toBeGreaterThan(-1);
+      return wide.slice(i, wide.indexOf("}", i));
+    };
+    expect(rule("nav")).toMatch(/flex-direction:\s*column/);
+    expect(rule("main")).toMatch(/max-width:\s*1200px/);
+    expect(rule("dialog.sheet")).toMatch(/margin:\s*auto;/); // centred; the 720px cap is the phone rule's
+    expect(rule("nav a.side-only")).toMatch(/display:\s*flex/);
+    expect(rule(".cal-name")).toMatch(/display:\s*block/);
+    // below the breakpoint the side menu's extra entry and the cells' names stay hidden
+    const narrow = css.slice(0, start);
+    expect(narrow).toMatch(/\n\.side-only,\n\.cal-name \{\n {2}display: none;/);
+  });
 });

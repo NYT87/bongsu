@@ -73,6 +73,9 @@ export const statusTone = (s: string) =>
         ? "bad"
         : "";
 
+/** A YouTube row is the video itself, read from YouTube; a planned one is named the app's way. */
+const eventTitle = (e: CalEvent) => (external(e) ? e.title.replace(/^Short · /, "") : nice(e.title));
+
 const waitingEvent = (e: CalEvent) => e.status === "not approved" || e.status === "re-approve";
 
 /** A day's events, posted or pending: every row opens its page in the app (an item, or a YouTube video's page); the
@@ -92,7 +95,7 @@ export function EventList({ events, empty }: { events: CalEvent[]; empty?: strin
             : t("calendar.noTime");
         // YouTube rows are the videos themselves (public / going public), read from YouTube; they need no approval here.
         const yt = external(e);
-        const title = yt ? e.title.replace(/^Short · /, "") : nice(e.title);
+        const title = eventTitle(e);
         const status = { tone: statusTone(e.status) as Tone, word: statusWord(e.status) };
         const href = e.key
           ? `#/item/${encodeURIComponent(e.key)}`
@@ -190,41 +193,53 @@ export function CalendarPage() {
       </div>
       {stale && <Stale msg={stale} at={at} onRetry={reload} />}
       {error && <ErrorNote msg={error} onRetry={reload} />}
-      <div className="cal" role="group" aria-label={t("calendar.pickDay", { month: label })}>
-        {WEEKDAYS.map((d) => (
-          <div key={d} className="cal-head small muted" aria-hidden="true">
-            {t(d)}
-          </div>
-        ))}
-        {cells.map((d, i) => {
-          if (d === null) return <div key={i} className="cal-cell empty" aria-hidden="true" />;
-          const ev = byDay.get(d) ?? [];
-          const waiting = ev.filter(waitingEvent).length;
-          const kinds = [...new Map(ev.map((e) => [channelKey(e), e])).values()].map(
-            (c) => [c, ev.filter((e) => channelKey(e) === channelKey(c)).length] as const,
-          );
-          const name = `${long(d)}${d === today ? t("calendar.todaySuffix") : ""}: ${ev.length ? kinds.map(([c, n]) => `${n} ${channelLabel(c)}`).join(", ") : t("calendar.nothing")}${waiting ? t("calendar.cellWaiting", { n: waiting }) : ""}`;
-          return (
-            <button
-              key={d}
-              className={`cal-cell${d === today ? " today" : ""}${d === day ? " sel" : ""}`}
-              onClick={() => setDay(d)}
-              aria-label={name}
-              aria-pressed={d === day}
-              aria-current={d === today ? "date" : undefined}
-            >
-              <span className="cal-num">{Number(d.slice(8))}</span>
-              <span className="cal-dots">
-                {ev.slice(0, 6).map((e, k) => (
-                  <i key={k} className={`${dotClass(e)}${waitingEvent(e) ? " ring" : ""}`} />
+      <div className="cal-wide">
+        <div className="cal" role="group" aria-label={t("calendar.pickDay", { month: label })}>
+          {WEEKDAYS.map((d) => (
+            <div key={d} className="cal-head small muted" aria-hidden="true">
+              {t(d)}
+            </div>
+          ))}
+          {cells.map((d, i) => {
+            if (d === null) return <div key={i} className="cal-cell empty" aria-hidden="true" />;
+            const ev = byDay.get(d) ?? [];
+            const waiting = ev.filter(waitingEvent).length;
+            const kinds = [...new Map(ev.map((e) => [channelKey(e), e])).values()].map(
+              (c) => [c, ev.filter((e) => channelKey(e) === channelKey(c)).length] as const,
+            );
+            const name = `${long(d)}${d === today ? t("calendar.todaySuffix") : ""}: ${ev.length ? kinds.map(([c, n]) => `${n} ${channelLabel(c)}`).join(", ") : t("calendar.nothing")}${waiting ? t("calendar.cellWaiting", { n: waiting }) : ""}`;
+            return (
+              <button
+                key={d}
+                className={`cal-cell${d === today ? " today" : ""}${d === day ? " sel" : ""}`}
+                onClick={() => setDay(d)}
+                aria-label={name}
+                aria-pressed={d === day}
+                aria-current={d === today ? "date" : undefined}
+              >
+                <span className="cal-num">{Number(d.slice(8))}</span>
+                <span className="cal-dots">
+                  {ev.slice(0, 6).map((e, k) => (
+                    <i key={k} className={`${dotClass(e)}${waitingEvent(e) ? " ring" : ""}`} />
+                  ))}
+                </span>
+                {/* wide screens name the posts (the button's label already lists them for a screen reader) */}
+                {ev.slice(0, 3).map((e, k) => (
+                  <span key={k} className="cal-name">
+                    <i className={`${dotClass(e)}${waitingEvent(e) ? " ring" : ""}`} />
+                    {eventTitle(e)}
+                  </span>
                 ))}
-              </span>
-            </button>
-          );
-        })}
+                {ev.length > 3 && <span className="cal-name muted">+{ev.length - 3}</span>}
+              </button>
+            );
+          })}
+        </div>
+        <div className="cal-day">
+          <h3>{long(day)}</h3>
+          {!data ? <p className="muted">{t("common.loading")}</p> : <EventList events={list} />}
+        </div>
       </div>
-      <h3>{long(day)}</h3>
-      {!data ? <p className="muted">{t("common.loading")}</p> : <EventList events={list} />}
       {data?.warnings.map((w) => (
         <p key={w} className="notice warn small">
           {w}

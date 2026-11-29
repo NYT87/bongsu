@@ -3,7 +3,17 @@
 import { startAuthentication } from "@simplewebauthn/browser";
 import { useEffect, useMemo, useState } from "react";
 import { api, type NoteGroup, type NotifyPrefs, notifyPrefs, setNotifyPref } from "./api";
-import { BRAND, ConfirmButton, cachePrune, LegalLinks, type Me, Switch, useLoad, useShared } from "./common";
+import {
+  BRAND,
+  ConfirmButton,
+  cachePrune,
+  canDashboard,
+  LegalLinks,
+  type Me,
+  Switch,
+  useLoad,
+  useShared,
+} from "./common";
 import { type Key, t } from "./i18n";
 import { applyTheme, type ThemeChoice } from "./theme";
 
@@ -409,13 +419,15 @@ export function LeaveCard({ me, onLeft }: { me: Me; onLeft: () => void }) {
   );
 }
 
-/** The workspace dashboard is for admins and editors; a creator has nothing there. */
-export function DashboardLink({ me }: { me: Me }) {
-  const role = me.workspaces?.find((w) => w.id === me.workspace?.id)?.role;
-  if (role !== "admin" && role !== "editor") return null;
+/** On a phone the dashboard's link is here; a wide screen also has it in the side menu (App.tsx). */
+function DashboardLink({ me }: { me: Me }) {
+  if (!canDashboard(me)) return null;
   return (
     <div className="card">
-      <a href="/dashboard/">{t("nav.dashboard")}</a>
+      <h2>{t("settings.dashboard")}</h2>
+      <a className="link" href="/dashboard/">
+        {t("nav.dashboard")}
+      </a>
     </div>
   );
 }
