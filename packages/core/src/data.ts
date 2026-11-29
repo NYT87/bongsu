@@ -474,13 +474,21 @@ export async function latestApprovalsFor(
   refs: { workspaceId: string; key: string }[],
 ): Promise<Map<string, Approval>> {
   if (!refs.length) return new Map();
-  // the pairs as one JSON parameter (D1 binds at most 100), matched on the ref built the same way in SQL
+  // the pairs as one JSON parameter (D1 binds at most 100), matched on the ref built the same way in SQL; the
+  // workspaces and keys alone narrow the rows read through approvals_ws_key first
   const r = await db
     .prepare(
       `SELECT a.* FROM approvals a JOIN (SELECT workspace_id, item_key, MAX(id) AS id FROM approvals
-         WHERE workspace_id || CAST(?2 AS TEXT) || item_key IN ${jsonList(db, 1)} GROUP BY workspace_id, item_key) m ON m.id = a.id`,
+         WHERE workspace_id IN ${jsonList(db, 3)} AND item_key IN ${jsonList(db, 4)}
+           AND workspace_id || CAST(?2 AS TEXT) || item_key IN ${jsonList(db, 1)}
+         GROUP BY workspace_id, item_key) m ON m.id = a.id`,
     )
-    .bind(JSON.stringify(refs.map((x) => approvalRef(x.workspaceId, x.key))), "\n")
+    .bind(
+      JSON.stringify(refs.map((x) => approvalRef(x.workspaceId, x.key))),
+      "\n",
+      JSON.stringify([...new Set(refs.map((x) => x.workspaceId))]),
+      JSON.stringify([...new Set(refs.map((x) => x.key))]),
+    )
     .all<ApprovalRow & { workspace_id: string }>();
   return new Map(r.results.map((x) => [approvalRef(x.workspace_id, x.item_key), toApproval(x)]));
 }
