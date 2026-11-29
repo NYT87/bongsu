@@ -1,7 +1,7 @@
 // Content: the workspace's posts, read-only, opening on what's next to be posted. Each row opens in the app, where the
 // texts are edited and approved. The filters live in the address, so a view can be bookmarked or shared.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { Card, Field, Loading, Page, Pill } from "../ui";
 import type { Props } from "./common";
@@ -49,24 +49,28 @@ export function Content({ state }: Props) {
   const [platform, setPlatform] = useState(() => param("platform"));
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [accounts, setAccounts] = useState<{ id: string; platform: string }[]>([]);
+  const [accounts, setAccounts] = useState<{ id: string; platform: string; name: string }[]>([]);
   useEffect(() => {
-    api<{ accounts: { id: string; platform: string }[] }>("accounts")
+    api<{ accounts: { id: string; platform: string; name: string }[] }>("accounts")
       .then((r) => setAccounts(r.accounts))
       .catch(() => {});
   }, []);
 
   const filters = () => new URLSearchParams({ show, ...(account && { account }), ...(platform && { platform }) });
+  // only the newest request may answer: a slow earlier one (another filter, an older page) is dropped
+  const latest = useRef(0);
   const load = useCallback(
     (cursor?: string) => {
+      const mine = ++latest.current;
       const q = filters();
       if (cursor) q.set("cursor", cursor);
       return api<Answer>(`content?${q}`)
         .then((r) => {
+          if (mine !== latest.current) return;
           setAnswer((old) => (cursor && old ? { rows: [...old.rows, ...r.rows], next: r.next } : r));
           setError(null);
         })
-        .catch((e: Error) => setError(e.message));
+        .catch((e: Error) => mine === latest.current && setError(e.message));
     },
     [show, account, platform],
   );
@@ -100,7 +104,7 @@ export function Content({ state }: Props) {
           {select("Show", show, setShow, SHOW)}
           {select("Account", account, setAccount, [
             ["", "All accounts"],
-            ...accounts.map((a): [string, string] => [a.id, a.id]),
+            ...accounts.map((a): [string, string] => [a.id, a.name]),
           ])}
           {select("Platform", platform, setPlatform, [
             ["", "All platforms"],
@@ -147,6 +151,14 @@ export function Content({ state }: Props) {
                 </tbody>
               </table>
             </div>
+            {error && (
+              <p className="error" role="alert">
+                {error}{" "}
+                <button type="button" onClick={() => load(answer.next ?? undefined)}>
+                  Try again
+                </button>
+              </p>
+            )}
             {answer.next && (
               <div className="actions">
                 <button type="button" onClick={() => load(answer.next ?? undefined)}>

@@ -1280,6 +1280,58 @@ describe("Content", () => {
     expect(screen.getByRole("link", { name: "Creator view" }).getAttribute("href")).toBe("/?w=w1");
   });
 
+  it("names the accounts, not their ids", async () => {
+    fakeApi(routes(() => page([row("a")])));
+    open("content");
+    await screen.findByText("Title a");
+    const opt = within(screen.getByLabelText("Account")).getByRole("option", { name: "Demo Running" });
+    expect((opt as HTMLOptionElement).value).toBe("demo_running");
+  });
+
+  it("shows a failed show more, and retries it", async () => {
+    let fail = true;
+    const calls = fakeApi({
+      "GET state": () => ({ body: state() }),
+      "GET accounts": () => ({ body: accounts }),
+      "GET content?show=next": () => ({ body: page([row("a")], "c1") }),
+      "GET content?show=next&cursor=c1": () =>
+        fail ? { status: 500, body: { error: "Boom" } } : { body: page([row("b")]) },
+    });
+    open("content");
+    await screen.findByText("Title a");
+    await userEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Boom");
+    expect(screen.getByText("Title a")).toBeTruthy();
+    fail = false;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByText("Title b");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(calls.filter((c) => c.path.endsWith("cursor=c1")).length).toBe(2);
+  });
+
+  it("drops a slow answer to an earlier filter", async () => {
+    let release: () => void = () => {};
+    const slow = new Promise<void>((r) => {
+      release = r;
+    });
+    fakeApi({
+      "GET state": () => ({ body: state() }),
+      "GET accounts": () => ({ body: accounts }),
+      "GET content?show=next": async () => {
+        await slow;
+        return { body: page([row("old")]) };
+      },
+      "GET content?show=missed": () => ({ body: page([row("new")]) }),
+    });
+    open("content");
+    await userEvent.selectOptions(await screen.findByLabelText("Show"), "Missed");
+    await screen.findByText("Title new");
+    release();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText("Title old")).toBeNull();
+    expect(screen.getByText("Title new")).toBeTruthy();
+  });
+
   it("has no accessibility problems", async () => {
     fakeApi(routes(() => page([row("a", { status: "failed" })])));
     open("content");
