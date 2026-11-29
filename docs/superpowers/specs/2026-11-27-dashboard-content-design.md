@@ -1,5 +1,8 @@
 # Content in the dashboard: the app's screens for admins and editors
 
+> Superseded on 2026-11-29 by `2026-11-29-desktop-creator-view-design.md`: phases 3–5 were dropped for a content list in
+> the dashboard and links to the app, and the dashboard's mount of the app's content routes was removed.
+
 Status: approved by the owner on 2026-11-27. Issue #145, refs #58.
 
 ## Intent
