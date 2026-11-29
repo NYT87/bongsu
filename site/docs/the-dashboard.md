@@ -8,9 +8,10 @@ older than 10 minutes. While the instance is in dry run, an amber banner says "D
 
 ![The overview](assets/app/overview-light.png)
 
-The sidebar lists, in order: Overview, Connections, Accounts, Videos, Devices & passkeys, Keys & tokens, Members, Audit
+The sidebar lists, in order: Overview, Content, Connections, Accounts, Videos, Devices & passkeys, Keys & tokens, Members, Audit
 and Settings. An instance admin also has an **Admin dashboard** link at the bottom of the sidebar: the instance's own
-pages (Workspaces, Media, OAuth apps and Audit), with a link back to the workspace. This guide follows the sidebar, with the
+pages (Workspaces, Media, OAuth apps and Audit), with a link back to the workspace. Above your name, **Creator view** opens the [app](the-app.md) in the workspace you are
+looking at, for admins and editors in a workspace. This guide follows the sidebar, with the
 admin dashboard's pages at the end of their topics.
 
 ## People and roles
@@ -45,6 +46,20 @@ steps can each be done later from their own page: your time zone and daily diges
 media live, an account to connect, and the device you approve on. The OAuth apps and the media stores are the
 instance's: a workspace admin who isn't an instance admin sees those two steps without a button, for the instance admin
 to do. A last card, **Then: dry run, and going live**, points to Settings.
+
+## Content
+
+What the workspace has planned or posted, across every account and platform, in one list for admins and editors. It is
+for seeing what is coming and finding a post; it is read-only, so editing, approving, holding and changing the date
+happen in the [app](the-app.md). Each row shows **When** (in your zone), **Account**, **Type**, **Title** and a
+**Status**; the title opens that post in the app, in this workspace. A draft opens the app's Drafts.
+
+**Show** picks the list: **Next to be posted** (the default: not yet posted, soonest first, on hold and unapproved
+included), **Needs approval**, **On hold**, **Missed** (its time passed and it was never posted, held or failed),
+**Failed**, **Posted** and **Drafts**. **Account** and **Platform** narrow it. The choices are kept in the address, so a
+view can be bookmarked. The list shows 50 rows at a time; **Show more** loads the next ones.
+
+![Content](assets/app/content-light.png)
 
 ## Connections
 
