@@ -303,6 +303,11 @@ button.ws-token[aria-expanded="true"] {
   padding-top: 8px;
   border-top: 1px solid var(--line);
 }
+.dash-switch + .dash-switch {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
 .sidebar .dash-switch + .user {
   margin-top: 8px;
 }

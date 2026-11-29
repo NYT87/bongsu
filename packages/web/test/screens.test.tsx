@@ -351,6 +351,10 @@ describe("the dashboard link", () => {
 });
 
 describe("the calendar", () => {
+  afterEach(() => {
+    location.hash = "";
+  });
+
   it("the calendar's cells name their posts", async () => {
     location.hash = "#/calendar";
     const today = zoneToday();
@@ -378,6 +382,30 @@ describe("the calendar", () => {
     render(<App />);
     const cell = await screen.findByRole("button", { name: /, today:/, pressed: true });
     await waitFor(() => expect(cell.querySelector(".cal-name")?.textContent).toBe("Harbour at dawn"));
-    location.hash = "";
+    expect(cell.querySelector(".cal-name.muted")).toBeNull();
+  });
+
+  it("a day with more than three posts says how many more", async () => {
+    location.hash = "#/calendar";
+    const today = zoneToday();
+    const event = (i: number) => ({
+      date: today,
+      time: `0${i}:00`,
+      platform: "instagram",
+      format: "reel",
+      label: "Reel",
+      title: `Post ${i}`,
+      status: "approved",
+      key: `demo_travel:r${i}`,
+      account: "demo_travel",
+    });
+    fakeApi({
+      "GET me": { body: base },
+      [`GET calendar?month=${today.slice(0, 7)}`]: { body: { events: [1, 2, 3, 4].map(event), warnings: [] } },
+    });
+    render(<App />);
+    const cell = await screen.findByRole("button", { name: /, today:/, pressed: true });
+    await waitFor(() => expect(cell.querySelectorAll(".cal-name").length).toBe(4));
+    expect(cell.querySelector(".cal-name.muted")?.textContent).toBe("+1");
   });
 });

@@ -1373,6 +1373,9 @@ a.aud {
     padding: 10px 12px;
     border-radius: 8px;
   }
+  nav a:hover {
+    background: color-mix(in srgb, var(--line) 50%, transparent);
+  }
   nav a.side-only {
     display: flex;
     margin-top: auto;
@@ -1380,7 +1383,7 @@ a.aud {
   .tab-label {
     font-size: 15px;
   }
-  /* a pointer doesn't mis-tap: the menu stays beside the approve bar */
+  /* the menu is beside the bar, not under it, so no tab can be mis-tapped for Approve: it stays */
   body:has(.has-action) nav {
     display: flex;
   }
@@ -1420,14 +1423,14 @@ a.aud {
     display: none;
   }
   .cal-name {
-    display: block;
     padding-left: 4px; /* room for a ring's outline */
     font-size: 13px;
     line-height: 1.3;
     text-align: left;
-    white-space: nowrap;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
   }
   .cal-name .dot {
     width: 8px;

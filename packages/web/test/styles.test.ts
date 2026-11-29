@@ -27,7 +27,7 @@ describe("styles", () => {
     expect(rule("main")).toMatch(/max-width:\s*1200px/);
     expect(rule("dialog.sheet")).toMatch(/margin:\s*auto;/); // centred; the 720px cap is the phone rule's
     expect(rule("nav a.side-only")).toMatch(/display:\s*flex/);
-    expect(rule(".cal-name")).toMatch(/display:\s*block/);
+    expect(rule(".cal-name")).toMatch(/-webkit-line-clamp:\s*2/); // shown (the base hides it), up to two lines
     expect(rule(".cal-wide")).toMatch(/grid-template-columns:\s*minmax\(0, 2fr\) minmax\(0, 1fr\)/); // the day beside the month
     expect(rule("body:has(nav)")).toMatch(/padding-left:\s*220px/);
     expect(rule(".action-bar")).toMatch(/left:\s*220px/);

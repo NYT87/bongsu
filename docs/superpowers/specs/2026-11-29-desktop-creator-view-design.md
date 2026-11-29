@@ -87,7 +87,8 @@ The Content list is for seeing what's coming and finding a post. Every row opens
 
 The owner asked for the app "on desktop". This part is my proposal, and the owner hasn't corrected it:
 
-- From a breakpoint (about 1024px), the bottom tabs become a side menu (the same entries plus the dashboard link), and `main` takes the remaining width with a readable cap (about 1200px) instead of 720px.
+- From a breakpoint (about 1024px), the bottom tabs become a side menu (the same entries plus the dashboard link), and
+  `main` takes the remaining width with a readable cap (about 1200px) instead of 720px.
 - The Calendar (already a month) puts the chosen day's list beside the grid instead of below it, and the grid's cells
   show the posts' names, not only marks. The other screens keep their layout in the wider column. *(My call.)*
 - The workspace picker stays in the header at every width: it is one click away there, and a second trigger for the
