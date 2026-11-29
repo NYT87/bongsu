@@ -28,6 +28,9 @@ describe("styles", () => {
     expect(rule("dialog.sheet")).toMatch(/margin:\s*auto;/); // centred; the 720px cap is the phone rule's
     expect(rule("nav a.side-only")).toMatch(/display:\s*flex/);
     expect(rule(".cal-name")).toMatch(/display:\s*block/);
+    expect(rule(".cal-wide")).toMatch(/grid-template-columns:\s*minmax\(0, 2fr\) minmax\(0, 1fr\)/); // the day beside the month
+    expect(rule("body:has(nav)")).toMatch(/padding-left:\s*220px/);
+    expect(rule(".action-bar")).toMatch(/left:\s*220px/);
     // below the breakpoint the side menu's extra entry and the cells' names stay hidden
     const narrow = css.slice(0, start);
     expect(narrow).toMatch(/\n\.side-only,\n\.cal-name \{\n {2}display: none;/);
