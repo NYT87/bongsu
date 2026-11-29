@@ -1,5 +1,8 @@
 # Content in the dashboard Implementation Plan
 
+> Superseded on 2026-11-29 by `2026-11-29-desktop-creator-view-design.md`: phases 3–5 were dropped for a content list in
+> the dashboard and links to the app, and the dashboard's mount of the app's content routes was removed.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Admins and editors manage all of a workspace's content from the dashboard with the app's own screens; the

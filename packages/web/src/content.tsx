@@ -1,11 +1,9 @@
-// The content screens, for any host (#145): the app shows them under its own header and tabs, and the dashboard on its
-// Content page, against its own API (/admin-api/content). Here: what a host sets up (where the API is, the brand, the
-// person's zone, language and platforms, a cache of its own), the lists the screens share, which page each `#/` route
-// shows and its title, and the context the screens read. The chrome (header, tabs, the workspace picker, the app's
-// Settings) is each host's own.
+// The content screens, apart from the app's chrome (header, tabs, the workspace picker, its Settings): what they need
+// set up for the person (zone, language, platforms, a cache of their workspace's), the lists they share, which page
+// each `#/` route shows and its title, and the context the screens read.
 
 import type { ReactNode } from "react";
-import { type QueueItem, setApiBase } from "./api";
+import type { QueueItem } from "./api";
 import { CalendarPage } from "./Calendar";
 import { CommentsPage } from "./Comments";
 import {
@@ -20,7 +18,6 @@ import {
   type Shared,
   SharedCtx,
   type Status,
-  setBrand,
   setCacheScope,
   setLastList,
   setPlatforms,
@@ -37,21 +34,13 @@ import { ChannelPage, StatsPage } from "./Stats";
 import { TodayPage } from "./Today";
 import { VideoPage } from "./Video";
 
-/** Where the screens run: the API they call, and the brand when the host's build doesn't define the app's. */
-export interface ContentHost {
-  apiBase: string;
-  brand?: { name: string; themeColor: string };
-}
-
-/** Sets the screens up for a host and the person in it: where the API is (the host sets it before loading `me` too),
- *  the brand, their zone and language, the workspace's platforms, and a cache scoped to the host and the workspace. */
-export function applyContent(host: ContentHost, me: Me, platforms: PlatformInfo[]) {
-  setApiBase(host.apiBase);
-  if (host.brand) setBrand(host.brand);
+/** Sets the screens up for the person: their zone and language, the workspace's platforms, and a cache scoped to the
+ *  workspace. */
+export function applyContent(me: Me, platforms: PlatformInfo[]) {
   setZone(me.timezone);
   setLocale(me.locale);
   setPlatforms(platforms);
-  setCacheScope(`${host.apiBase}|${me.workspace?.id ?? ""}`);
+  setCacheScope(me.workspace?.id ?? "");
 }
 
 /** The lists every screen shares: the status, the week's queue (what needs you, what's overdue, what's held), the

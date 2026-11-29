@@ -42,11 +42,6 @@ A person has a role in each workspace they belong to, and the instance has admin
 | Approve, pause, resume | yes | yes | no | yes |
 | Dashboard | yes | yes | yes | no, they use the app |
 
-The dashboard's content pages (`/admin-api/content`) are the app's own routes and rules, served to the dashboard
-session after the dashboard's checks: a creator is sent to the app, an editor plans but never approves, pauses or
-resumes, and approving asks for the person's passkey as in the app (any of their passkeys). An approval made there is
-recorded as through the dashboard (`owner@dashboard`), with the person.
-
 What a signed-in person's app session and CLI token carry comes from the role (`agent/auth.ts` `ROLE_SCOPES`):
 approving and resuming need `approve` / `resume`, changing the plan `plan`. In the app, approving and resuming ask for
 the person's own passkey. A person's CLI token approves exactly what it was shown (`bongsu approve`, [the CLI](cli.md))
