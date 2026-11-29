@@ -33,6 +33,7 @@ import {
   startConnect,
   workspaceOAuthApps,
 } from "@bongsu/core/connections";
+import { CONTENT_SHOWS, ContentCursorError, type ContentShow, contentList } from "@bongsu/core/content-list";
 import { type Cron, CronError, firings, matcher, nextFiring, parseCron } from "@bongsu/core/cron";
 import { CryptoError } from "@bongsu/core/crypto";
 import { dueFrom, WhenError, waitingApproval } from "@bongsu/core/data";
@@ -63,6 +64,7 @@ import {
   useInstanceDefault,
   waitingApprovalsIn,
 } from "@bongsu/core/media/manage";
+import { withWorkspace } from "@bongsu/core/notify";
 import { NtfyError, postNtfy, setWorkspaceNtfy, workspaceNtfy } from "@bongsu/core/ntfy";
 import {
   AccountError,
@@ -81,7 +83,14 @@ import {
   workspaceName,
 } from "@bongsu/core/people";
 import { platform, platforms } from "@bongsu/core/platforms/index";
-import { describePlatform, NO_LINT, OptionsError, validateOptions } from "@bongsu/core/platforms/types";
+import {
+  describePlatform,
+  type Format,
+  formatLabel,
+  NO_LINT,
+  OptionsError,
+  validateOptions,
+} from "@bongsu/core/platforms/types";
 import { connectSpecs, providerRegistration } from "@bongsu/core/providers/index";
 import { moveRelease, releaseStatus } from "@bongsu/core/release";
 import { isInstanceAdmin, isRole } from "@bongsu/core/roles";
@@ -105,6 +114,7 @@ import {
 } from "@bongsu/core/workspaces";
 import { type Context, Hono } from "hono";
 import { scopesOf, withinAttempts } from "../agent/auth";
+import { FILTER, listDrafts } from "../agent/ops";
 import { AcceptError, DASHBOARD_ROLES, inviteOptions, invitePreview, inviteVerify } from "../pwa/invite";
 import {
   createSession,
@@ -187,6 +197,9 @@ const AREAS: Record<string, Area> = {
   accounts: { managing: true },
   connect: { managing: true },
 };
+
+/** A draft's kind as the format it becomes (a Shorts comment has none: the platform's word for a post). */
+const DRAFT_FORMAT: Record<string, Format> = { reel: "video", photo: "image", carousel: "carousel" };
 
 /** How recent the last passkey check must be for changes to who can do what. */
 export const FRESH_S = 10 * 60;
@@ -1496,6 +1509,78 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
       await c.env.DB.prepare("DELETE FROM accounts WHERE id = ?1 AND workspace_id = ?2").bind(id, ws(c)).run();
       await audit(c, "account_remove", id, { handle: acc.handle, platform: acc.platform });
       return { id, removed: true };
+    }),
+  );
+  // ---- the Content list: the workspace's items by filter, each a link to the item in the creator app (read-only)
+  app.get(
+    "/admin-api/content",
+    wrap(async (c) => {
+      const workspaceId = ws(c);
+      const userId = c.get("session").userId;
+      const show = c.req.query("show") || "next";
+      const account = c.req.query("account") || undefined;
+      const plat = c.req.query("platform") || undefined;
+      if (show !== "drafts" && !(CONTENT_SHOWS as readonly string[]).includes(show))
+        throw new AdminError(400, `show must be one of ${[...CONTENT_SHOWS, "drafts"].join(", ")}`);
+      if (account !== undefined && !FILTER.test(account)) throw new AdminError(400, "bad account");
+      if (plat !== undefined && !platform(plat)) throw new AdminError(400, "bad platform");
+      const timezone = await callerZone(c.env.DB, workspaceId, userId);
+      if (show === "drafts") {
+        const platformOf = new Map(
+          (await listAccounts(c.env.DB, { workspaceId, all: true })).map((a) => [a.id, a.platform]),
+        );
+        const caller = { id: `user:${userId}`, name: "", scopes: [], workspaceId, userId };
+        const { drafts } = await listDrafts({ env: c.env, fetch: fetcher, now: new Date(), caller, tz: timezone });
+        const rows = drafts
+          .filter((d) => (!account || d.account === account) && (!plat || platformOf.get(d.account) === plat))
+          .map((d) => {
+            const p = d.payload as Record<string, unknown>;
+            const pl = platformOf.get(d.account) ?? "unknown";
+            // a YouTube draft may keep its title only in its texts; "" and a leading newline mustn't make an empty link
+            const title = [d.texts?.title, p.title, p.caption, p.comment, p.note]
+              .map((t) => (typeof t === "string" ? (t.split("\n").find((l) => l.trim()) ?? "").trim() : ""))
+              .find(Boolean);
+            return {
+              key: d.id,
+              account: d.account,
+              platform: pl,
+              label: formatLabel(platform(pl), DRAFT_FORMAT[d.kind]),
+              title: (title ?? "Untitled draft").slice(0, 80),
+              due: null,
+              due_at: null,
+              status: "draft",
+              href: withWorkspace("/#/drafts", workspaceId),
+            };
+          });
+        // listDrafts answers its 100 newest in one go: nothing to page
+        return { timezone, rows, next: null };
+      }
+      try {
+        const r = await contentList(c.env.DB, workspaceId, nowS(), {
+          show: show as ContentShow,
+          account,
+          platform: plat,
+          cursor: c.req.query("cursor") || undefined,
+        });
+        return {
+          timezone,
+          rows: r.rows.map((x) => ({
+            key: x.key,
+            account: x.account,
+            platform: x.platform ?? "unknown",
+            label: formatLabel(platform(x.platform ?? ""), x.format as Format | null),
+            title: x.title || (x.name.split("/").pop() ?? x.name),
+            due: x.at === null ? null : zoneStamp(x.at, timezone),
+            due_at: x.at === null ? null : utcIso(x.at),
+            status: x.status,
+            href: withWorkspace(`/#/item/${encodeURIComponent(x.key)}`, workspaceId),
+          })),
+          next: r.next,
+        };
+      } catch (e) {
+        if (e instanceof ContentCursorError) throw new AdminError(400, e.message);
+        throw e;
+      }
     }),
   );
   // ---- YouTube videos: each channel's uploads, and moving a scheduled one's release date

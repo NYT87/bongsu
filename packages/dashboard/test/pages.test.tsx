@@ -1201,6 +1201,155 @@ describe("accessibility (axe): no serious or critical violation", () => {
   });
 });
 
+describe("Content", () => {
+  const row = (key: string, extra = {}) => ({
+    key,
+    account: "demo_travel",
+    platform: "instagram",
+    label: "Reel",
+    title: `Title ${key}`,
+    due: "2026-12-01 09:00",
+    due_at: 1796115600,
+    status: "approved",
+    href: `/item/${key}?w=w1`,
+    ...extra,
+  });
+  const accounts = {
+    accounts: [
+      { id: "demo_travel", platform: "instagram", handle: "demo_travel", name: "Demo Travel" },
+      { id: "demo_running", platform: "youtube", handle: "demo_running", name: "Demo Running" },
+    ],
+    platforms: [],
+  };
+  const routes = (list: (path: string) => unknown) => {
+    const r: Record<string, () => { body: unknown }> = {
+      "GET state": () => ({ body: state() }),
+      "GET accounts": () => ({ body: accounts }),
+    };
+    return new Proxy(r, {
+      get: (t, k: string) =>
+        k in t ? t[k] : k.startsWith("GET content?") ? () => ({ body: list(k.slice(4)) }) : undefined,
+    });
+  };
+  const page = (rows: unknown[], next: string | null = null) => ({ timezone: "UTC", rows, next });
+
+  it("opens on next to be posted", async () => {
+    const calls = fakeApi(routes(() => page([row("a"), row("b")])));
+    open("content");
+    await screen.findByText("Title a");
+    expect(screen.getByText("Title b")).toBeTruthy();
+    expect(calls.filter((c) => c.path.startsWith("content")).map((c) => c.path)).toEqual(["content?show=next"]);
+  });
+
+  it("filters change the request and the address", async () => {
+    const calls = fakeApi(routes(() => page([row("a")])));
+    open("content");
+    await screen.findByText("Title a");
+    await userEvent.selectOptions(screen.getByLabelText("Show"), "Missed");
+    await waitFor(() => expect(calls.some((c) => c.path === "content?show=missed")).toBe(true));
+    expect(location.search).toContain("show=missed");
+    cleanup();
+    const again = fakeApi(routes(() => page([row("a")])));
+    open("content?show=posted&account=demo_travel");
+    await screen.findByText("Title a");
+    expect(again.some((c) => c.path === "content?show=posted&account=demo_travel")).toBe(true);
+  });
+
+  it("each row opens the item in the creator app", async () => {
+    fakeApi(routes(() => page([row("a")])));
+    open("content");
+    const link = await screen.findByRole("link", { name: "Title a" });
+    expect(link.getAttribute("href")).toBe("/item/a?w=w1");
+  });
+
+  it("show more loads the next page", async () => {
+    const calls = fakeApi(routes((path) => (path.includes("cursor=c1") ? page([row("b")]) : page([row("a")], "c1"))));
+    open("content");
+    await screen.findByText("Title a");
+    await userEvent.click(screen.getByRole("button", { name: "Show more" }));
+    await screen.findByText("Title b");
+    expect(screen.getByText("Title a")).toBeTruthy();
+    expect(calls.some((c) => c.path === "content?show=next&cursor=c1")).toBe(true);
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+
+  it("an empty filter says so", async () => {
+    fakeApi(routes(() => page([])));
+    open("content");
+    await screen.findByText(/^Nothing next to be posted/);
+    expect(screen.getByRole("link", { name: "Creator view" }).getAttribute("href")).toBe("/?w=w1");
+  });
+
+  it("each filter's empty list says so in its own words", async () => {
+    fakeApi(routes(() => page([])));
+    open("content");
+    await screen.findByText(/^Nothing next to be posted\./);
+    await userEvent.selectOptions(screen.getByLabelText("Show"), "drafts");
+    await screen.findByText(/^No drafts\./);
+    await userEvent.selectOptions(screen.getByLabelText("Show"), "approval");
+    await screen.findByText(/^Nothing needs approval\./);
+  });
+
+  it("names the accounts, not their ids", async () => {
+    fakeApi(routes(() => page([row("a")])));
+    open("content");
+    await screen.findByText("Title a");
+    const opt = within(screen.getByLabelText("Account")).getByRole("option", { name: "Demo Running" });
+    expect((opt as HTMLOptionElement).value).toBe("demo_running");
+  });
+
+  it("shows a failed show more, and retries it", async () => {
+    let fail = true;
+    const calls = fakeApi({
+      "GET state": () => ({ body: state() }),
+      "GET accounts": () => ({ body: accounts }),
+      "GET content?show=next": () => ({ body: page([row("a")], "c1") }),
+      "GET content?show=next&cursor=c1": () =>
+        fail ? { status: 500, body: { error: "Boom" } } : { body: page([row("b")]) },
+    });
+    open("content");
+    await screen.findByText("Title a");
+    await userEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Boom");
+    expect(screen.getByText("Title a")).toBeTruthy();
+    fail = false;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByText("Title b");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(calls.filter((c) => c.path.endsWith("cursor=c1")).length).toBe(2);
+  });
+
+  it("drops a slow answer to an earlier filter", async () => {
+    let release: () => void = () => {};
+    const slow = new Promise<void>((r) => {
+      release = r;
+    });
+    fakeApi({
+      "GET state": () => ({ body: state() }),
+      "GET accounts": () => ({ body: accounts }),
+      "GET content?show=next": async () => {
+        await slow;
+        return { body: page([row("old")]) };
+      },
+      "GET content?show=missed": () => ({ body: page([row("new")]) }),
+    });
+    open("content");
+    await userEvent.selectOptions(await screen.findByLabelText("Show"), "Missed");
+    await screen.findByText("Title new");
+    release();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText("Title old")).toBeNull();
+    expect(screen.getByText("Title new")).toBeTruthy();
+  });
+
+  it("has no accessibility problems", async () => {
+    fakeApi(routes(() => page([row("a", { status: "failed" })])));
+    open("content");
+    await screen.findByText("Title a");
+    expect(await axeProblems()).toEqual([]);
+  });
+});
+
 describe("Sign in", () => {
   it("links the instance's privacy policy and terms", async () => {
     fakeApi({ "GET state": () => ({ body: { ...state(), signedIn: false } }) });
