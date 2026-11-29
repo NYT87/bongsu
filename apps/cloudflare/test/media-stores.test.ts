@@ -205,6 +205,7 @@ describe("the dashboard's Media page", () => {
     await seedS3Store({ isDefault: true });
     await addApproval(env.DB, {
       key: "reel:trip/short1",
+      workspaceId: "default",
       account: "demo_travel",
       dueAt: 1_900_000_000,
       captionSha256: "c",
@@ -300,6 +301,7 @@ describe("stores scoped by workspace", () => {
     const approval = (key: string, store: string) =>
       addApproval(env.DB, {
         key,
+        workspaceId: a,
         account: "demo_travel",
         dueAt: 1_900_000_000,
         captionSha256: "c",
@@ -318,8 +320,10 @@ describe("stores scoped by workspace", () => {
     expect(await ids(a)).toContain(`s3-${a}`);
     // published: it no longer counts
     await env.DB.prepare(
-      "INSERT INTO posted (item_key, account, published_at, permalink, source) VALUES ('reel:trip/short1', 'demo_travel', 1790000000, 'https://example.com/p/', 'manual')",
-    ).run();
+      "INSERT INTO posted (item_key, account, published_at, permalink, source, workspace_id) VALUES ('reel:trip/short1', 'demo_travel', 1790000000, 'https://example.com/p/', 'manual', ?1)",
+    )
+      .bind(a)
+      .run();
     expect(await waitingApprovalsIn(e, `s3-${a}`)).toBe(0);
     await removeStore(e, { workspaceId: a }, "s3", 2);
     expect(await ids(a)).not.toContain(`s3-${a}`);

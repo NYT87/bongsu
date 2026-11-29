@@ -92,8 +92,9 @@ What was approved, as fingerprints: the texts' sha256 and the media references, 
 | `account` | text | yes |  | The account (its id) the approval is for; a Shorts comment's channel. NULL only on one older than this column whose item was gone: never valid. |
 | `texts_sha` | text | yes |  | sha256 of the approved texts in canonical JSON; NULL: none |
 | `trial` | bool | yes |  | 1: a trial copy was approved with the Reel; 0: it wasn't; NULL: approved before this was kept |
+| `workspace_id` | text | yes |  | the workspace of the approved item; NULL: an older row nothing named |
 
-Index `approvals_key`: (item_key, id).
+Index `approvals_ws_key`: (workspace_id, item_key, id).
 
 ## `audit`
 
@@ -290,6 +291,7 @@ Media moved aside after publishing (to the workspace folder's `_posted/`), or re
 | `item_key` | text | no |  |  |
 | `moved_at` | timestamp | yes |  |  |
 | `refused` | text | yes |  |  |
+| `workspace_id` | text | yes |  | the workspace of the item; NULL: an older row nothing named |
 
 Primary key: (store, media_id).
 Index `media_cleanup_item`: (item_key).

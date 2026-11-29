@@ -65,6 +65,7 @@ async function seedApproved(key = KEY) {
 async function approve(key: string, dueAt: number) {
   await addApproval(env.DB, {
     key,
+    workspaceId: "default",
     account: "main",
     dueAt,
     captionSha256: await sha256Hex(captionText("A demo video")),
@@ -246,7 +247,7 @@ describe("one video, one place", () => {
   it("moving a Bongsu upload's release date moves the item and never calls YouTube", async () => {
     await uploadAhead();
     const asked = Math.floor(Date.now() / 1000) + 10 * 86400;
-    expect((await latestApprovals(env.DB, [KEY])).get(KEY)?.dueAt).toBe(DUE);
+    expect((await latestApprovals(env.DB, "default", [KEY])).get(KEY)?.dueAt).toBe(DUE);
     const r = await moveRelease(e, w.fetch, {
       workspaceId: "default",
       videoId: "vid-1",
@@ -264,7 +265,7 @@ describe("one video, one place", () => {
       asked,
     );
     // the approval was for the old time: it needs approving again
-    const approved = (await latestApprovals(env.DB, [KEY])).get(KEY);
+    const approved = (await latestApprovals(env.DB, "default", [KEY])).get(KEY);
     expect(approved?.dueAt).toBe(DUE);
     expect(approved?.dueAt).not.toBe(asked);
     expect(w.ytUpdates).toEqual([]);

@@ -118,6 +118,7 @@ export async function calendar(
     }>();
   const approvals = await latestApprovals(
     env.DB,
+    ws.id,
     plan.results.map((p) => p.item_key),
   );
   const platformOf = new Map(

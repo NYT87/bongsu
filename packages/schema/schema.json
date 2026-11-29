@@ -212,12 +212,17 @@
         "trial": {
           "type": "bool",
           "description": "1: a trial copy was approved with the Reel; 0: it wasn't; NULL: approved before this was kept"
+        },
+        "workspace_id": {
+          "type": "text",
+          "description": "the workspace of the approved item; NULL: an older row nothing named"
         }
       },
       "indexes": [
         {
-          "name": "approvals_key",
+          "name": "approvals_ws_key",
           "columns": [
+            "workspace_id",
             "item_key",
             "id"
           ]
@@ -762,6 +767,10 @@
         },
         "refused": {
           "type": "text"
+        },
+        "workspace_id": {
+          "type": "text",
+          "description": "the workspace of the item; NULL: an older row nothing named"
         }
       },
       "primaryKey": [

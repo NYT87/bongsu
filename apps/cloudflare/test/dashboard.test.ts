@@ -255,6 +255,7 @@ describe("signed in", () => {
     const approve = (key: string, dueAt: number) =>
       addApproval(env.DB, {
         key,
+        workspaceId: "default",
         account: "demo_travel",
         dueAt,
         captionSha256: null,

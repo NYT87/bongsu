@@ -1259,11 +1259,12 @@ export async function approve(
   },
 ) {
   const [d, t] = o.due.split(" ");
-  const item = await env.DB.prepare("SELECT account FROM plan_items WHERE item_key = ?1")
+  const item = await env.DB.prepare("SELECT account, workspace_id FROM plan_items WHERE item_key = ?1")
     .bind(key)
-    .first<{ account: string }>();
+    .first<{ account: string; workspace_id: string }>();
   await addApproval(env.DB, {
     key,
+    workspaceId: item?.workspace_id ?? "default",
     account: o.account ?? item?.account ?? "demo_travel",
     dueAt: o.due ? await localToUnix(d, t) : null,
     captionSha256: await sha256Hex(o.caption),
@@ -1278,8 +1279,12 @@ export async function approve(
 
 /** The owner's approval of a Shorts comment: exactly this text, for this channel. */
 export async function approveShort(video: string, text: string, channel = "main") {
+  const ws = await env.DB.prepare("SELECT workspace_id FROM accounts WHERE id = ?1")
+    .bind(channel)
+    .first<string>("workspace_id");
   await addApproval(env.DB, {
     key: `comment:${video}`,
+    workspaceId: ws ?? "default",
     account: channel,
     dueAt: 0,
     captionSha256: await sha256Hex(text.trim()),

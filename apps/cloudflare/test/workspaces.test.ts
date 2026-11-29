@@ -329,10 +329,44 @@ describe("an item key another workspace left rows under (#91)", () => {
       media: [],
       approvedAt: "2026-10-01T00:00:00Z",
       approvedBy: "owner@app",
+      workspaceId: "default",
     });
     expect((await call(KEY_B, "/v1/plan", { ...plan, account: "b_shop" })).status).toBe(409);
   });
+
+  it("a removed account no longer frees its approvals' key", async () => {
+    await approvedThenGone(plan, key);
+    const r = await call(KEY_B, "/v1/plan", { ...plan, account: "b_shop" });
+    expect([r.status, r.json.error]).toEqual([409, "that name is taken: pick another"]);
+  });
 });
+
+/** Workspace A plans `key` for an account of its own, approves it, then removes the item and the account: only the
+ *  approval is left under the key. Returns the approved time. */
+async function approvedThenGone(plan: Record<string, string>, key: string) {
+  await upsertAccount(env.DB, { id: "a_gone", workspaceId: "default", platform: "instagram", handle: "a_gone" }, 0);
+  const added = await call(KEY_A, "/v1/plan", { ...plan, account: "a_gone" });
+  expect([added.status, added.json.error]).toEqual([200, undefined]);
+  const item = await env.DB.prepare("SELECT due_at FROM plan_items WHERE item_key = ?1")
+    .bind(key)
+    .first<{ due_at: number }>();
+  await addApproval(env.DB, {
+    key,
+    account: "a_gone",
+    dueAt: item!.due_at,
+    captionSha256: "a".repeat(64),
+    commentSha256: null,
+    altSha256: null,
+    media: [],
+    approvedAt: "2026-10-01T00:00:00Z",
+    approvedBy: "owner@app",
+    workspaceId: "default",
+  });
+  const removed = await call(KEY_A, "/v1/plan/remove", { key });
+  expect([removed.status, removed.json.error]).toEqual([200, undefined]);
+  await env.DB.prepare("DELETE FROM accounts WHERE id = 'a_gone'").run();
+  return item!.due_at;
+}
 
 describe("the scheduler", () => {
   it("serves every workspace, each job tagged with its own", async () => {
@@ -462,6 +496,30 @@ describe("the owner's apps follow the signed-in user's workspace (Phase 4b)", ()
       const named = await as("bea", "dashboard", `/admin-api/content?show=${show}&account=demo_travel`);
       expect(named.json.rows, show).toEqual([]);
     }
+  });
+
+  it("another workspace's approval never counts for an item with the same key", async () => {
+    // A's item two hours from now, in A's zone (Seoul, UTC+9), approved, then removed with its account
+    const at = new Date((Math.floor(Date.now() / 60000) * 60 + 7200 + 9 * 3600) * 1000).toISOString();
+    const plan = { kind: "reel", folder: "vlogs/CONTENT/20261030_LISBON", name: "short5_x", caption: "Lisbon" };
+    const key = "reel:20261030_LISBON/short5_x";
+    const due = await approvedThenGone({ ...plan, date: at.slice(0, 10), time: at.slice(11, 16) }, key);
+    // B's item under the same key at the same time: the state an instance reached before approvals had a workspace
+    await env.DB.prepare(
+      "INSERT INTO plan_items (item_key, format, account, folder, name, due_at, options, hold, sort, created_at, updated_at, workspace_id) VALUES (?1, 'video', 'b_shop', ?2, ?3, ?4, '{}', 0, 0, 0, 0, 'b')",
+    )
+      .bind(key, plan.folder, plan.name, due)
+      .run();
+    const queue = (await call(KEY_B, "/v1/queue")).json.items as { key: string; approved: boolean }[];
+    expect(queue.filter((i) => i.key === key)).toMatchObject([{ approved: false }]);
+    expect((await call(KEY_B, `/v1/items/${encodeURIComponent(key)}`)).json.approval).toBeNull();
+    expect((await as("bea", "pwa", `/app-api/item?key=${encodeURIComponent(key)}`)).json.approved).toBeNull();
+    const waiting = (await as("bea", "dashboard", "/admin-api/content?show=approval")).json.rows as { key: string }[];
+    expect(waiting.map((r) => r.key)).toEqual([key]);
+    expect((await as("bea", "dashboard", "/admin-api/overview")).json.waitingApproval).toBe(1);
+    await tick(await testEnv(env), { fetch: w.fetch, now: new Date((due + 60) * 1000) });
+    const job = await env.DB.prepare("SELECT state, last_error FROM jobs WHERE item_key = ?1").bind(key).first();
+    expect(job).toEqual({ state: "refused", last_error: "not approved" });
   });
 
   it("a dashboard session doesn't reach the app's content routes", async () => {

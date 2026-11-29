@@ -19,6 +19,7 @@ async function item(key: string, o: { account?: string; due: number | null; hold
 const approve = (key: string, dueAt: number, account = "demo_travel") =>
   addApproval(env.DB, {
     key,
+    workspaceId: "default",
     account,
     dueAt,
     captionSha256: "x",

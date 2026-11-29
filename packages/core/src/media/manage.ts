@@ -294,13 +294,15 @@ export async function useInstanceDefault(env: Env, workspaceId: string, nowS: nu
     .run();
 }
 
-/** The latest approvals of items not published yet whose media are in a store (by id): what removing it voids. */
+/** The latest approvals of items not published yet whose media are in a store (by id): what removing it voids. An
+ *  item is its key within its workspace (the instance's store serves them all). */
 async function approvalsIn(env: Env, id: string): Promise<string[]> {
   const r = await env.DB.prepare(
-    `SELECT DISTINCT a.item_key FROM approvals a
-     WHERE a.media LIKE ?1 AND NOT EXISTS (SELECT 1 FROM posted p WHERE p.item_key = a.item_key)
-       AND a.id = (SELECT MAX(b.id) FROM approvals b WHERE b.item_key = a.item_key)
-     ORDER BY a.item_key`,
+    `SELECT DISTINCT a.workspace_id, a.item_key FROM approvals a
+     WHERE a.media LIKE ?1
+       AND NOT EXISTS (SELECT 1 FROM posted p WHERE p.workspace_id = a.workspace_id AND p.item_key = a.item_key)
+       AND a.id = (SELECT MAX(b.id) FROM approvals b WHERE b.workspace_id = a.workspace_id AND b.item_key = a.item_key)
+     ORDER BY a.item_key, a.workspace_id`,
   )
     .bind(`%"store":"${id}"%`)
     .all<{ item_key: string }>();

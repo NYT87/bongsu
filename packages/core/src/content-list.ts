@@ -46,8 +46,9 @@ const FILTERS: Record<ContentShow, { at: string; where: string; desc: boolean; n
   approval: {
     at: AT_DUE,
     where: `x.item_key IS NULL AND p.due_at >= ?7 AND p.hold = 0 AND (j.state IS NULL OR j.state <> 'failed')
-      AND NOT EXISTS (SELECT 1 FROM approvals ap WHERE ap.item_key = p.item_key AND ap.due_at = p.due_at
-        AND ap.id = (SELECT MAX(id) FROM approvals WHERE item_key = p.item_key))`,
+      AND NOT EXISTS (SELECT 1 FROM approvals ap WHERE ap.workspace_id = p.workspace_id AND ap.item_key = p.item_key
+        AND ap.due_at = p.due_at
+        AND ap.id = (SELECT MAX(id) FROM approvals WHERE workspace_id = p.workspace_id AND item_key = p.item_key))`,
     desc: false,
     now: true,
   },
@@ -115,6 +116,7 @@ export async function contentList(
   ).results;
   const approvals = await latestApprovals(
     db,
+    workspaceId,
     raw.map((r) => r.item_key),
   );
   const out: ContentRow[] = raw.map((r) => ({

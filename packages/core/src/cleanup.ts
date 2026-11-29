@@ -3,7 +3,7 @@
 // hand. Some stores give a moved file a new id (S3), which is fine: nothing reads an id after this. If a store refuses
 // a move, that's recorded once, notified, never retried.
 import { BudgetSpent, canAfford, noteFetch, type StepDeps } from "./budget";
-import { contentPaths, getItem, latestApprovals } from "./data";
+import { approvalRef, contentPaths, getItem, latestApprovalsFor } from "./data";
 import type { Env } from "./env";
 import { mediaPath } from "./media/folders";
 import { type MediaStores, mediaStores } from "./media/index";
@@ -67,15 +67,22 @@ export async function cleanMedia(env: Env, deps: StepDeps): Promise<{ moved: num
   async function moveAll(items: { item_key: string; workspace_id: string }[]) {
     /** _posted/ of each workspace's folder in each store, created once per run. */
     const targets = new Map<string, string>();
-    const approvals = await latestApprovals(
+    const approvals = await latestApprovalsFor(
       env.DB,
-      items.map((r) => r.item_key),
+      items.map((r) => ({ workspaceId: r.workspace_id, key: r.item_key })),
     );
-    const mark = (store: string, id: string, item: string, movedAt: number | null, refused: string | null) =>
+    const mark = (
+      ws: string,
+      store: string,
+      id: string,
+      item: string,
+      movedAt: number | null,
+      refused: string | null,
+    ) =>
       env.DB.prepare(
-        "INSERT INTO media_cleanup (store, media_id, item_key, moved_at, refused) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT DO NOTHING",
+        "INSERT INTO media_cleanup (store, media_id, item_key, moved_at, refused, workspace_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT DO NOTHING",
       )
-        .bind(store, id, item, movedAt, refused)
+        .bind(store, id, item, movedAt, refused, ws)
         .run();
     for (const { item_key, workspace_id } of items) {
       // out of calls for this run: the items after it are still due next run
@@ -83,7 +90,7 @@ export async function cleanMedia(env: Env, deps: StepDeps): Promise<{ moved: num
       const { stores, folder } = await scopeOf(workspace_id);
       const posted = mediaPath(folder, "_posted");
       // the approved files, in their store (an item's files are all in one: a draft's or an upload's)
-      const refs = approvals.get(item_key)?.media ?? [];
+      const refs = approvals.get(approvalRef(workspace_id, item_key))?.media ?? [];
       let store: MediaStore | null = null;
       let ids: string[] = [];
       if (refs.length) {
@@ -100,7 +107,7 @@ export async function cleanMedia(env: Env, deps: StepDeps): Promise<{ moved: num
       }
       if (!store || !ids.length) {
         // nothing in a store for it: mark it handled
-        await mark(store?.id ?? "none", `none:${item_key}`, item_key, null, "not in a media store");
+        await mark(workspace_id, store?.id ?? "none", `none:${item_key}`, item_key, null, "not in a media store");
         continue;
       }
       if (item_key.startsWith("post:")) {
@@ -138,7 +145,7 @@ export async function cleanMedia(env: Env, deps: StepDeps): Promise<{ moved: num
               refusedIn.set(workspace_id, [...(refusedIn.get(workspace_id) ?? []), `${item_key}: ${refused}`]);
             }
         }
-        await mark(store.id, id, item_key, moved, refused);
+        await mark(workspace_id, store.id, id, item_key, moved, refused);
       }
     }
   }

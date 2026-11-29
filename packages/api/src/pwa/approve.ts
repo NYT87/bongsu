@@ -36,6 +36,8 @@ import { memberName, workspaceSettings } from "@bongsu/core/workspaces";
 
 export interface Resolved {
   key: string;
+  /** The workspace the item is resolved in: its approval is only good there. */
+  workspaceId: string;
   kind: "reel" | "post"; // the app's older view of the format (#116 moves it to `postFormat`)
   /** One of the platform's formats; null = decided by the media. */
   postFormat: Format | null;
@@ -86,6 +88,8 @@ export interface Resolved {
 
 export interface Snapshot {
   key: string;
+  /** The item's workspace: the approval is only good there. */
+  workspaceId: string;
   /** The account it's approved for: the approval is only good there. */
   account: string;
   dueAt: number | null;
@@ -252,6 +256,7 @@ export async function resolveItem(
   const opts = itemOptions(i);
   const r: Resolved = {
     key,
+    workspaceId,
     kind: keyClass(i.format),
     postFormat: i.format ?? null,
     options: opts,
@@ -279,7 +284,7 @@ export async function resolveItem(
     problems,
     lint: checks.filter((x) => x.status === "WARN"),
   };
-  const a = (await latestApprovals(env.DB, [key])).get(key);
+  const a = (await latestApprovals(env.DB, workspaceId, [key])).get(key);
   if (a && a.dueAt !== null) {
     const snap = await snapshot(r);
     const same =
@@ -320,6 +325,7 @@ async function resolveShort(env: Env, key: string, workspaceId: string): Promise
   if (commented) problems.push("already commented");
   const r: Resolved = {
     key,
+    workspaceId,
     kind: "post",
     postFormat: null,
     options: {},
@@ -347,7 +353,7 @@ async function resolveShort(env: Env, key: string, workspaceId: string): Promise
     problems,
     lint: [],
   };
-  const a = (await latestApprovals(env.DB, [key])).get(key);
+  const a = (await latestApprovals(env.DB, workspaceId, [key])).get(key);
   if (a && a.dueAt !== null) {
     const matches = a.account === row.channel && a.captionSha256 === (await sha256Hex(text));
     const by = a.approvedByUser ? await memberName(env.DB, a.approvedByUser, workspaceId) : null;
@@ -359,6 +365,7 @@ async function resolveShort(env: Env, key: string, workspaceId: string): Promise
 export async function snapshot(r: Resolved): Promise<Snapshot> {
   return {
     key: r.key,
+    workspaceId: r.workspaceId,
     account: r.account,
     dueAt: r.dueAt,
     captionSha256: await sha256Hex(r.caption),
@@ -383,6 +390,7 @@ export async function writeApproval(
 ): Promise<void> {
   await addApproval(env.DB, {
     key: s.key,
+    workspaceId: s.workspaceId,
     account: s.account,
     dueAt: s.dueAt,
     captionSha256: s.captionSha256,
