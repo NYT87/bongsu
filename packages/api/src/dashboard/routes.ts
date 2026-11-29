@@ -1525,10 +1525,10 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
       if (account !== undefined && !FILTER.test(account)) throw new AdminError(400, "bad account");
       if (plat !== undefined && !platform(plat)) throw new AdminError(400, "bad platform");
       const timezone = await callerZone(c.env.DB, workspaceId, userId);
-      const platformOf = new Map(
-        (await listAccounts(c.env.DB, { workspaceId, all: true })).map((a) => [a.id, a.platform]),
-      );
       if (show === "drafts") {
+        const platformOf = new Map(
+          (await listAccounts(c.env.DB, { workspaceId, all: true })).map((a) => [a.id, a.platform]),
+        );
         const caller = { id: `user:${userId}`, name: "", scopes: [], workspaceId, userId };
         const { drafts } = await listDrafts({ env: c.env, fetch: fetcher, now: new Date(), caller, tz: timezone });
         const rows = drafts
@@ -1536,13 +1536,16 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
           .map((d) => {
             const p = d.payload as Record<string, unknown>;
             const pl = platformOf.get(d.account) ?? "unknown";
-            const text = String(p.title ?? p.caption ?? p.comment ?? p.note ?? "");
+            // a YouTube draft may keep its title only in its texts; "" and a leading newline mustn't make an empty link
+            const title = [d.texts?.title, p.title, p.caption, p.comment, p.note]
+              .map((t) => (typeof t === "string" ? (t.split("\n").find((l) => l.trim()) ?? "").trim() : ""))
+              .find(Boolean);
             return {
               key: d.id,
               account: d.account,
               platform: pl,
               label: formatLabel(platform(pl), DRAFT_FORMAT[d.kind]),
-              title: text.split("\n")[0].slice(0, 80),
+              title: (title ?? "Untitled draft").slice(0, 80),
               due: null,
               due_at: null,
               status: "draft",

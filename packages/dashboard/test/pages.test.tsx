@@ -1280,6 +1280,16 @@ describe("Content", () => {
     expect(screen.getByRole("link", { name: "Creator view" }).getAttribute("href")).toBe("/?w=w1");
   });
 
+  it("each filter's empty list says so in its own words", async () => {
+    fakeApi(routes(() => page([])));
+    open("content");
+    await screen.findByText(/^Nothing next to be posted\./);
+    await userEvent.selectOptions(screen.getByLabelText("Show"), "drafts");
+    await screen.findByText(/^No drafts\./);
+    await userEvent.selectOptions(screen.getByLabelText("Show"), "approval");
+    await screen.findByText(/^Nothing needs approval\./);
+  });
+
   it("names the accounts, not their ids", async () => {
     fakeApi(routes(() => page([row("a")])));
     open("content");

@@ -42,7 +42,15 @@ const AT_DUE = "p.due_at";
 const UNDATED = 253402300799;
 const FILTERS: Record<ContentShow, { at: string; where: string; desc: boolean; now: boolean }> = {
   next: { at: AT_DUE, where: "x.item_key IS NULL AND p.due_at >= ?7", desc: false, now: true },
-  approval: { at: AT_DUE, where: "x.item_key IS NULL AND p.due_at >= ?7 AND p.hold = 0", desc: false, now: true },
+  // approved (approvalState) is: the item's latest approval is for its time; a failed job is "failed", not this
+  approval: {
+    at: AT_DUE,
+    where: `x.item_key IS NULL AND p.due_at >= ?7 AND p.hold = 0 AND (j.state IS NULL OR j.state <> 'failed')
+      AND NOT EXISTS (SELECT 1 FROM approvals ap WHERE ap.item_key = p.item_key AND ap.due_at = p.due_at
+        AND ap.id = (SELECT MAX(id) FROM approvals WHERE item_key = p.item_key))`,
+    desc: false,
+    now: true,
+  },
   held: { at: `COALESCE(p.due_at, ${UNDATED})`, where: "x.item_key IS NULL AND p.hold <> 0", desc: false, now: false },
   missed: {
     at: AT_DUE,
@@ -78,7 +86,7 @@ export async function contentList(
   const limit = Math.min(Math.max(q.limit ?? 50, 1), 100);
   let after: { at: number; key: string } | null = null;
   if (q.cursor) {
-    const m = /^(\d+):(.+)$/.exec(q.cursor);
+    const m = /^(\d{1,15}):(.+)$/.exec(q.cursor);
     if (!m) throw new ContentCursorError("bad cursor");
     after = { at: Number(m[1]), key: m[2] };
   }
@@ -96,50 +104,38 @@ export async function contentList(
       AND (CAST(?4 AS BIGINT) IS NULL OR ${f.at} ${cmp} ?4 OR (${f.at} = ?4 AND p.item_key ${cmp} ?5))
     ORDER BY ${f.at} ${dir}, p.item_key ${dir}
     LIMIT ?6`;
-  const want = limit + 1;
-  const out: ContentRow[] = [];
-  for (;;) {
-    // ?7 is bound only where it's used: an unused parameter is an error on Postgres
-    const args = [workspaceId, q.account ?? null, q.platform ?? null, after?.at ?? null, after?.key ?? "", want];
-    if (f.now) args.push(now);
-    const raw = (
-      await db
-        .prepare(sql)
-        .bind(...args)
-        .all<Raw>()
-    ).results;
-    const approvals = await latestApprovals(
-      db,
-      raw.map((r) => r.item_key),
-    );
-    for (const r of raw) {
-      const status = itemStatus(
-        {
-          posted: r.posted_key !== null,
-          jobFailed: r.job_state === "failed",
-          hold: !!r.hold,
-          dueAt: r.due_at,
-          approval: approvals.get(r.item_key),
-        },
-        now,
-      );
-      // "approval" is the one filter SQL can't finish: whether the latest approval matches the time is read here
-      if (q.show === "approval" && status !== "needs_approval") continue;
-      out.push({
-        key: r.item_key,
-        account: r.account,
-        platform: r.platform,
-        format: r.format,
-        title: r.title,
-        name: r.name,
-        at: Number(r.at) === UNDATED ? null : Number(r.at),
-        status,
-      });
-    }
-    if (q.show !== "approval" || out.length >= want || raw.length < want) break;
-    const last = raw[raw.length - 1];
-    after = { at: Number(last.at), key: last.item_key };
-  }
+  // ?7 is bound only where it's used: an unused parameter is an error on Postgres
+  const args = [workspaceId, q.account ?? null, q.platform ?? null, after?.at ?? null, after?.key ?? "", limit + 1];
+  if (f.now) args.push(now);
+  const raw = (
+    await db
+      .prepare(sql)
+      .bind(...args)
+      .all<Raw>()
+  ).results;
+  const approvals = await latestApprovals(
+    db,
+    raw.map((r) => r.item_key),
+  );
+  const out: ContentRow[] = raw.map((r) => ({
+    key: r.item_key,
+    account: r.account,
+    platform: r.platform,
+    format: r.format,
+    title: r.title,
+    name: r.name,
+    at: Number(r.at) === UNDATED ? null : Number(r.at),
+    status: itemStatus(
+      {
+        posted: r.posted_key !== null,
+        jobFailed: r.job_state === "failed",
+        hold: !!r.hold,
+        dueAt: r.due_at,
+        approval: approvals.get(r.item_key),
+      },
+      now,
+    ),
+  }));
   const rows = out.slice(0, limit);
   const last = rows[rows.length - 1];
   return { rows, next: out.length > limit && last ? `${last.at ?? UNDATED}:${last.key}` : null };

@@ -41,6 +41,16 @@ const STATUS: Record<string, [string, string]> = {
   draft: ["Draft", "disabled"],
 };
 
+const EMPTY: Record<string, string> = {
+  next: "Nothing next to be posted.",
+  approval: "Nothing needs approval.",
+  held: "Nothing on hold.",
+  missed: "Nothing missed.",
+  failed: "Nothing failed.",
+  posted: "Nothing posted yet.",
+  drafts: "No drafts.",
+};
+
 const param = (k: string) => new URLSearchParams(location.search).get(k) ?? "";
 
 export function Content({ state }: Props) {
@@ -76,13 +86,13 @@ export function Content({ state }: Props) {
   );
   useEffect(() => {
     setAnswer(null);
+    setError(null);
     load();
     history.replaceState(null, "", `${location.pathname}?${filters()}`);
     // biome-ignore lint/correctness/useExhaustiveDependencies: filters follows the same three values as load
   }, [load]);
 
   const platforms = [...new Set(accounts.map((a) => a.platform))];
-  const showLabel = SHOW.find(([v]) => v === show)?.[1] ?? show;
   const select = (label: string, value: string, set: (v: string) => void, options: [string, string][]) => (
     <Field label={label}>
       {(p) => (
@@ -98,7 +108,10 @@ export function Content({ state }: Props) {
   );
 
   return (
-    <Page title="Content" intro="The workspace's posts, newest plan first. Open one in the app to edit or approve it.">
+    <Page
+      title="Content"
+      intro="Everything the workspace has planned or posted. Open one in the app to edit or approve it."
+    >
       <Card>
         <div className="row">
           {select("Show", show, setShow, SHOW)}
@@ -115,7 +128,7 @@ export function Content({ state }: Props) {
           <Loading error={error} retry={() => load()} />
         ) : answer.rows.length === 0 ? (
           <p className="empty">
-            Nothing {show === "next" ? "next to be posted" : showLabel.toLowerCase()}. Plan posts in the{" "}
+            {EMPTY[show] ?? "Nothing here."} Plan posts in the{" "}
             {/* the same address as core/notify.ts withWorkspace's */}
             <a href={`/?w=${encodeURIComponent(state.workspace?.id ?? "")}`}>Creator view</a>.
           </p>

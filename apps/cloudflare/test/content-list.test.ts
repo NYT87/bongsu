@@ -144,12 +144,18 @@ describe("the dashboard's content list", () => {
     expect(second.next).toBeNull();
     // through the route too: the cursor carries on from the last row
     expect(await keys(`?cursor=${encodeURIComponent(`${t + H}:reel:T/a`)}`)).toEqual(["reel:T/b", "reel:T/c"]);
-    // Needs approval filters in code, and still pages through what SQL skipped
+    // Needs approval leaves approved items out in SQL, and pages past them
     await approve("reel:T/a", t + H);
     const appr = await contentList(env.DB, "default", t, { show: "approval", limit: 1 });
     expect(appr.rows.map((r) => r.key)).toEqual(["reel:T/b"]);
     const appr2 = await contentList(env.DB, "default", t, { show: "approval", limit: 1, cursor: appr.next ?? "" });
     expect([appr2.rows.map((r) => r.key), appr2.next]).toEqual([["reel:T/c"], null]);
+    // only the latest approval counts (one for another time needs approving again); a failed job is "failed"
+    await approve("reel:T/c", t + H);
+    await approve("reel:T/c", t + 9 * H);
+    expect(await keys("?show=approval")).toEqual(["reel:T/b", "reel:T/c"]);
+    await job("reel:T/b", "failed", t);
+    expect(await keys("?show=approval")).toEqual(["reel:T/c"]);
   });
 
   it("on hold lists unscheduled items too, after the dated ones, and pages through them", async () => {
@@ -202,9 +208,38 @@ describe("the dashboard's content list", () => {
     expect([c.status, c.json]).toEqual([403, { error: "creators use the Bongsu app", app: true }]);
   });
 
+  it("an app session is refused", async () => {
+    const token = await createSession(env.DB, nowS(), { app: "pwa", userId: "owner" });
+    const r = await exports.default.fetch("https://scheduler.test/admin-api/content", {
+      headers: { Cookie: `bongsu_session=${token}` },
+    });
+    expect(r.status).toBe(401);
+  });
+
+  it("a draft's title is its first non-empty text, whatever field holds it", async () => {
+    await env.DB.batch(
+      [
+        ["d_texts", 3, "{}", '{"title":"A texts-only title"}'],
+        ["d_newline", 2, '{"title":"","caption":"\\nSecond line"}', null],
+        ["d_none", 1, "{}", null],
+      ].map((d) =>
+        env.DB.prepare(
+          "INSERT INTO drafts (id, kind, account, payload, texts, source, created_by, status, created_at, updated_at, workspace_id) VALUES (?1, 'reel', 'demo_travel', ?3, ?4, 'api', 'key:k', 'draft', ?2, ?2, 'default')",
+        ).bind(...d),
+      ),
+    );
+    expect((await get("?show=drafts")).json.rows.map((r) => [r.key, r.title])).toEqual([
+      ["d_texts", "A texts-only title"],
+      ["d_newline", "Second line"],
+      ["d_none", "Untitled draft"],
+      ["d_one", "A draft caption"],
+    ]);
+  });
+
   it("a bad show or cursor is refused", async () => {
     expect((await get("?show=everything")).status).toBe(400);
     expect((await get("?cursor=nope")).status).toBe(400);
+    expect((await get(`?cursor=${"9".repeat(16)}:reel%3AD%2Fsoon`)).status).toBe(400);
     expect((await get("?account=a%20b")).status).toBe(400);
   });
 });
