@@ -9,6 +9,7 @@ import { Guide, GuideLink } from "./docs";
 import { Accounts } from "./pages/Accounts";
 import { AdminAudit, Audit } from "./pages/Audit";
 import { Connections } from "./pages/Connections";
+import { Content } from "./pages/Content";
 import { Devices } from "./pages/Devices";
 import { AcceptInvite, FirstWorkspace } from "./pages/FirstRun";
 import { GetStarted } from "./pages/GetStarted";
@@ -48,6 +49,7 @@ export interface State {
 
 const SECTIONS = [
   ["", "Overview", Overview],
+  ["content", "Content", Content],
   ["connections", "Connections", Connections],
   ["accounts", "Accounts", Accounts],
   ["videos", "Videos", Videos],
