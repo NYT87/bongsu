@@ -81,7 +81,7 @@ try {
   for (const s of screens) {
     const [cookieName, token] = COOKIES[s.app];
     if (!token) throw new Error(`no token for ${s.app}`);
-    const vp = VIEWPORTS[s.app];
+    const vp = s.width ? { ...VIEWPORTS[s.app], width: s.width, height: s.height ?? 800 } : VIEWPORTS[s.app];
     for (const theme of ["light", "dark"]) {
       let context;
       try {

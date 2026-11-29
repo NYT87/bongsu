@@ -9,6 +9,8 @@
   { "name": "video", "app": "pwa", "url": "/#/video/main/{videoId}?d={videoDate}" },
   { "name": "comments", "app": "pwa", "url": "/#/comments" },
   { "name": "settings", "app": "pwa", "url": "/#/settings" },
+  { "name": "calendar-desktop", "app": "pwa", "url": "/#/calendar", "width": 1280, "height": 800 },
+  { "name": "content", "app": "dashboard", "url": "/dashboard/content" },
   { "name": "overview", "app": "dashboard", "url": "/dashboard/", "readme": true },
   { "name": "connections", "app": "dashboard", "url": "/dashboard/connections" },
   { "name": "accounts", "app": "dashboard", "url": "/dashboard/accounts" },

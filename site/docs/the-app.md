@@ -65,6 +65,18 @@ the state: green for approved, posted and public, amber for **Needs approval**, 
 for failed. The tab bar at the bottom has Today, Calendar, Queue, Drafts and Stats; Queue and Drafts carry a count of
 what needs you. The top bar has Comments and Settings.
 
+## On a computer
+
+On a screen about 1024 pixels wide or more, the tab bar becomes a menu down the left side, with the same entries, and
+the pages use more of the width. The Calendar shows the chosen day beside the month instead of below it, and each day
+names its posts. Narrower screens, phones included, are unchanged.
+
+Admins and editors also get a link to the [workspace dashboard](the-dashboard.md): **Dashboard** in the side menu, and
+**Workspace dashboard** in Settings on a phone. The dashboard's **Creator view** link brings you back. Each side signs you in
+with its own passkey session, so a link may ask you to sign in.
+
+![The calendar on a computer](assets/app/calendar-desktop-light.png)
+
 ## Calendar
 
 A month grid with a coloured dot for each item on a day, and a ring around a dot that needs approval. Tap a day to list
