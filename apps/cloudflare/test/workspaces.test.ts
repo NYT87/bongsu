@@ -428,6 +428,42 @@ describe("the owner's apps follow the signed-in user's workspace (Phase 4b)", ()
     expect(await resolveItem(await testEnv(env), w.fetch, key, "UTC", "default")).not.toBeNull();
   });
 
+  it("the dashboard's content list never shows another workspace's items", async () => {
+    // workspace A (default) has something for every filter: next, held, missed, failed, posted, a draft
+    const now = Math.floor(Date.now() / 1000);
+    const a = [
+      ["reel:A/next", now + 3600, 0],
+      ["reel:A/held", now + 3600, 1],
+      ["reel:A/missed", now - 3600, 0],
+      ["reel:A/failed", now - 7200, 0],
+      ["reel:A/posted", now - 9000, 0],
+    ] as const;
+    await env.DB.batch([
+      ...a.map(([key, due, hold]) =>
+        env.DB.prepare(
+          "INSERT INTO plan_items (item_key, format, account, folder, name, due_at, options, hold, sort, created_at, updated_at, workspace_id) VALUES (?1, 'video', 'demo_travel', 'demo/CONTENT/A', ?1, ?2, '{}', ?3, 0, 0, 0, 'default')",
+        ).bind(key, due, hold),
+      ),
+      env.DB.prepare(
+        "INSERT INTO jobs (item_key, kind, account, due_at, state, payload, created_at, updated_at, workspace_id) VALUES ('reel:A/failed', 'video', 'demo_travel', 1, 'failed', '{}', 0, 0, 'default')",
+      ),
+      env.DB.prepare(
+        "INSERT INTO posted (item_key, account, source, at, workspace_id) VALUES ('reel:A/posted', 'demo_travel', 'scheduler', ?1, 'default')",
+      ).bind(now - 9000),
+      env.DB.prepare(
+        "INSERT INTO drafts (id, kind, account, payload, source, created_by, status, created_at, updated_at, workspace_id) VALUES ('d_a', 'reel', 'demo_travel', '{\"caption\":\"x\"}', 'api', 'key:ka', 'draft', 0, 0, 'default')",
+      ),
+    ]);
+    for (const show of ["next", "approval", "held", "missed", "failed", "posted", "drafts"]) {
+      expect((await as("owner", "dashboard", `/admin-api/content?show=${show}`)).json.rows, show).not.toEqual([]);
+      const b = await as("bea", "dashboard", `/admin-api/content?show=${show}`);
+      expect([b.status, b.json.rows], show).toEqual([200, []]);
+      // naming A's account doesn't reach it either
+      const named = await as("bea", "dashboard", `/admin-api/content?show=${show}&account=demo_travel`);
+      expect(named.json.rows, show).toEqual([]);
+    }
+  });
+
   it("a dashboard session doesn't reach the app's content routes", async () => {
     const { key } = await seedReel(w, { approve: false }); // the default workspace's
     // the dashboard has no mount of the app's routes, and its cookie isn't the app's

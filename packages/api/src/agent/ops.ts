@@ -189,7 +189,7 @@ interface QueueItem {
   note: string | null;
 }
 
-const FILTER = /^[A-Za-z0-9_.-]{1,80}$/;
+export const FILTER = /^[A-Za-z0-9_.-]{1,80}$/;
 
 export async function listAccountsOp(c: OpCtx) {
   const all = await listAccounts(c.env.DB, { workspaceId: c.caller.workspaceId });
