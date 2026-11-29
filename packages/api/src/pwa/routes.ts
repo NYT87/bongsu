@@ -58,7 +58,6 @@ import { resolveItem, type Snapshot, sameSnapshot, snapshot, writeApproval } fro
 import { AcceptError, APP_ROLES, inviteOptions, invitePreview, inviteVerify } from "./invite";
 import { editTexts, ScheduleError, scheduleDraft } from "./schedule";
 import {
-  type App,
   createSession,
   endSession,
   leaveWorkspace,
@@ -122,43 +121,12 @@ const needsFor = (P: string): [string, Scope | null][] => [
 ];
 const nowS = () => Math.floor(Date.now() / 1000);
 
-/** Where the app's routes are served and whose session they take: the app's own (`/app-api`, the app session), and
- *  the dashboard's content pages (`/admin-api/content`, the dashboard session, mounted inside the dashboard's router
- *  after its own checks). The same handlers and role rules serve both. */
-export interface AppHost {
-  prefix: string;
-  app: App;
-}
-export const PWA_HOST: AppHost = { prefix: "/app-api", app: "pwa" };
-export const CONTENT_HOST: AppHost = { prefix: "/admin-api/content", app: "dashboard" };
-/** The app's own routes, under its host's prefix: signing in, invites, switching workspace, push, notification
- *  settings, its time zone and names, connecting accounts. The dashboard has its own for these, so its content host
- *  answers them with a 404. */
-export const APP_ONLY = [
-  "/setup/*",
-  "/login/*",
-  "/logout",
-  "/invite/*",
-  "/session/*",
-  "/push/*",
-  "/notify-prefs",
-  "/me/timezone",
-  "/me/name",
-  "/me/display-name",
-  "/me/theme",
-  "/connections",
-  "/connect/*",
-  "/client-error",
-];
-
-export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVerifiers, host: AppHost = PWA_HOST) {
+export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVerifiers) {
   const app = new Hono<Vars>();
-  const P = host.prefix;
+  const P = "/app-api";
   const NEEDS = needsFor(P);
-  /** The channel a change or an approval is recorded through: a passkey in the app, or in the dashboard. */
-  const BY = host.app === "pwa" ? "owner@app" : "owner@dashboard";
-  if (host.app !== "pwa")
-    for (const path of APP_ONLY) app.all(`${P}${path}`, (c) => c.json({ error: "not found" }, 404));
+  /** The channel a change or an approval is recorded through: a passkey in the app. */
+  const BY = "owner@app";
   /** The signed-in caller, set by the session check below; a request without one is refused, never defaulted. */
   const me = (c: C): Caller => {
     const caller = c.get("caller");
@@ -172,8 +140,7 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     return u;
   };
   const callerFor = async (c: C, s: Session): Promise<Caller | null> => {
-    // the dashboard never works as a creator (its router refuses one before this); the app does
-    const where = await sessionWorkspace(c.env.DB, s, host.app === "dashboard" ? { notCreator: true } : {});
+    const where = await sessionWorkspace(c.env.DB, s);
     if (!where) return null;
     const scopes = scopesOf(where.role, where.instanceAdmin);
     c.set("connects", mayConnect(where.role));
@@ -245,7 +212,7 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
   );
   app.get(`${P}/me`, async (c) => {
     const n = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM passkeys").first<{ n: number }>();
-    const s = await validSession(c.env.DB, readCookie(c.req.header("Cookie"), host.app), nowS(), host.app);
+    const s = await validSession(c.env.DB, readCookie(c.req.header("Cookie"), "pwa"), nowS(), "pwa");
     const caller = s && (await callerFor(c, s));
     if (caller) c.set("caller", caller);
     // active accounts of the caller's workspace: none means the app points at the dashboard's setup
@@ -438,7 +405,7 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     await next();
   });
   app.use(`${P}/*`, async (c, next) => {
-    const s = await validSession(c.env.DB, readCookie(c.req.header("Cookie"), host.app), nowS(), host.app);
+    const s = await validSession(c.env.DB, readCookie(c.req.header("Cookie"), "pwa"), nowS(), "pwa");
     if (!s) return c.json({ error: "sign in" }, 401);
     c.set("session", s);
     const caller = await callerFor(c, s);

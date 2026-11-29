@@ -1,9 +1,8 @@
 // @vitest-environment happy-dom
-// The content screens on another host (#145): the dashboard runs the app's screens against /admin-api/content. What a
-// host sets: where the API is, and a cache of its own, so two hosts or two workspaces never read each other's answers.
+// The content screens apart from the app's chrome: their routes and titles, and a cache of the person's workspace, so
+// two workspaces never read each other's answers in the same browser.
 import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api, setApiBase } from "../src/api";
 import { cacheGet, cachePut, type Me, setCacheScope } from "../src/common";
 import { applyContent, ContentProviders, contentRoute, useSharedState } from "../src/content";
 import { fakeApi } from "./fake-api";
@@ -11,28 +10,16 @@ import { fakeApi } from "./fake-api";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  setApiBase("/app-api");
   setCacheScope("");
 });
 
-describe("a host's API and cache", () => {
-  it("the API base decides where every call goes", async () => {
-    const calls = fakeApi({ "GET queue": { body: { items: [] } } }, "/admin-api/content");
-    setApiBase("/admin-api/content");
-    expect(await api("queue")).toEqual({ items: [] });
-    setApiBase("/app-api");
-    await api("queue").catch(() => null);
-    expect(calls.map((c) => c.path)).toEqual(["queue", "/app-api/queue"]);
-  });
-
-  it("two scopes never read each other's cache", () => {
-    setCacheScope("/app-api|w_a");
+describe("the cache", () => {
+  it("two workspaces never read each other's cache", () => {
+    setCacheScope("w_a");
     cachePut("queue", 1);
-    setCacheScope("/admin-api/content|w_a");
+    setCacheScope("w_b");
     expect(cacheGet("queue")).toBeNull();
-    setCacheScope("/app-api|w_b");
-    expect(cacheGet("queue")).toBeNull();
-    setCacheScope("/app-api|w_a");
+    setCacheScope("w_a");
     expect(cacheGet<number>("queue")?.data).toBe(1);
   });
 });
@@ -48,7 +35,7 @@ const me: Me = {
   you: { name: "Ada", emailName: "ada", displayName: null, shownAs: "Ada" },
 };
 
-/** A host of the screens: the shared lists, the person, and one content route's page. */
+/** The screens as the app's shell shows them: the shared lists, the person, and one content route's page. */
 function Host({ route }: { route: string }) {
   const shared = useSharedState();
   return (
@@ -59,7 +46,7 @@ function Host({ route }: { route: string }) {
 }
 
 describe("the content module", () => {
-  it("the content routes and their titles; Settings is the host's own", () => {
+  it("the content routes and their titles; Settings is the app's own", () => {
     const noop = () => {};
     expect(contentRoute("/queue", null, noop)?.title).toBe("Queue");
     expect(contentRoute("/calendar", null, noop)?.title).toBe("Calendar");
@@ -72,22 +59,17 @@ describe("the content module", () => {
     expect(contentRoute("/settings", null, noop)).toBeNull();
   });
 
-  it("the content screens run on another host: every call goes to its API, none to the app's", async () => {
-    const calls = fakeApi(
-      {
-        "GET status": { body: { paused: false } },
-        "GET queue?days=7": { body: { items: [] } },
-        "GET drafts": { body: { drafts: [], accounts: [] } },
-        "GET comments/unseen": { body: { n: 0 } },
-      },
-      "/admin-api/content",
-    );
-    applyContent({ apiBase: "/admin-api/content", brand: { name: "Demo", themeColor: "#112233" } }, me, []);
+  it("the screens call the app's API and cache their workspace's answers", async () => {
+    const calls = fakeApi({
+      "GET status": { body: { paused: false } },
+      "GET queue?days=7": { body: { items: [] } },
+      "GET drafts": { body: { drafts: [], accounts: [] } },
+      "GET comments/unseen": { body: { n: 0 } },
+    });
+    applyContent(me, []);
     render(<Host route="/queue" />);
     await waitFor(() => expect(calls.map((c) => c.path)).toContain("status"));
-    expect(calls.filter((c) => c.path.startsWith("/app-api"))).toEqual([]);
-    // and its cache is the host's and the workspace's
     cachePut("x", 1);
-    expect(Object.keys(localStorage).some((k) => k.includes(":/admin-api/content|w1:x"))).toBe(true);
+    expect(Object.keys(localStorage).some((k) => k.endsWith(":w1:x"))).toBe(true);
   });
 });

@@ -5,14 +5,11 @@ import { startAuthentication, startRegistration } from "@simplewebauthn/browser"
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { api, HttpError, switchWorkspace } from "./api";
 import { BRAND, cachePrune, ICON, LegalLinks, type Me, type PlatformInfo, useHash } from "./common";
-import { applyContent, type ContentHost, ContentProviders, contentRoute, type Named, useSharedState } from "./content";
+import { applyContent, ContentProviders, contentRoute, type Named, useSharedState } from "./content";
 import { type Key, t } from "./i18n";
 import { SettingsPage } from "./Settings";
 import { applyTheme } from "./theme";
 import { takeWorkspaceParam } from "./workspace-link";
-
-/** The app is the content screens' first host: its own API, the brand its build defines. */
-const APP_HOST: ContentHost = { apiBase: "/app-api" };
 
 /** The app's mark at 32 px: the small mark drawn for that size (public/favicon.svg, from mark-small.svg). */
 const LOGO = <img src="/favicon.svg" width={32} height={32} alt="" />;
@@ -63,7 +60,7 @@ export function App() {
     ])
       .then(([{ me: m, gone }, p]) => {
         if (m.signedIn) pending.current = null;
-        applyContent(APP_HOST, m, p.platforms);
+        applyContent(m, p.platforms);
         // the person's own theme, the same on every device (signed out: this device's stays)
         if (m.you) applyTheme(m.you.theme);
         setGone(gone);
