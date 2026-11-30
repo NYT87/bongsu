@@ -1,5 +1,12 @@
 # @bongsu/dashboard
 
+## 0.10.0
+
+### Minor Changes
+
+- e4c0bf7: The dashboard lists the workspace's content, opening on what's next to be posted; each post opens in the app.
+- 28e0f5c: The dashboard links to the app (Creator view), opening it in the workspace the dashboard shows.
+
 ## 0.9.0
 
 ### Minor Changes

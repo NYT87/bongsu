@@ -1,5 +1,20 @@
 # @bongsu/api
 
+## 0.10.0
+
+### Minor Changes
+
+- e4c0bf7: The dashboard lists the workspace's content, opening on what's next to be posted; each post opens in the app.
+- 17a1da8: Workspaces can use the same project and file names: each plans, approves and publishes its own post under the name, and sees only its own. "That name is taken" is gone.
+
+### Patch Changes
+
+- 2f54b7c: Approvals are kept per workspace: an approval given in one workspace never counts for another workspace's post with the same name.
+- Updated dependencies [2f54b7c]
+- Updated dependencies [2d4ce84]
+- Updated dependencies [17a1da8]
+  - @bongsu/core@0.10.0
+
 ## 0.9.0
 
 ### Minor Changes
