@@ -640,13 +640,14 @@ export interface ShortRow {
   text: string | null;
 }
 
-export async function pendingShorts(db: Db, channel: string): Promise<ShortRow[]> {
+export async function pendingShorts(db: Db, channel: string, workspaceId: string): Promise<ShortRow[]> {
   const r = await db
     .prepare(
-      `SELECT s.video_id, s.channel, s.file, s.label, s.text FROM shorts_comments s LEFT JOIN shorts_commented d ON d.video_id = s.video_id
-     WHERE s.channel = ?1 AND d.video_id IS NULL ORDER BY s.sort`,
+      `SELECT s.video_id, s.channel, s.file, s.label, s.text FROM shorts_comments s
+         LEFT JOIN shorts_commented d ON d.workspace_id = s.workspace_id AND d.video_id = s.video_id
+       WHERE s.workspace_id = ?2 AND s.channel = ?1 AND d.video_id IS NULL ORDER BY s.sort`,
     )
-    .bind(channel)
+    .bind(channel, workspaceId)
     .all<ShortRow>();
   return r.results;
 }

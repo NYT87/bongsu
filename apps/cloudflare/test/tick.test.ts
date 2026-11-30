@@ -429,7 +429,7 @@ describe("tick: publishing a Reel", () => {
     expect(w.notifications.at(-1)?.title).toBe(`published ${KEY}`);
     expect(w.notifications.at(-1)?.actions).toBe(
       "view, Open post, https://www.instagram.com/reel/media-1/, clear=true; " +
-        `view, Open in app, https://scheduler.test/#/item/${encodeURIComponent(KEY)}, clear=true`,
+        `view, Open in app, https://scheduler.test/?w=default#/item/${encodeURIComponent(KEY)}, clear=true`,
     );
     expect(w.calls.every((c) => c.account === "instagram_conn-a")).toBe(true);
   });

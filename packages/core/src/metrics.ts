@@ -354,18 +354,20 @@ export async function sampleMetrics(env: Env, deps: StepDeps): Promise<{ sampled
     if (account) consider({ itemKey: r.item_key, account, mediaId: r.media_id, publishedAt: r.published }, r.last_at);
   }
 
-  // A video's last sample by its key alone, as for Instagram: a change in the account order mustn't start a second
-  // series. (A sample older than METRICS_STOP_S belongs to a video too old to sample anyway.)
+  // A video's last sample by its workspace and key, as for Instagram: a change in the account order mustn't start a
+  // second series. (A sample older than METRICS_STOP_S belongs to a video too old to sample anyway.)
   const lastVideo = new Map(
     (
       await env.DB.prepare(
-        "SELECT item_key, MAX(taken_at) AS last_at FROM post_metrics WHERE platform = 'youtube' AND taken_at > ?1 GROUP BY item_key",
+        `SELECT workspace_id, item_key, MAX(taken_at) AS last_at FROM post_metrics
+          WHERE platform = 'youtube' AND taken_at > ?1 GROUP BY workspace_id, item_key`,
       )
         .bind(nowS - METRICS_STOP_S)
-        .all<{ item_key: string; last_at: number }>()
-    ).results.map((r) => [r.item_key, r.last_at]),
+        .all<{ workspace_id: string; item_key: string; last_at: number }>()
+    ).results.map((r) => [`${r.workspace_id}/${r.item_key}`, r.last_at]),
   );
-  // Global across accounts and workspaces on purpose: one series per video, owned by the first account in the order.
+  // One series per video in each workspace, owned by its first account in the order: a channel connected in two
+  // workspaces samples into each one's own series.
   const seenVideos = new Set<string>();
   // a Bongsu upload counts once, under its item (D6): the scheduler sees every workspace, each channel's own is used
   // (two accounts on one channel list the video: it is mapped by its job's account, so by every channel of the workspace)
@@ -379,12 +381,10 @@ export async function sampleMetrics(env: Env, deps: StepDeps): Promise<{ sampled
       if (mine.get(account.workspaceId)?.has(u.id)) continue;
       const publishedAt = u.when ? Math.floor(Date.parse(u.when) / 1000) : Number.NaN;
       // two accounts on one channel list the same videos: the first account's candidate stands
-      if (u.privacy !== "public" || !Number.isFinite(publishedAt) || seenVideos.has(u.id)) continue;
-      seenVideos.add(u.id);
-      consider(
-        { itemKey: `video:${u.id}`, account, mediaId: u.id, publishedAt },
-        lastVideo.get(`video:${u.id}`) ?? null,
-      );
+      const seen = `${account.workspaceId}/video:${u.id}`;
+      if (u.privacy !== "public" || !Number.isFinite(publishedAt) || seenVideos.has(seen)) continue;
+      seenVideos.add(seen);
+      consider({ itemKey: `video:${u.id}`, account, mediaId: u.id, publishedAt }, lastVideo.get(seen) ?? null);
     }
   }
 

@@ -870,6 +870,28 @@ describe("YouTube uploads: changes, removal, quota and errors", () => {
     expect(await deletedRows()).toHaveLength(1);
   });
 
+  it("the sweep reads the removed item in the job's own workspace, not another's under the same key", async () => {
+    await uploadAhead();
+    await env.DB.prepare("UPDATE plan_items SET due_at = ?1 WHERE item_key = ?2")
+      .bind(await localToUnix("2026-10-20", "19:00"), KEY)
+      .run();
+    await run(at(-3600));
+    expect(await job()).toMatchObject({ state: "refused", videoId: "vid-1" });
+    await removeItem();
+    // another workspace plans the same key: this job's item is still gone
+    await env.DB.prepare(
+      "INSERT INTO workspaces (id, name, created_at) VALUES ('a', 'A', 0) ON CONFLICT (id) DO NOTHING",
+    ).run();
+    await env.DB.prepare(
+      "INSERT INTO plan_items (item_key, format, account, folder, name, sort, created_at, updated_at, workspace_id) VALUES (?1, 'video', 'demo_other', 'x', 'y', 1, 0, 0, 'a')",
+    )
+      .bind(KEY)
+      .run();
+    await run(at(-3300));
+    expect(w.ytVideos.has("vid-1")).toBe(false);
+    expect(await deletedRows()).toEqual([{ target: KEY, detail: { videoId: "vid-1" } }]);
+  });
+
   it("a run that advanced its full share of jobs leaves the sweep for a later one", async () => {
     await uploadAhead();
     await env.DB.prepare("UPDATE plan_items SET due_at = ?1 WHERE item_key = ?2")

@@ -24,13 +24,23 @@ const fake: Verifiers = {
 
 let e: Env;
 /** What was posted to a topic, and how. */
-let posted: { url: string; title: string | null; body: string; redirect?: RequestInit["redirect"]; signal: boolean }[];
+let posted: {
+  url: string;
+  title: string | null;
+  body: string;
+  click: string | null;
+  actions: string | null;
+  redirect?: RequestInit["redirect"];
+  signal: boolean;
+}[];
 const topics: typeof fetch = async (input, init) => {
   const req = new Request(input, init);
   posted.push({
     url: req.url,
     title: req.headers.get("Title"),
     body: await req.text(),
+    click: req.headers.get("Click"),
+    actions: req.headers.get("Actions"),
     redirect: init?.redirect,
     signal: !!init?.signal,
   });
@@ -130,5 +140,25 @@ describe("notifications to the topics", () => {
     await setWorkspaceNtfy(e, "b", null, 0);
     await notifier(e, topics, 0).send({ group: "digest", title: "Digest", text: "B's day" }, "b");
     expect(posted).toEqual([]);
+  });
+
+  it("ntfy links open the item's workspace", async () => {
+    // a key can repeat in another workspace: the click and the app buttons name this one
+    await setWorkspaceNtfy(e, "b", "https://ntfy.example.com/b-topic", 0);
+    await notifier(e, topics, 0).send(
+      {
+        group: "published",
+        title: "Published",
+        text: "B's reel",
+        target: "reel:demo_travel/short1",
+        actions: [{ label: "Results", url: "/#/item/reel%3Ademo_travel%2Fshort1/results" }],
+      },
+      "b",
+    );
+    expect(posted[0].click).toBe("https://bongsu.test/?w=b#/item/reel%3Ademo_travel%2Fshort1");
+    expect(posted[0].actions).toBe(
+      "view, Results, https://bongsu.test/?w=b#/item/reel%3Ademo_travel%2Fshort1/results, clear=true; " +
+        "view, Open in app, https://bongsu.test/?w=b#/item/reel%3Ademo_travel%2Fshort1, clear=true",
+    );
   });
 });

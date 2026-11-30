@@ -491,8 +491,10 @@ async function discover(c: Ctx, a: Account) {
     c.env.DB,
     cands.map((x) => ({ workspaceId: x.workspaceId, key: x.key })),
   ); // only when something is due
-  const existing = await c.env.DB.prepare(`SELECT * FROM jobs WHERE item_key IN ${jsonList(c.env.DB, 1)}`)
-    .bind(JSON.stringify(cands.map((x) => x.key)))
+  const existing = await c.env.DB.prepare(
+    `SELECT * FROM jobs WHERE workspace_id = ?2 AND item_key IN ${jsonList(c.env.DB, 1)}`,
+  )
+    .bind(JSON.stringify(cands.map((x) => x.key)), a.workspaceId)
     .all<JobRow>();
   const byKey = new Map(existing.results.map((j) => [j.item_key, j]));
   for (const cand of cands) {
@@ -581,7 +583,7 @@ async function create(c: Ctx, cand: Candidate, a: Approval | undefined) {
   const r = await c.env.DB.prepare(
     `INSERT INTO jobs (item_key, kind, account, due_at, state, last_error, dry_run, payload, created_at, updated_at,
        workspace_id)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?10) ON CONFLICT (item_key) DO NOTHING RETURNING id`,
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?10) ON CONFLICT (workspace_id, item_key) DO NOTHING RETURNING id`,
   )
     .bind(
       cand.key,
@@ -791,7 +793,7 @@ async function sweepRemoved(c: Ctx) {
   const r = await c.env.DB.prepare(
     `SELECT * FROM jobs WHERE state IN ('refused', 'held', 'failed') AND kind != 'comment' AND media_id IS NULL
        AND payload LIKE '%"videoId"%' AND payload NOT LIKE '%"publishing":true%'
-       AND NOT EXISTS (SELECT 1 FROM plan_items i WHERE i.item_key = jobs.item_key)
+       AND NOT EXISTS (SELECT 1 FROM plan_items i WHERE i.workspace_id = jobs.workspace_id AND i.item_key = jobs.item_key)
        AND workspace_id NOT IN ${jsonList(c.env.DB, 1)} ORDER BY updated_at, id LIMIT ?2`,
   )
     .bind(JSON.stringify([...c.held.keys()]), SWEEP_PER_RUN)
@@ -1084,7 +1086,8 @@ async function startPublishing(c: Ctx, job: JobRow, p: Payload, post: OutgoingPo
  *  non-followers respond well (SS_PERFORMANCE); then the usual container → publish → comments steps. */
 async function stepTrialPending(c: Ctx, job: JobRow, p: Payload) {
   const regular = job.item_key.replace(/^trial:/, "");
-  if (await c.env.DB.prepare("SELECT 1 FROM trial_posts WHERE item_key = ?1").bind(regular).first()) {
+  const posted = c.env.DB.prepare("SELECT 1 FROM trial_posts WHERE workspace_id = ?1 AND item_key = ?2");
+  if (await posted.bind(job.workspace_id, regular).first()) {
     await c.setJob(job.id, { state: "done", last_error: "trial copy already posted" });
     return;
   }
@@ -1148,7 +1151,7 @@ async function queueTrial(c: Ctx, job: JobRow, p: Payload) {
   const payload: Payload = { ...rest, trial: true, reelDueAt: job.due_at };
   await c.env.DB.prepare(
     `INSERT INTO jobs (item_key, kind, account, due_at, state, dry_run, payload, created_at, updated_at, workspace_id)
-     VALUES (?1, 'video', ?2, ?3, 'pending', 0, ?4, ?3, ?3, ?5) ON CONFLICT (item_key) DO NOTHING`,
+     VALUES (?1, 'video', ?2, ?3, 'pending', 0, ?4, ?3, ?3, ?5) ON CONFLICT (workspace_id, item_key) DO NOTHING`,
   )
     .bind(`trial:${job.item_key}`, p.account, c.nowS, JSON.stringify(payload), job.workspace_id)
     .run();
@@ -1418,7 +1421,7 @@ async function stepPublished(c: Ctx, job: JobRow, p: Payload) {
   }
   if (p.trial) {
     await c.env.DB.prepare(`INSERT INTO trial_posts (item_key, account, media_id, permalink, published_at, workspace_id)
-      VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (item_key) DO NOTHING`)
+      VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (workspace_id, item_key) DO NOTHING`)
       .bind(
         job.item_key.replace(/^trial:/, ""),
         p.username ?? "",
@@ -1479,13 +1482,13 @@ async function shortsComments(c: Ctx) {
   );
   for (const s of accounts) {
     if (budget <= 0) return;
-    const pending = await pendingShorts(c.env.DB, s.id);
+    const pending = await pendingShorts(c.env.DB, s.id, s.workspaceId);
     if (!pending.length) continue;
     const keys = pending.map((r) => `comment:${r.video_id}`);
     const known = await c.env.DB.prepare(
-      `SELECT item_key, state, dry_run FROM jobs WHERE item_key IN ${jsonList(c.env.DB, 1)}`,
+      `SELECT item_key, state, dry_run FROM jobs WHERE workspace_id = ?2 AND item_key IN ${jsonList(c.env.DB, 1)}`,
     )
-      .bind(JSON.stringify(keys))
+      .bind(JSON.stringify(keys), s.workspaceId)
       .all<{ item_key: string; state: string; dry_run: number }>();
     const jobsOf = new Map(known.results.map((r) => [r.item_key, r]));
     const approvals = await latestApprovalsFor(
@@ -1533,7 +1536,7 @@ async function shortsComments(c: Ctx) {
       // a refused job (no approval yet) comes back as pending once the approval is there; a dry run's once it's live
       const ins = await c.env.DB.prepare(
         `INSERT INTO jobs (item_key, kind, account, due_at, state, dry_run, payload, created_at, updated_at, workspace_id)
-         VALUES (?1, 'comment', ?2, ?3, 'pending', ?4, ?5, ?3, ?3, ?6) ON CONFLICT (item_key) DO UPDATE
+         VALUES (?1, 'comment', ?2, ?3, 'pending', ?4, ?5, ?3, ?3, ?6) ON CONFLICT (workspace_id, item_key) DO UPDATE
          SET state = 'pending', last_error = NULL, attempts = 0, dry_run = excluded.dry_run, payload = excluded.payload,
              updated_at = excluded.updated_at
          WHERE jobs.state = 'refused' OR (jobs.dry_run = 1 AND excluded.dry_run = 0)

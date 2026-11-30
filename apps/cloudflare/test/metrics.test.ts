@@ -389,6 +389,42 @@ describe("the metrics sampler", () => {
     expect(w.ytListCalls).toBe(0); // fresh caches: no list refresh
   });
 
+  it("a channel connected in two workspaces samples into each one's own series", async () => {
+    await env.DB.prepare(
+      "INSERT INTO workspaces (id, name, created_at) VALUES ('b', 'Workspace B', 0) ON CONFLICT (id) DO NOTHING",
+    ).run();
+    await upsertConnection(
+      env.DB,
+      { id: "c_b_tube", workspaceId: "b", provider: "youtube", kind: "oauth", secretName: "YT_B_OAUTH" },
+      0,
+    );
+    await upsertAccount(
+      env.DB,
+      { id: "b_tube", workspaceId: "b", platform: "youtube", handle: "b_tube", connectionId: "c_b_tube" },
+      0,
+    );
+    w.ytUploads = [
+      { id: "vidA00000001", title: "A", privacy: "public", publishedAt: at(-2).toISOString(), duration: "PT30S" },
+    ];
+    const up = { id: "vidA00000001", title: "A", privacy: "public", when: at(-2).toISOString(), short: true };
+    for (const account of ["main", "vlogs", "b_tube"])
+      await env.DB.prepare("INSERT INTO settings (key, value, updated_at) VALUES (?1, ?2, ?3)")
+        .bind(`yt_uploads:${account}`, JSON.stringify([up]), s(T0))
+        .run();
+    // default's series is already sampled (not due for 6 h): B's own series still starts
+    await env.DB.prepare(
+      "INSERT INTO post_metrics (item_key, account, platform, media_id, taken_at, views) VALUES ('video:vidA00000001', 'main', 'youtube', 'vidA00000001', ?1, 1)",
+    )
+      .bind(s(at(-1)))
+      .run();
+    const env2 = { ...e, YT_B_OAUTH: (e as unknown as Record<string, string>).YT_MAIN_OAUTH } as typeof e;
+    await sampleMetrics(env2, { fetch: w.fetch, now: T0 });
+    expect((await rows()).map((x) => [x.item_key, x.account, x.workspace_id])).toEqual([
+      ["video:vidA00000001", "main", "default"],
+      ["video:vidA00000001", "b_tube", "b"],
+    ]);
+  });
+
   it("refreshes at most METRICS_REFRESH_PER_RUN stale upload lists a run, the oldest first", async () => {
     await env.DB.prepare(
       "INSERT INTO workspaces (id, name, created_at) VALUES ('b', 'Workspace B', 0) ON CONFLICT (id) DO NOTHING",
@@ -710,7 +746,7 @@ describe("the metrics routes", () => {
   it("the 24 h notification opens the Reel's Results, the Trial Reel's too", async () => {
     const { key } = await seedReel(w, { account: "demo_running" });
     await posted(key, "m-1", at(-25), "demo_running");
-    const url = `/#/item/${encodeURIComponent(key)}/results`;
+    const url = `/?w=default#/item/${encodeURIComponent(key)}/results`;
     expect((await postResults(e, { fetch: w.fetch, now: T0 })).fetched).toEqual([key]);
     expect(w.notifications.at(-1)!.actions).toContain(`Open results, https://scheduler.test${url}`);
     await env.DB.prepare(
