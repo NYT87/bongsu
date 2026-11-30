@@ -289,7 +289,9 @@ it belongs to the app and not to a workspace. Setting or removing the icon is in
 **Workspace** holds its **Name** (it can't be emptied), the **Time zone**, the default for everyone (each person can
 choose their own in the app), and the **Daily digest** hour, in that zone. **Notifications (ntfy)** optionally posts the
 workspace's notifications to an [ntfy](https://ntfy.sh) topic too, on ntfy.sh or your own server: paste the topic's
-`https://` address (a protected topic's token as `?auth=…`), **Save**, then **Send a test**. Anyone who knows a topic's
+`https://` address (a protected topic's token as `?auth=…`), **Save**, then **Send a test**. The server has to be at a
+public name: not an IP address, `localhost` or a private network's name (one word, or ending in `.local`, `.internal`,
+`.lan`). Anyone who knows a topic's
 address can read it, so pick a long, random name; it's stored encrypted (the instance needs `ENCRYPTION_KEY`) and the
 page only shows its server afterwards. Each workspace has its own; changing or removing it asks for your passkey again.
 **Instance** shows the address and whether publishing is **Live** or in **Dry run**. To go live, change `DRY_RUN` where
