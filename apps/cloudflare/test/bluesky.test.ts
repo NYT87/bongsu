@@ -288,7 +288,14 @@ describe("bluesky provider", () => {
   it("takes a caption of 40 family emoji (320 UTF-16 units, 40 characters) from the agent write path", async () => {
     const { writeTexts } = await import("@bongsu/core/data");
     await publish({ caption: "x" });
-    await writeTexts(env.DB, { item_key: KEY, format: "image" }, { caption: "👨‍👩‍👧".repeat(40) }, "test", 0, 300);
+    await writeTexts(
+      env.DB,
+      { item_key: KEY, format: "image", workspace_id: "default" },
+      { caption: "👨‍👩‍👧".repeat(40) },
+      "test",
+      0,
+      300,
+    );
   });
 });
 

@@ -343,7 +343,7 @@ describe("editing a YouTube video in the app", () => {
 describe("an upload's progress on the item page", () => {
   const job = (state: string, data: Record<string, unknown>, lastError: string | null = null) =>
     env.DB.prepare(
-      "INSERT INTO jobs (item_key, kind, account, due_at, state, last_error, dry_run, payload, created_at, updated_at, workspace_id) VALUES (?1, 'reel', 'main', 1800000000, ?2, ?3, 1, ?4, 0, 0, 'default') ON CONFLICT (item_key) DO UPDATE SET state = excluded.state, last_error = excluded.last_error, payload = excluded.payload",
+      "INSERT INTO jobs (item_key, kind, account, due_at, state, last_error, dry_run, payload, created_at, updated_at, workspace_id) VALUES (?1, 'reel', 'main', 1800000000, ?2, ?3, 1, ?4, 0, 0, 'default') ON CONFLICT (workspace_id, item_key) DO UPDATE SET state = excluded.state, last_error = excluded.last_error, payload = excluded.payload",
     )
       .bind(KEY, state, lastError, JSON.stringify({ username: "main", step: { state: "processing", data } }))
       .run();

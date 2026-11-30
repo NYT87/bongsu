@@ -203,12 +203,12 @@ export function contentPaths(i: Pick<PlanItem, "item_key" | "format" | "folder" 
 
 /** A text by its contentPaths path, from the item's D1 column. null = missing (or a repo path from a job queued
  *  before the texts moved to D1: refused as missing, approve again). */
-export async function readText(db: Db, path: string): Promise<string | null> {
+export async function readText(db: Db, workspaceId: string, path: string): Promise<string | null> {
   const m = /^db:(caption|comment2|comment|alt|texts):(.+)$/.exec(path);
   if (!m) return null;
   const r = await db
-    .prepare(`SELECT ${m[1]} AS v FROM plan_items WHERE item_key = ?1`)
-    .bind(m[2])
+    .prepare(`SELECT ${m[1]} AS v FROM plan_items WHERE item_key = ?1 AND workspace_id = ?2`)
+    .bind(m[2], workspaceId)
     .first<{ v: string | null }>();
   return r?.v ? r.v : null;
 }
@@ -216,7 +216,7 @@ export async function readText(db: Db, path: string): Promise<string | null> {
 /** Writes an item's texts (the app's Edit texts, an agent's plan_add / plan_update): only the fields given. */
 export async function writeTexts(
   db: Db,
-  i: Pick<PlanItem, "item_key" | "format">,
+  i: Pick<PlanItem, "item_key" | "format" | "workspace_id">,
   b: Record<string, unknown>,
   by: string,
   nowS: number,
@@ -243,10 +243,10 @@ export async function writeTexts(
     sets.push(`${f} = ?${vals.length}`);
   }
   if (!sets.length) return false;
-  vals.push(nowS, by, i.item_key);
+  vals.push(nowS, by, i.item_key, i.workspace_id);
   await db
     .prepare(
-      `UPDATE plan_items SET ${sets.join(", ")}, texts_at = ?${vals.length - 2}, texts_by = ?${vals.length - 1}, updated_at = ?${vals.length - 2}, updated_by = ?${vals.length - 1} WHERE item_key = ?${vals.length}`,
+      `UPDATE plan_items SET ${sets.join(", ")}, texts_at = ?${vals.length - 3}, texts_by = ?${vals.length - 2}, updated_at = ?${vals.length - 3}, updated_by = ?${vals.length - 2} WHERE item_key = ?${vals.length - 1} AND workspace_id = ?${vals.length}`,
     )
     .bind(...vals)
     .run();
@@ -262,19 +262,13 @@ export function youtubeTextsStatement(
   texts: YouTubeTexts | null,
   by: string,
   nowS: number,
-  workspaceId?: string,
+  workspaceId: string,
 ) {
   return db
     .prepare(
-      `UPDATE plan_items SET texts = ?1, texts_at = ?2, texts_by = ?3, updated_at = ?2, updated_by = ?3 WHERE item_key = ?4${workspaceId === undefined ? "" : " AND workspace_id = ?5"}`,
+      "UPDATE plan_items SET texts = ?1, texts_at = ?2, texts_by = ?3, updated_at = ?2, updated_by = ?3 WHERE item_key = ?4 AND workspace_id = ?5",
     )
-    .bind(
-      texts === null ? null : JSON.stringify(texts),
-      nowS,
-      by,
-      key,
-      ...(workspaceId === undefined ? [] : [workspaceId]),
-    );
+    .bind(texts === null ? null : JSON.stringify(texts), nowS, by, key, workspaceId);
 }
 
 export async function writeYouTubeTexts(
@@ -283,16 +277,17 @@ export async function writeYouTubeTexts(
   texts: YouTubeTexts | null,
   by: string,
   nowS: number,
+  workspaceId: string,
 ): Promise<void> {
-  await youtubeTextsStatement(db, key, texts, by, nowS).run();
+  await youtubeTextsStatement(db, key, texts, by, nowS, workspaceId).run();
 }
 export { TextsError } from "./formats/texts";
 
 /** A 'db' item's media (store and id), in slide order. */
-export async function dbMedia(db: Db, path: string): Promise<Pick<MediaRef, "store" | "id">[]> {
+export async function dbMedia(db: Db, workspaceId: string, path: string): Promise<Pick<MediaRef, "store" | "id">[]> {
   const r = await db
-    .prepare("SELECT media FROM plan_items WHERE item_key = ?1")
-    .bind(path.replace(/^db:/, ""))
+    .prepare("SELECT media FROM plan_items WHERE item_key = ?1 AND workspace_id = ?2")
+    .bind(path.replace(/^db:/, ""), workspaceId)
     .first<{ media: string | null }>();
   return r?.media ? (JSON.parse(r.media) as Pick<MediaRef, "store" | "id">[]) : [];
 }
@@ -304,7 +299,7 @@ export async function dbMedia(db: Db, path: string): Promise<Pick<MediaRef, "sto
 export async function dueItems(db: Db, account: string, nowS: number, leadS = 0): Promise<PlanItem[]> {
   const r = await db
     .prepare(
-      `SELECT p.* FROM plan_items p LEFT JOIN posted x ON x.item_key = p.item_key
+      `SELECT p.* FROM plan_items p LEFT JOIN posted x ON x.item_key = p.item_key AND x.workspace_id = p.workspace_id
      WHERE p.account = ?1 AND p.due_at IS NOT NULL AND p.due_at <= ?2 AND p.hold = 0 AND x.item_key IS NULL
      ORDER BY p.due_at, p.sort`,
     )
@@ -329,7 +324,7 @@ export interface PlanFilter {
 export async function upcomingItems(db: Db, until: number, f: PlanFilter = {}): Promise<PlanItem[]> {
   const r = await db
     .prepare(
-      `SELECT p.* FROM plan_items p LEFT JOIN posted x ON x.item_key = p.item_key
+      `SELECT p.* FROM plan_items p LEFT JOIN posted x ON x.item_key = p.item_key AND x.workspace_id = p.workspace_id
      WHERE x.item_key IS NULL AND p.due_at IS NOT NULL AND p.due_at <= ?1
        AND (CAST(?2 AS TEXT) IS NULL OR p.account = ?2)
        AND (CAST(?3 AS TEXT) IS NULL OR p.folder LIKE ?3 || '/%')
@@ -351,7 +346,7 @@ export async function upcomingFacets(
 ): Promise<{ channel: string; group: string; n: number }[]> {
   const r = await db
     .prepare(
-      `SELECT p.folder, COUNT(*) AS n FROM plan_items p LEFT JOIN posted x ON x.item_key = p.item_key
+      `SELECT p.folder, COUNT(*) AS n FROM plan_items p LEFT JOIN posted x ON x.item_key = p.item_key AND x.workspace_id = p.workspace_id
      WHERE x.item_key IS NULL AND p.due_at IS NOT NULL AND p.due_at <= ?1 AND (CAST(?2 AS TEXT) IS NULL OR p.workspace_id = ?2)
      GROUP BY p.folder ORDER BY p.folder`,
     )
@@ -367,14 +362,21 @@ export async function upcomingFacets(
 /** The item already in an account's hour slot (the hour on the clock of `tz`, the caller's zone): several items a
  *  day per account are fine, two in the same hour aren't; plan_add, plan_update and scheduling a draft refuse it. Held
  *  and posted items keep their slot. */
-export async function slotTaken(db: Db, account: string, at: number, tz: string, exceptKey: string | null = null) {
+export async function slotTaken(
+  db: Db,
+  account: string,
+  at: number,
+  tz: string,
+  except: { workspaceId: string; key: string } | null,
+) {
   const start = zoneHourStart(at, tz);
   return db
     .prepare(
       `SELECT item_key, due_at FROM plan_items
-     WHERE account = ?1 AND due_at >= ?2 AND due_at < ?3 AND item_key != ?4 AND COALESCE(format, 'feed') != 'story' LIMIT 1`,
+     WHERE account = ?1 AND due_at >= ?2 AND due_at < ?3 AND NOT (item_key = ?4 AND workspace_id = ?5)
+       AND COALESCE(format, 'feed') != 'story' LIMIT 1`,
     )
-    .bind(account, start, start + 3600, exceptKey ?? "")
+    .bind(account, start, start + 3600, except?.key ?? "", except?.workspaceId ?? "")
     .first<{ item_key: string; due_at: number }>();
 }
 export const slotMessage = (account: string, taken: { item_key: string; due_at: number }, tz: string) =>
@@ -387,7 +389,7 @@ export async function freeSlots(
   account: string,
   at: number,
   tz: string,
-  exceptKey: string | null,
+  except: { workspaceId: string; key: string } | null,
   n = 4,
 ): Promise<{ date: string; time: string; at: string }[]> {
   const date = zoneDate(new Date(at * 1000), tz);
@@ -401,17 +403,16 @@ export async function freeSlots(
   for (const c of tries) {
     if (out.length >= n) break;
     const s = zoneToUnix(c.date, c.time, tz);
-    if (s !== null && !(await slotTaken(db, account, s, tz, exceptKey))) out.push({ ...c, at: utcIso(s) });
+    if (s !== null && !(await slotTaken(db, account, s, tz, except))) out.push({ ...c, at: utcIso(s) });
   }
   return out;
 }
 
-/** A plan item by key; with `workspaceId`, only when it belongs to that workspace (callers acting for a workspace
- *  pass theirs, so another workspace's items look absent). */
-export const getItem = (db: Db, key: string, workspaceId?: string) =>
+/** A workspace's plan item by key: an item is its key within its workspace. */
+export const getItem = (db: Db, key: string, workspaceId: string) =>
   db
-    .prepare("SELECT * FROM plan_items WHERE item_key = ?1 AND (CAST(?2 AS TEXT) IS NULL OR workspace_id = ?2)")
-    .bind(key, workspaceId ?? null)
+    .prepare("SELECT * FROM plan_items WHERE item_key = ?1 AND workspace_id = ?2")
+    .bind(key, workspaceId)
     .first<PlanItem>();
 
 // ---------------------------------------------------------------- approvals
@@ -506,7 +507,7 @@ export function approvalState(
 export async function waitingApproval(db: Db, workspaceId: string, now: number): Promise<number> {
   const r = await db
     .prepare(
-      `SELECT p.item_key, p.due_at FROM plan_items p LEFT JOIN posted x ON x.item_key = p.item_key
+      `SELECT p.item_key, p.due_at FROM plan_items p LEFT JOIN posted x ON x.item_key = p.item_key AND x.workspace_id = p.workspace_id
        WHERE x.item_key IS NULL AND p.due_at > ?1 AND p.hold = 0 AND p.workspace_id = ?2`,
     )
     .bind(now, workspaceId)
@@ -568,22 +569,8 @@ export async function addApproval(
 
 // ---------------------------------------------------------------- posted
 
-export const isPosted = async (db: Db, key: string) =>
-  !!(await db.prepare("SELECT 1 FROM posted WHERE item_key = ?1").bind(key).first());
-
-/** Whether another workspace has, or ever had, an item under this key: planned, approved, recorded as posted, or left a job. Keys are shared by every workspace and those rows are looked up by key
- *  alone, so a new item under it would be skipped or refused without a word (#91), or its notes would name the other
- *  workspace's account (#100). The answer says only that the name is taken. */
-export const keyTakenElsewhere = async (db: Db, key: string, workspaceId: string) =>
-  !!(await db
-    .prepare(
-      `SELECT 1 FROM plan_items WHERE item_key = ?1 AND workspace_id != ?3
-       UNION ALL SELECT 1 FROM approvals WHERE item_key = ?1 AND workspace_id != ?3
-       UNION ALL SELECT 1 FROM posted WHERE item_key = ?1 AND workspace_id != ?3
-       UNION ALL SELECT 1 FROM jobs WHERE item_key IN (?1, ?2) AND workspace_id != ?3 LIMIT 1`,
-    )
-    .bind(key, `trial:${key}`, workspaceId)
-    .first());
+export const isPosted = async (db: Db, workspaceId: string, key: string) =>
+  !!(await db.prepare("SELECT 1 FROM posted WHERE item_key = ?1 AND workspace_id = ?2").bind(key, workspaceId).first());
 
 /** Instagram's "2026-10-18T03:31:00+0000" → unix seconds (null if it isn't one). */
 export function igTime(ts: unknown): number | null {
@@ -609,20 +596,23 @@ export async function recordPosted(
 ): Promise<boolean> {
   const r = await db
     .prepare(
-      "INSERT INTO posted (item_key, account, media_id, permalink, source, published_at, workspace_id, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) ON CONFLICT (item_key) DO NOTHING RETURNING item_key",
+      "INSERT INTO posted (item_key, account, media_id, permalink, source, published_at, workspace_id, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) ON CONFLICT (workspace_id, item_key) DO NOTHING RETURNING item_key",
     )
     .bind(p.key, p.account, p.mediaId, p.permalink, p.source, p.publishedAt, p.workspaceId, p.recordedAt)
     .first();
   return !!r;
 }
 
-export const getPosted = (db: Db, key: string) =>
-  db.prepare("SELECT media_id, permalink, source, published_at FROM posted WHERE item_key = ?1").bind(key).first<{
-    media_id: string | null;
-    permalink: string | null;
-    source: string;
-    published_at: number;
-  }>();
+export const getPosted = (db: Db, workspaceId: string, key: string) =>
+  db
+    .prepare("SELECT media_id, permalink, source, published_at FROM posted WHERE item_key = ?1 AND workspace_id = ?2")
+    .bind(key, workspaceId)
+    .first<{
+      media_id: string | null;
+      permalink: string | null;
+      source: string;
+      published_at: number;
+    }>();
 
 // ---------------------------------------------------------------- Shorts comments
 
@@ -635,13 +625,14 @@ export interface ShortRow {
   text: string | null;
 }
 
-export async function pendingShorts(db: Db, channel: string): Promise<ShortRow[]> {
+export async function pendingShorts(db: Db, channel: string, workspaceId: string): Promise<ShortRow[]> {
   const r = await db
     .prepare(
-      `SELECT s.video_id, s.channel, s.file, s.label, s.text FROM shorts_comments s LEFT JOIN shorts_commented d ON d.video_id = s.video_id
-     WHERE s.channel = ?1 AND d.video_id IS NULL ORDER BY s.sort`,
+      `SELECT s.video_id, s.channel, s.file, s.label, s.text FROM shorts_comments s
+         LEFT JOIN shorts_commented d ON d.workspace_id = s.workspace_id AND d.video_id = s.video_id
+       WHERE s.workspace_id = ?2 AND s.channel = ?1 AND d.video_id IS NULL ORDER BY s.sort`,
     )
-    .bind(channel)
+    .bind(channel, workspaceId)
     .all<ShortRow>();
   return r.results;
 }
@@ -660,7 +651,7 @@ export async function recordCommented(
 ) {
   await db
     .prepare(
-      "INSERT INTO shorts_commented (video_id, channel, date_pt, thread_id, label, source, workspace_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT (video_id) DO NOTHING",
+      "INSERT INTO shorts_commented (video_id, channel, date_pt, thread_id, label, source, workspace_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT (workspace_id, video_id) DO NOTHING",
     )
     .bind(c.video, c.channel, c.datePt, c.threadId, c.label, c.source, c.workspaceId)
     .run();

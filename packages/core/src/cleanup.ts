@@ -47,7 +47,7 @@ export async function cleanMedia(env: Env, deps: StepDeps): Promise<{ moved: num
   // Posted over a day ago and not handled yet: the files from its approval (or, without one, its media path).
   const due = await env.DB.prepare(
     `SELECT p.item_key, p.workspace_id FROM posted p WHERE COALESCE(p.published_at, p.at) <= ?1
-       AND NOT EXISTS (SELECT 1 FROM media_cleanup d WHERE d.item_key = p.item_key) ORDER BY COALESCE(p.published_at, p.at) LIMIT 4`,
+       AND NOT EXISTS (SELECT 1 FROM media_cleanup d WHERE d.workspace_id = p.workspace_id AND d.item_key = p.item_key) ORDER BY COALESCE(p.published_at, p.at) LIMIT 4`,
   )
     .bind(nowS - MOVE_AFTER_S)
     .all<{ item_key: string; workspace_id: string }>();
@@ -106,8 +106,9 @@ export async function cleanMedia(env: Env, deps: StepDeps): Promise<{ moved: num
         ids = node ? [node.id] : [];
       }
       if (!store || !ids.length) {
-        // nothing in a store for it: mark it handled
-        await mark(workspace_id, store?.id ?? "none", `none:${item_key}`, item_key, null, "not in a media store");
+        // nothing in a store for it: mark it handled (the marker names the workspace: another's same key has its own)
+        const marker = `none:${workspace_id}:${item_key}`;
+        await mark(workspace_id, store?.id ?? "none", marker, item_key, null, "not in a media store");
         continue;
       }
       if (item_key.startsWith("post:")) {

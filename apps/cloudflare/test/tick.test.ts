@@ -379,6 +379,24 @@ describe("tick: dry run", () => {
 });
 
 describe("tick: publishing a Reel", () => {
+  it("a job in another workspace under the same key is not this item's", async () => {
+    // workspace "a" once published K; "default" plans and approves its own K
+    await env.DB.prepare(
+      "INSERT INTO jobs (item_key, kind, account, due_at, state, payload, created_at, updated_at, workspace_id) VALUES (?1, 'video', 'demo_other', 0, 'done', '{}', 0, 0, 'a')",
+    )
+      .bind(KEY)
+      .run();
+    await seedReel(w);
+    igHappyPath(w);
+    const e = await testEnv(env);
+    for (let i = 0; i < 4; i++) await tick(e, { fetch: w.fetch, now: later(i) });
+    expect((await jobs()).map((j) => [j.item_key, j.state])).toEqual([
+      [KEY, "done"],
+      [KEY, "done"],
+    ]);
+    expect(await postedRows()).toMatchObject([{ item_key: KEY, account: "demo_travel" }]);
+  });
+
   it("goes container → wait → publish → self-comment → posted (D1), one step per tick, and never commits", async () => {
     const { driveId } = await seedReel(w);
     igHappyPath(w, ["IN_PROGRESS", "FINISHED"]);
@@ -429,7 +447,7 @@ describe("tick: publishing a Reel", () => {
     expect(w.notifications.at(-1)?.title).toBe(`published ${KEY}`);
     expect(w.notifications.at(-1)?.actions).toBe(
       "view, Open post, https://www.instagram.com/reel/media-1/, clear=true; " +
-        `view, Open in app, https://scheduler.test/#/item/${encodeURIComponent(KEY)}, clear=true`,
+        `view, Open in app, https://scheduler.test/?w=default#/item/${encodeURIComponent(KEY)}, clear=true`,
     );
     expect(w.calls.every((c) => c.account === "instagram_conn-a")).toBe(true);
   });

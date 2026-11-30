@@ -62,7 +62,7 @@ async function patchCache(env: Env, accountId: string, videoId: string, iso: str
 async function moveItem(env: Env, req: ReleaseRequest, itemKey: string) {
   const item = await env.DB.prepare(
     `SELECT p.account, p.name, p.title, p.due_at, x.item_key AS posted FROM plan_items p
-       LEFT JOIN posted x ON x.item_key = p.item_key WHERE p.item_key = ?1 AND p.workspace_id = ?2`,
+       LEFT JOIN posted x ON x.item_key = p.item_key AND x.workspace_id = p.workspace_id WHERE p.item_key = ?1 AND p.workspace_id = ?2`,
   )
     .bind(itemKey, req.workspaceId)
     .first<{ account: string; name: string; title: string | null; due_at: number | null; posted: string | null }>();
@@ -72,9 +72,9 @@ async function moveItem(env: Env, req: ReleaseRequest, itemKey: string) {
   if (req.actor.kind === "key" && !(req.at > item.due_at))
     throw new ReleaseError("earlier", "an agent moves a release only to a later time: pick one after the current");
   // as plan_update: one item per account per hour
-  const taken = await slotTaken(env.DB, item.account, req.at, req.tz, itemKey);
+  const taken = await slotTaken(env.DB, item.account, req.at, req.tz, { workspaceId: req.workspaceId, key: itemKey });
   if (taken) {
-    const free = await freeSlots(env.DB, item.account, req.at, req.tz, itemKey);
+    const free = await freeSlots(env.DB, item.account, req.at, req.tz, { workspaceId: req.workspaceId, key: itemKey });
     throw new ReleaseError(
       "conflict",
       `${slotMessage(item.account, taken, req.tz)}${free.length ? ` (free: ${free.map((f) => `${f.date} ${f.time}`).join(", ")})` : ""}`,

@@ -53,7 +53,7 @@ export function schemaDoc(tables: Tables): string {
     out.push("| Column | Type | Null | Default | Notes |", "|---|---|---|---|---|");
     for (const [cn, c] of Object.entries(t.columns)) {
       const notes = [
-        c.primaryKey || t.primaryKey?.includes(cn) ? "primary key" : "",
+        c.primaryKey ? "primary key" : t.primaryKey?.includes(cn) ? "part of the primary key" : "",
         c.unique ? "unique" : "",
         c.references ? `→ \`${c.references}\`` : "",
         c.between ? `${c.between[0]}–${c.between[1]}` : "",

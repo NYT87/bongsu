@@ -186,7 +186,9 @@ describe("Bongsu on Postgres (PGlite)", () => {
     ]);
     expect(await sampleMetrics(env, { fetch: offline, now: at })).toEqual({ sampled: [] });
     expect(
-      await db.prepare("SELECT value, updated_at FROM settings WHERE key = 'metrics_failed:reel:lisbon'").first(),
+      await db
+        .prepare("SELECT value, updated_at FROM settings WHERE key = 'metrics_failed:default:reel:lisbon'")
+        .first(),
     ).toEqual({
       value: String(now),
       updated_at: now,
@@ -195,7 +197,7 @@ describe("Bongsu on Postgres (PGlite)", () => {
     expect(await sampleMetrics(env, { fetch: offline, now: new Date(at.getTime() + 60_000) })).toEqual({ sampled: [] });
     await db.batch([
       db.prepare("DELETE FROM posted WHERE item_key = 'reel:lisbon'"),
-      db.prepare("DELETE FROM settings WHERE key = 'metrics_failed:reel:lisbon'"),
+      db.prepare("DELETE FROM settings WHERE key = 'metrics_failed:default:reel:lisbon'"),
       db.prepare("DELETE FROM accounts WHERE id = 'demo_travel'"),
     ]);
   });

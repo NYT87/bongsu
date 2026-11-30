@@ -132,13 +132,15 @@ Published posts whose new comments are checked, for 14 days after they went out.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
-| `media_id` | id | no |  | primary key |
+| `media_id` | id | no |  | part of the primary key |
 | `platform` | text | no |  |  |
 | `account` | text | no |  |  |
 | `item_key` | text | yes |  |  |
 | `since` | timestamp | no |  | when it went out (polled for 14 days) |
 | `checked_at` | timestamp | no | 0 |  |
-| `workspace_id` | text | no | "default" |  |
+| `workspace_id` | text | no | "default" | part of the primary key |
+
+Primary key: (workspace_id, media_id).
 
 ## `comments`
 
@@ -146,7 +148,7 @@ Comments on published posts, fetched from the platforms: what the app's inbox sh
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
-| `id` | id | no |  | primary key; "ig:<comment id>" / "yt:<comment id>" |
+| `id` | id | no |  | part of the primary key; "ig:<comment id>" / "yt:<comment id>" |
 | `platform` | text: ig / yt | no |  |  |
 | `account` | text | no |  | Instagram username, or main / vlogs |
 | `media_id` | text | no |  | Instagram media id, or YouTube video id |
@@ -158,8 +160,9 @@ Comments on published posts, fetched from the platforms: what the app's inbox sh
 | `seen` | bool | no | 0 |  |
 | `reply_text` | text | yes |  |  |
 | `replied_at` | timestamp | yes |  |  |
-| `workspace_id` | text | no | "default" |  |
+| `workspace_id` | text | no | "default" | part of the primary key |
 
+Primary key: (workspace_id, id).
 Index `comments_unseen`: (seen, own, at).
 
 ## `connections`
@@ -215,8 +218,8 @@ Files the Drive inbox already turned into drafts, so they aren't drafted twice.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
-| `store` | text | no |  | primary key |
-| `media_id` | text | no |  | primary key |
+| `store` | text | no |  | part of the primary key |
+| `media_id` | text | no |  | part of the primary key |
 | `draft_id` | text | no |  |  |
 | `at` | timestamp | no |  |  |
 
@@ -249,7 +252,7 @@ One per plan item due to go out: the publishing state machine the tick advances.
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | `id` | serial | no |  | primary key |
-| `item_key` | text | no |  | unique |
+| `item_key` | text | no |  |  |
 | `kind` | text | no |  |  |
 | `account` | text | no |  |  |
 | `due_at` | timestamp | no |  |  |
@@ -267,6 +270,7 @@ One per plan item due to go out: the publishing state machine the tick advances.
 | `notified_at` | timestamp | yes |  |  |
 | `workspace_id` | text | no | "default" |  |
 
+Unique: (workspace_id, item_key).
 Index `jobs_workspace`: (workspace_id, state).
 Index `jobs_state_due`: (state, due_at).
 
@@ -286,15 +290,15 @@ Media moved aside after publishing (to the workspace folder's `_posted/`), or re
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
-| `store` | text | no |  | primary key |
-| `media_id` | text | no |  | primary key |
+| `store` | text | no |  | part of the primary key |
+| `media_id` | text | no |  | part of the primary key |
 | `item_key` | text | no |  |  |
 | `moved_at` | timestamp | yes |  |  |
 | `refused` | text | yes |  |  |
 | `workspace_id` | text | yes |  | the workspace of the item; NULL: an older row nothing named |
 
 Primary key: (store, media_id).
-Index `media_cleanup_item`: (item_key).
+Index `media_cleanup_item`: (workspace_id, item_key).
 
 ## `media_store`
 
@@ -320,8 +324,8 @@ Who belongs to which workspace, and with what role.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
-| `workspace_id` | id | no |  | primary key; → `workspaces.id` |
-| `user_id` | id | no |  | primary key; → `users.id` |
+| `workspace_id` | id | no |  | part of the primary key; → `workspaces.id` |
+| `user_id` | id | no |  | part of the primary key; → `users.id` |
 | `role` | text: admin / editor / creator | no |  |  |
 | `created_at` | timestamp | no |  |  |
 | `display_name` | text | yes |  | the name people in this workspace see; NULL: the person's name |
@@ -334,9 +338,9 @@ A person's notification settings in a workspace: only the groups they changed fr
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
-| `workspace_id` | text | no |  | primary key |
-| `user_id` | text | no |  | primary key |
-| `grp` | text: needs_you / problems / published / inbox / digest | no |  | primary key |
+| `workspace_id` | text | no |  | part of the primary key |
+| `user_id` | text | no |  | part of the primary key |
+| `grp` | text: needs_you / problems / published / inbox / digest | no |  | part of the primary key |
 | `enabled` | int | no |  | 1 or 0 |
 | `updated_at` | timestamp | no |  |  |
 
@@ -394,7 +398,7 @@ The plan: every post to publish, with its time, texts, media and options.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
-| `item_key` | id | no |  | primary key |
+| `item_key` | id | no |  | part of the primary key |
 | `account` | text | no |  |  |
 | `folder` | text | no |  |  |
 | `name` | text | no |  |  |
@@ -417,9 +421,10 @@ The plan: every post to publish, with its time, texts, media and options.
 | `title` | text | yes |  |  |
 | `texts_at` | timestamp | yes |  |  |
 | `texts_by` | text | yes |  |  |
-| `workspace_id` | text | no | "default" |  |
+| `workspace_id` | text | no | "default" | part of the primary key |
 | `texts` | json | yes |  | a YouTube video's title, languages, tags and translations (JSON); NULL: none |
 
+Primary key: (workspace_id, item_key).
 Index `plan_items_workspace_due`: (workspace_id, due_at).
 Index `plan_items_account_due`: (account, due_at).
 
@@ -445,8 +450,8 @@ The metrics series: one row per sample of a published post's lifetime counts (NU
 | `follows` | int | yes |  | accounts that followed or subscribed because of this post, lifetime (NULL: not reported) |
 | `profile_visits` | int | yes |  | profile visits from this post, lifetime (Instagram; NULL: not reported) |
 
-Index `post_metrics_item`: (item_key, taken_at).
 Index `post_metrics_ws`: (workspace_id, taken_at).
+Index `post_metrics_item`: (workspace_id, item_key, taken_at).
 
 ## `post_results`
 
@@ -454,12 +459,14 @@ The 24 hours result of each published post: the marker that its notification wen
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
-| `item_key` | id | no |  | primary key |
+| `item_key` | id | no |  | part of the primary key |
 | `account` | text | no |  | Instagram username |
 | `media_id` | text | no |  |  |
 | `median_views` | real | yes |  | the account's median views over earlier results (NULL: none yet) |
 | `fetched_at` | timestamp | no |  |  |
-| `workspace_id` | text | no | "default" |  |
+| `workspace_id` | text | no | "default" | part of the primary key |
+
+Primary key: (workspace_id, item_key).
 
 ## `posted`
 
@@ -467,15 +474,16 @@ What was published: by the scheduler, recorded by hand, or imported.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
-| `item_key` | id | no |  | primary key |
+| `item_key` | id | no |  | part of the primary key |
 | `account` | text | no |  |  |
 | `media_id` | text | yes |  |  |
 | `permalink` | text | yes |  |  |
 | `source` | text: scheduler / manual / import | no | "scheduler" |  |
 | `at` | timestamp | no | now |  |
 | `published_at` | timestamp | yes |  |  |
-| `workspace_id` | text | no | "default" |  |
+| `workspace_id` | text | no | "default" | part of the primary key |
 
+Primary key: (workspace_id, item_key).
 Index `posted_account_published`: (account, published_at).
 
 ## `push_subs`
@@ -499,8 +507,8 @@ Requests per agent key per minute.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
-| `key_id` | text | no |  | primary key |
-| `window` | int | no |  | primary key; unix minute |
+| `key_id` | text | no |  | part of the primary key |
+| `window` | int | no |  | part of the primary key; unix minute |
 | `n` | int | no | 0 |  |
 
 Primary key: (key_id, window).
@@ -561,14 +569,16 @@ YouTube videos the Shorts comment was posted on.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
-| `video_id` | id | no |  | primary key |
+| `video_id` | id | no |  | part of the primary key |
 | `channel` | text | no |  |  |
 | `date_pt` | text | no |  | the day in Pacific time, as yt.py logged it |
 | `thread_id` | text | yes |  |  |
 | `label` | text | yes |  |  |
 | `source` | text: scheduler / manual / import | no | "scheduler" |  |
 | `at` | timestamp | no | now |  |
-| `workspace_id` | text | no | "default" |  |
+| `workspace_id` | text | no | "default" | part of the primary key |
+
+Primary key: (workspace_id, video_id).
 
 ## `shorts_comments`
 
@@ -576,14 +586,16 @@ The Shorts comment list: which video gets which comment, in order.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
-| `video_id` | id | no |  | primary key |
+| `video_id` | id | no |  | part of the primary key |
 | `channel` | text | no |  | the YouTube account's id |
 | `file` | text | no |  |  |
 | `label` | text | yes |  |  |
 | `sort` | int | no | 0 |  |
 | `created_at` | timestamp | no | 0 |  |
 | `text` | text | yes |  |  |
-| `workspace_id` | text | no | "default" |  |
+| `workspace_id` | text | no | "default" | part of the primary key |
+
+Primary key: (workspace_id, video_id).
 
 ## `snapshots`
 
@@ -604,13 +616,15 @@ The Trial Reel copies published after their regular Reel.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
-| `item_key` | id | no |  | primary key; the regular Reel's plan key |
+| `item_key` | id | no |  | part of the primary key; the regular Reel's plan key |
 | `account` | text | no |  | Instagram username |
 | `media_id` | text | yes |  |  |
 | `permalink` | text | yes |  |  |
 | `published_at` | timestamp | yes |  |  |
 | `at` | timestamp | no | now |  |
-| `workspace_id` | text | no | "default" |  |
+| `workspace_id` | text | no | "default" | part of the primary key |
+
+Primary key: (workspace_id, item_key).
 
 ## `users`
 
@@ -634,7 +648,7 @@ A workspace's icon: a PNG (base64), its SHA-256 and when it was set; no row, no 
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
-| `workspace_id` | id | no |  | primary key; → `workspaces.id` |
+| `workspace_id` | id | no |  | part of the primary key; → `workspaces.id` |
 | `png` | text | no |  |  |
 | `hash` | text | no |  |  |
 | `updated_at` | timestamp | no |  |  |
@@ -648,8 +662,8 @@ A workspace's own OAuth apps (Google, Meta), used instead of the instance's for 
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
-| `workspace_id` | text | no |  | primary key |
-| `id` | text | no |  | primary key; the provider's app id, as oauth_apps.id |
+| `workspace_id` | text | no |  | part of the primary key |
+| `id` | text | no |  | part of the primary key; the provider's app id, as oauth_apps.id |
 | `client_id` | text | no |  |  |
 | `client_secret` | text | no |  | encrypted (core/crypto.ts) |
 | `updated_at` | timestamp | no |  |  |

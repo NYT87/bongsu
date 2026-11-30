@@ -91,18 +91,19 @@ export function notifier(env: Env, fetcher: typeof fetch, nowS: number): Notifie
       console.log(`notify: ${title}: ${text}`);
       await audit(env.DB, nowS, "notify", target ?? null, { title, text }, workspaceId);
       const a = actionsFor(target, extra);
+      // app links open in the item's workspace: a key can repeat in another one
+      const w = (u: string) => withWorkspace(u, workspaceId);
       const url = await topic(workspaceId);
       if (url) {
         try {
-          const buttons = a.actions.map((x) => ({ label: x.label, url: abs(x.url) }));
-          if (!(await postNtfy(fetcher, url, { title, text, click: abs(a.url), buttons })))
+          const buttons = a.actions.map((x) => ({ label: x.label, url: abs(w(x.url)) }));
+          if (!(await postNtfy(fetcher, url, { title, text, click: abs(w(a.url)), buttons })))
             console.log(`notify: ${workspaceId}'s ntfy topic refused the message`);
         } catch (e) {
           console.log(`notify: ${workspaceId}'s ntfy topic failed: ${e}`);
         }
       }
       // A push message carries about 4 KB, so the text is cut (ntfy and the audit keep all of it).
-      const w = (u: string) => withWorkspace(u, workspaceId);
       // looked up at send time: an icon changed a minute ago is the one the next push shows
       const icon = iconUrl(
         env.PUBLIC_URL.replace(/\/$/, ""),

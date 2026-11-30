@@ -316,7 +316,7 @@
       "columns": {
         "media_id": {
           "type": "id",
-          "primaryKey": true
+          "notNull": true
         },
         "platform": {
           "type": "text",
@@ -344,15 +344,20 @@
           "notNull": true,
           "default": "default"
         }
-      }
+      },
+      "indexes": [],
+      "primaryKey": [
+        "workspace_id",
+        "media_id"
+      ]
     },
     "comments": {
       "description": "Comments on published posts, fetched from the platforms: what the app's inbox shows.",
       "columns": {
         "id": {
           "type": "id",
-          "primaryKey": true,
-          "description": "\"ig:<comment id>\" / \"yt:<comment id>\""
+          "description": "\"ig:<comment id>\" / \"yt:<comment id>\"",
+          "notNull": true
         },
         "platform": {
           "type": "text",
@@ -421,6 +426,10 @@
             "at"
           ]
         }
+      ],
+      "primaryKey": [
+        "workspace_id",
+        "id"
       ]
     },
     "connections": {
@@ -637,8 +646,7 @@
         },
         "item_key": {
           "type": "text",
-          "notNull": true,
-          "unique": true
+          "notNull": true
         },
         "kind": {
           "type": "text",
@@ -728,6 +736,12 @@
             "due_at"
           ]
         }
+      ],
+      "unique": [
+        [
+          "workspace_id",
+          "item_key"
+        ]
       ]
     },
     "locks": {
@@ -781,6 +795,7 @@
         {
           "name": "media_cleanup_item",
           "columns": [
+            "workspace_id",
             "item_key"
           ]
         }
@@ -949,7 +964,7 @@
       "columns": {
         "item_key": {
           "type": "id",
-          "primaryKey": true
+          "notNull": true
         },
         "account": {
           "type": "text",
@@ -1059,6 +1074,10 @@
             "due_at"
           ]
         }
+      ],
+      "primaryKey": [
+        "workspace_id",
+        "item_key"
       ]
     },
     "post_results": {
@@ -1066,7 +1085,7 @@
       "columns": {
         "item_key": {
           "type": "id",
-          "primaryKey": true
+          "notNull": true
         },
         "account": {
           "type": "text",
@@ -1090,14 +1109,19 @@
           "notNull": true,
           "default": "default"
         }
-      }
+      },
+      "indexes": [],
+      "primaryKey": [
+        "workspace_id",
+        "item_key"
+      ]
     },
     "posted": {
       "description": "What was published: by the scheduler, recorded by hand, or imported.",
       "columns": {
         "item_key": {
           "type": "id",
-          "primaryKey": true
+          "notNull": true
         },
         "account": {
           "type": "text",
@@ -1143,6 +1167,10 @@
             "published_at"
           ]
         }
+      ],
+      "primaryKey": [
+        "workspace_id",
+        "item_key"
       ]
     },
     "push_subs": {
@@ -1332,7 +1360,7 @@
       "columns": {
         "video_id": {
           "type": "id",
-          "primaryKey": true
+          "notNull": true
         },
         "channel": {
           "type": "text",
@@ -1371,14 +1399,19 @@
           "notNull": true,
           "default": "default"
         }
-      }
+      },
+      "indexes": [],
+      "primaryKey": [
+        "workspace_id",
+        "video_id"
+      ]
     },
     "shorts_comments": {
       "description": "The Shorts comment list: which video gets which comment, in order.",
       "columns": {
         "video_id": {
           "type": "id",
-          "primaryKey": true
+          "notNull": true
         },
         "channel": {
           "type": "text",
@@ -1410,7 +1443,12 @@
           "notNull": true,
           "default": "default"
         }
-      }
+      },
+      "indexes": [],
+      "primaryKey": [
+        "workspace_id",
+        "video_id"
+      ]
     },
     "snapshots": {
       "description": "Daily stats snapshots, as collected.",
@@ -1454,8 +1492,8 @@
       "columns": {
         "item_key": {
           "type": "id",
-          "primaryKey": true,
-          "description": "the regular Reel's plan key"
+          "description": "the regular Reel's plan key",
+          "notNull": true
         },
         "account": {
           "type": "text",
@@ -1483,7 +1521,12 @@
           "notNull": true,
           "default": "default"
         }
-      }
+      },
+      "indexes": [],
+      "primaryKey": [
+        "workspace_id",
+        "item_key"
+      ]
     },
     "users": {
       "description": "People: the first one owns the instance. Email identifies them; passkeys sign them in.",
@@ -1664,16 +1707,17 @@
       },
       "indexes": [
         {
-          "name": "post_metrics_item",
+          "name": "post_metrics_ws",
           "columns": [
-            "item_key",
+            "workspace_id",
             "taken_at"
           ]
         },
         {
-          "name": "post_metrics_ws",
+          "name": "post_metrics_item",
           "columns": [
             "workspace_id",
+            "item_key",
             "taken_at"
           ]
         }

@@ -43,12 +43,12 @@ const METRICS_REFRESH_CALLS = 4;
 export async function insightsOf(
   env: Env,
   pr: Pick<Provider, "results">,
-  itemKey: string,
   mediaId: string,
 ): Promise<Record<string, number | null>> {
   if (!pr.results) throw new Error("this provider has no insights");
-  // a refusal is remembered per post (a media's type doesn't change), so it pays the retry once, not every sample
-  const key = NO_FOLLOWS + itemKey;
+  // a refusal is remembered per media (its type doesn't change), so it pays the retry once, not every sample; a media
+  // id is the platform's, so two workspaces' posts under one key keep their own
+  const key = NO_FOLLOWS + mediaId;
   if (await env.DB.prepare("SELECT 1 AS x FROM settings WHERE key = ?1").bind(key).first())
     return pr.results(mediaId, [...METRICS]);
   try {
@@ -250,6 +250,9 @@ interface Candidate {
 }
 
 const FAILED = "metrics_failed:";
+/** A failure stamp's name after FAILED: `<workspace>:<key>`, so one workspace's failure doesn't delay another's
+ *  series under the same key (workspace ids have no colon). */
+const stampOf = (c: Pick<Candidate, "account" | "itemKey">) => `${c.account.workspaceId}:${c.itemKey}`;
 
 /** Settings rows whose key starts with `prefix` (its `_` is LIKE's any-character, harmless: the keys are exact). */
 export async function settingsLike(env: Env, prefix: string) {
@@ -262,9 +265,9 @@ export async function settingsLike(env: Env, prefix: string) {
 /** Marks failed attempts: each post waits one sampling interval from now before it is tried again. One statement
  *  per 50 keys (a channel's whole due list fails at once; D1 binds at most 100 parameters), so a failed channel costs
  *  one write, not one per video, on the budget the attempt cap protects. */
-async function stampFailure(env: Env, itemKeys: string[], nowS: number) {
-  for (let i = 0; i < itemKeys.length; i += 50) {
-    const keys = itemKeys.slice(i, i + 50);
+async function stampFailure(env: Env, stamps: string[], nowS: number) {
+  for (let i = 0; i < stamps.length; i += 50) {
+    const keys = stamps.slice(i, i + 50);
     // the time twice, as text for `value` and as a number for `updated_at`: Postgres refuses one parameter of two types
     const [text, at] = [keys.length + 1, keys.length + 2];
     const rows = keys.map((_, j) => `(?${j + 1}, ?${text}, ?${at})`).join(", ");
@@ -313,7 +316,7 @@ async function uploadLists(env: Env, deps: StepDeps, nowS: number) {
 /**
  * The inbox run's sampler: of the published Instagram posts (and Trial copies, stories left out) and the public
  * YouTube uploads of every workspace, the ones due by the schedule, oldest due first, a few per run; each becomes a
- * post_metrics row. A failed attempt is stamped in settings (`metrics_failed:<key>`): the post waits a sampling
+ * post_metrics row. A failed attempt is stamped in settings (`metrics_failed:<workspace>:<key>`): the post waits a sampling
  * interval and ranks behind the others, so a few broken posts can't take every run's attempts; one failure of an
  * account (or channel) ends its turn for the run.
  */
@@ -329,7 +332,7 @@ export async function sampleMetrics(env: Env, deps: StepDeps): Promise<{ sampled
   const consider = (c: Omit<Candidate, "next">, lastAt: number | null) => {
     let next = nextSampleAt(c.publishedAt, lastAt, nowS);
     if (next === null) return;
-    const failed = failedAt.get(c.itemKey);
+    const failed = failedAt.get(stampOf(c));
     if (failed !== undefined) next = Math.max(next, failed + (sampleInterval(nowS - c.publishedAt) ?? 0));
     if (next <= nowS) found.push({ ...c, next });
   };
@@ -339,10 +342,12 @@ export async function sampleMetrics(env: Env, deps: StepDeps): Promise<{ sampled
   const accounts = new Map([...(await workingAccounts(env.DB, "instagram")), ...channels].map((a) => [a.id, a]));
   const rows = await env.DB.prepare(
     `SELECT x.item_key, x.account, x.media_id, x.published,
-            (SELECT MAX(m.taken_at) FROM post_metrics m WHERE m.item_key = x.item_key) AS last_at
-       FROM (SELECT item_key, item_key AS plan_key, account, media_id, COALESCE(published_at, at) AS published FROM posted
-             UNION ALL SELECT 'trial:' || item_key, item_key, account, media_id, COALESCE(published_at, at) FROM trial_posts) x
-       LEFT JOIN plan_items p ON p.item_key = x.plan_key
+            (SELECT MAX(m.taken_at) FROM post_metrics m WHERE m.workspace_id = x.workspace_id AND m.item_key = x.item_key) AS last_at
+       FROM (SELECT item_key, item_key AS plan_key, account, media_id, COALESCE(published_at, at) AS published, workspace_id
+               FROM posted
+             UNION ALL SELECT 'trial:' || item_key, item_key, account, media_id, COALESCE(published_at, at), workspace_id
+               FROM trial_posts) x
+       LEFT JOIN plan_items p ON p.item_key = x.plan_key AND p.workspace_id = x.workspace_id
       WHERE x.media_id IS NOT NULL AND x.published > ?1 AND COALESCE(p.format, 'feed') != 'story'`,
   )
     .bind(nowS - METRICS_STOP_S)
@@ -352,18 +357,20 @@ export async function sampleMetrics(env: Env, deps: StepDeps): Promise<{ sampled
     if (account) consider({ itemKey: r.item_key, account, mediaId: r.media_id, publishedAt: r.published }, r.last_at);
   }
 
-  // A video's last sample by its key alone, as for Instagram: a change in the account order mustn't start a second
-  // series. (A sample older than METRICS_STOP_S belongs to a video too old to sample anyway.)
+  // A video's last sample by its workspace and key, as for Instagram: a change in the account order mustn't start a
+  // second series. (A sample older than METRICS_STOP_S belongs to a video too old to sample anyway.)
   const lastVideo = new Map(
     (
       await env.DB.prepare(
-        "SELECT item_key, MAX(taken_at) AS last_at FROM post_metrics WHERE platform = 'youtube' AND taken_at > ?1 GROUP BY item_key",
+        `SELECT workspace_id, item_key, MAX(taken_at) AS last_at FROM post_metrics
+          WHERE platform = 'youtube' AND taken_at > ?1 GROUP BY workspace_id, item_key`,
       )
         .bind(nowS - METRICS_STOP_S)
-        .all<{ item_key: string; last_at: number }>()
-    ).results.map((r) => [r.item_key, r.last_at]),
+        .all<{ workspace_id: string; item_key: string; last_at: number }>()
+    ).results.map((r) => [`${r.workspace_id}/${r.item_key}`, r.last_at]),
   );
-  // Global across accounts and workspaces on purpose: one series per video, owned by the first account in the order.
+  // One series per video in each workspace, owned by its first account in the order: a channel connected in two
+  // workspaces samples into each one's own series.
   const seenVideos = new Set<string>();
   // a Bongsu upload counts once, under its item (D6): the scheduler sees every workspace, each channel's own is used
   // (two accounts on one channel list the video: it is mapped by its job's account, so by every channel of the workspace)
@@ -377,12 +384,10 @@ export async function sampleMetrics(env: Env, deps: StepDeps): Promise<{ sampled
       if (mine.get(account.workspaceId)?.has(u.id)) continue;
       const publishedAt = u.when ? Math.floor(Date.parse(u.when) / 1000) : Number.NaN;
       // two accounts on one channel list the same videos: the first account's candidate stands
-      if (u.privacy !== "public" || !Number.isFinite(publishedAt) || seenVideos.has(u.id)) continue;
-      seenVideos.add(u.id);
-      consider(
-        { itemKey: `video:${u.id}`, account, mediaId: u.id, publishedAt },
-        lastVideo.get(`video:${u.id}`) ?? null,
-      );
+      const seen = `${account.workspaceId}/video:${u.id}`;
+      if (u.privacy !== "public" || !Number.isFinite(publishedAt) || seenVideos.has(seen)) continue;
+      seenVideos.add(seen);
+      consider({ itemKey: `video:${u.id}`, account, mediaId: u.id, publishedAt }, lastVideo.get(seen) ?? null);
     }
   }
 
@@ -449,7 +454,7 @@ export async function sampleMetrics(env: Env, deps: StepDeps): Promise<{ sampled
   const failedAccounts = new Set<string>();
   const fail = async (c: Candidate, why: string) => {
     console.log(`metrics ${c.itemKey}: ${why}`);
-    await stampFailure(env, [c.itemKey], nowS);
+    await stampFailure(env, [stampOf(c)], nowS);
   };
   for (const c of due) {
     if (sampled.length >= METRICS_PER_RUN || attempts >= METRICS_ATTEMPTS_PER_RUN) break;
@@ -465,11 +470,7 @@ export async function sampleMetrics(env: Env, deps: StepDeps): Promise<{ sampled
         if (!all) {
           // the one call asked for all the channel's due videos: they all failed (logged once by statsOf)
           failedAccounts.add(c.account.id);
-          await stampFailure(
-            env,
-            due.filter((d) => d.account.id === c.account.id).map((d) => d.itemKey),
-            nowS,
-          );
+          await stampFailure(env, due.filter((d) => d.account.id === c.account.id).map(stampOf), nowS);
           continue;
         }
         const st = all.get(c.mediaId);
@@ -485,12 +486,12 @@ export async function sampleMetrics(env: Env, deps: StepDeps): Promise<{ sampled
           await fail(c, `${c.account.id} has no insights`);
           continue;
         }
-        await recordSample(env, row(c, "instagram"), sampleOf(await insightsOf(env, pr, c.itemKey, c.mediaId), nowS));
+        await recordSample(env, row(c, "instagram"), sampleOf(await insightsOf(env, pr, c.mediaId), nowS));
       }
       sampled.push(c.itemKey);
-      if (failedAt.has(c.itemKey))
+      if (failedAt.has(stampOf(c)))
         await env.DB.prepare("DELETE FROM settings WHERE key = ?1")
-          .bind(FAILED + c.itemKey)
+          .bind(FAILED + stampOf(c))
           .run();
     } catch (e) {
       if (e instanceof BudgetSpent) break; // no failure stamped: the post is tried again next run

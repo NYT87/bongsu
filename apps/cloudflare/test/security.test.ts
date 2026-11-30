@@ -448,11 +448,16 @@ describe("workspaces stay apart", () => {
     });
   });
 
-  it("refuses to record a manual post for another workspace's item", async () => {
+  it("a manual post recorded in another workspace under the same key stays there (#197)", async () => {
     const { key } = await seedReel(w);
     await env.DB.prepare("UPDATE accounts SET workspace_id = 'b' WHERE id = 'demo_running'").run();
-    await expect(recordManualPost(opctx("b"), { key, account: "demo_running" })).rejects.toThrow(/isn't planned/);
-    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM posted").first<{ n: number }>())?.n).toBe(0);
+    expect(await recordManualPost(opctx("b"), { key, account: "demo_running" })).toMatchObject({ recorded: true });
+    expect(
+      await env.DB.prepare("SELECT workspace_id, account FROM posted")
+        .all()
+        .then((r) => r.results),
+    ).toEqual([{ workspace_id: "b", account: "demo_running" }]);
+    // the default workspace's item under the same key still publishes
     await tick(e, { fetch: w.fetch, now: AT });
     expect(await job(key)).toMatchObject({ state: "container_created" });
   });

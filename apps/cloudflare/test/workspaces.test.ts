@@ -18,7 +18,7 @@ import { setDisplayName, setWorkspaceSettings } from "@bongsu/core/workspaces";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { png } from "./icon-png";
 import { decrypt, keys } from "./push-helpers";
-import { clearPlan, seedReel, TEST_ENCRYPTION_KEY, testEnv, upsertAccount, World } from "./world";
+import { clearPlan, igHappyPath, MD5, seedReel, TEST_ENCRYPTION_KEY, testEnv, upsertAccount, World } from "./world";
 
 const KEY_A = "bongsu_workspaceAworkspaceAworksp";
 const KEY_B = "bongsu_workspaceBworkspaceBworksp";
@@ -279,7 +279,7 @@ describe("an agent key in workspace B", () => {
   });
 });
 
-describe("an item key another workspace left rows under (#91)", () => {
+describe("two workspaces may use the same name (#197)", () => {
   const plan = {
     kind: "reel",
     account: "demo_travel",
@@ -290,38 +290,37 @@ describe("an item key another workspace left rows under (#91)", () => {
     caption: "Lisbon",
   };
   const key = "reel:20261030_LISBON/short5_x";
+  const rows = async (table: string) =>
+    (
+      await env.DB.prepare(`SELECT workspace_id, account FROM ${table} WHERE item_key = ?1 ORDER BY workspace_id`)
+        .bind(key)
+        .all()
+    ).results;
 
-  it("can't be planned: a posted record B made before A planned it", async () => {
-    const posted = await call(KEY_B, "/v1/posted", { key, account: "b_shop", date: "2026-10-01" });
-    expect(posted.json).toMatchObject({ recorded: true });
-    const r = await call(KEY_A, "/v1/plan", plan);
-    expect([r.status, r.json.error]).toEqual([409, "that name is taken: pick another"]);
-    expect(await env.DB.prepare("SELECT 1 FROM plan_items WHERE item_key = ?1").bind(key).first()).toBeNull();
+  it("each plans it, and each clash names only its own item", async () => {
+    expect((await call(KEY_A, "/v1/plan", plan)).status).toBe(200);
+    expect((await call(KEY_B, "/v1/plan", { ...plan, account: "b_shop" })).status).toBe(200);
+    expect(await rows("plan_items")).toEqual([
+      { workspace_id: "b", account: "b_shop" },
+      { workspace_id: "default", account: "demo_travel" },
+    ]);
+    expect((await call(KEY_A, "/v1/plan", plan)).json.error).toBe(`${key} is already planned (use plan_update)`);
+    expect((await call(KEY_A, `/v1/items/${encodeURIComponent(key)}`)).json).toMatchObject({ account: "demo_travel" });
+    expect((await call(KEY_B, `/v1/items/${encodeURIComponent(key)}`)).json).toMatchObject({ account: "b_shop" });
   });
 
-  it("can't be planned: a job B's removed item left", async () => {
+  it("rows another workspace left under the key don't stop it: a posted record, a job, an approval", async () => {
+    expect((await call(KEY_B, "/v1/posted", { key, account: "b_shop", date: "2026-10-01" })).json).toMatchObject({
+      recorded: true,
+    });
     await env.DB.prepare(
-      "INSERT INTO jobs (item_key, kind, account, due_at, state, payload, created_at, updated_at, workspace_id) VALUES (?1, 'video', 'x', 0, 'done', '{}', 0, 0, 'b')",
+      "INSERT INTO jobs (item_key, kind, account, due_at, state, payload, created_at, updated_at, workspace_id) VALUES (?1, 'video', 'b_shop', 0, 'done', '{}', 0, 0, 'b')",
     )
       .bind(key)
       .run();
-    expect((await call(KEY_A, "/v1/plan", plan)).status).toBe(409);
-    // B's own key is still B's to plan again
-    expect((await call(KEY_B, "/v1/plan", { ...plan, account: "b_shop" })).status).toBe(200);
-  });
-
-  it("says only that the name is taken: not whether, or by whom, it's planned elsewhere (#100)", async () => {
-    expect((await call(KEY_A, "/v1/plan", plan)).status).toBe(200);
-    const r = await call(KEY_B, "/v1/plan", { ...plan, account: "b_shop" });
-    expect([r.status, r.json.error]).toEqual([409, "that name is taken: pick another"]);
-    // A's own clash still names its item, which A can see
-    expect((await call(KEY_A, "/v1/plan", plan)).json.error).toBe(`${key} is already planned (use plan_update)`);
-  });
-
-  it("can't be planned: an approval A gave for an item it then removed (its notes would name A's account)", async () => {
     await addApproval(env.DB, {
       key,
-      account: "demo_travel",
+      account: "b_shop",
       dueAt: 1,
       captionSha256: "a".repeat(64),
       commentSha256: null,
@@ -329,17 +328,76 @@ describe("an item key another workspace left rows under (#91)", () => {
       media: [],
       approvedAt: "2026-10-01T00:00:00Z",
       approvedBy: "owner@app",
-      workspaceId: "default",
+      workspaceId: "b",
     });
-    expect((await call(KEY_B, "/v1/plan", { ...plan, account: "b_shop" })).status).toBe(409);
+    const r = await call(KEY_A, "/v1/plan", plan);
+    expect([r.status, r.json.error]).toEqual([200, undefined]);
+    const item = (await call(KEY_A, `/v1/items/${encodeURIComponent(key)}`)).json;
+    expect(item).toMatchObject({ account: "demo_travel", posted: null, approval: null });
   });
 
-  it("a removed account no longer frees its approvals' key", async () => {
-    await approvedThenGone(plan, key);
-    const r = await call(KEY_B, "/v1/plan", { ...plan, account: "b_shop" });
-    expect([r.status, r.json.error]).toEqual([409, "that name is taken: pick another"]);
+  it("record_posted in one workspace doesn't post another's item", async () => {
+    expect((await call(KEY_A, "/v1/plan", plan)).status).toBe(200);
+    const r = await call(KEY_B, "/v1/posted", { key, account: "b_shop", date: "2026-10-01" });
+    expect(r.json).toMatchObject({ recorded: true });
+    expect(await rows("posted")).toEqual([{ workspace_id: "b", account: "b_shop" }]);
+    expect((await call(KEY_A, `/v1/items/${encodeURIComponent(key)}`)).json.posted).toBeNull();
+    // and A can still record its own
+    expect((await call(KEY_A, "/v1/posted", { key, date: "2026-10-30" })).json).toMatchObject({ recorded: true });
+    expect(await rows("posted")).toEqual([
+      { workspace_id: "b", account: "b_shop" },
+      { workspace_id: "default", account: "demo_travel" },
+    ]);
+  });
+
+  it("a trial copy under a shared key stays in its workspace", async () => {
+    await env.DB.prepare('UPDATE api_keys SET scopes = \'["read","plan","metrics"]\'').run();
+    expect((await call(KEY_A, "/v1/plan", plan)).status).toBe(200);
+    expect((await call(KEY_B, "/v1/plan", { ...plan, account: "b_shop" })).status).toBe(200);
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO trial_posts (item_key, account, media_id, published_at, at, workspace_id) VALUES (?1, 'demo_travel', 'm-trial', 1, 1, 'default')",
+      ).bind(key),
+      ...["default", "b"].map((ws) =>
+        env.DB.prepare(
+          "INSERT INTO jobs (item_key, kind, account, due_at, state, payload, created_at, updated_at, workspace_id) VALUES (?1, 'video', 'x', 0, 'done', '{}', 0, 0, ?2)",
+        ).bind(`trial:${key}`, ws),
+      ),
+    ]);
+    const metrics = async (k: string) => (await call(k, `/v1/items/${encodeURIComponent(key)}/metrics`)).json;
+    expect(await metrics(KEY_A)).toHaveProperty("trial");
+    expect(await metrics(KEY_B)).not.toHaveProperty("trial");
+  });
+
+  it("removing an item leaves the other workspace's same key untouched", async () => {
+    expect((await call(KEY_A, "/v1/plan", plan)).status).toBe(200);
+    expect((await call(KEY_B, "/v1/plan", { ...plan, account: "b_shop" })).status).toBe(200);
+    expect((await call(KEY_A, "/v1/plan/remove", { key })).json).toMatchObject({ removed: true });
+    expect(await rows("plan_items")).toEqual([{ workspace_id: "b", account: "b_shop" }]);
+    expect((await call(KEY_B, `/v1/items/${encodeURIComponent(key)}`)).status).toBe(200);
   });
 });
+
+/** An approval of the item `key` in workspace `ws`, matching its texts, account, time and the seeded Drive file. */
+async function approveIn(ws: string, key: string, driveId: string) {
+  const i = await env.DB.prepare(
+    "SELECT account, due_at, caption, comment FROM plan_items WHERE item_key = ?1 AND workspace_id = ?2",
+  )
+    .bind(key, ws)
+    .first<{ account: string; due_at: number; caption: string; comment: string }>();
+  await addApproval(env.DB, {
+    key,
+    workspaceId: ws,
+    account: i!.account,
+    dueAt: i!.due_at,
+    captionSha256: await sha256Hex(i!.caption.trim()),
+    commentSha256: await sha256Hex(i!.comment.trim()),
+    altSha256: null,
+    media: [{ store: "drive", id: driveId, checksum: MD5 }],
+    approvedAt: "2026-10-17T01:00:00Z",
+    approvedBy: "owner@test",
+  });
+}
 
 /** Workspace A plans `key` for an account of its own, approves it, then removes the item and the account: only the
  *  approval is left under the key. Returns the approved time. */
@@ -520,6 +578,96 @@ describe("the owner's apps follow the signed-in user's workspace (Phase 4b)", ()
     await tick(await testEnv(env), { fetch: w.fetch, now: new Date((due + 60) * 1000) });
     const job = await env.DB.prepare("SELECT state, last_error FROM jobs WHERE item_key = ?1").bind(key).first();
     expect(job).toEqual({ state: "refused", last_error: "not approved" });
+  });
+
+  it("a posted row in another workspace doesn't mark an item posted", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const key = "reel:20261030_LISBON/short5_x";
+    // A (default) recorded K as posted; B plans its own K (two workspaces may use the same name, #197)
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO posted (item_key, account, source, published_at, at, workspace_id) VALUES (?1, 'demo_travel', 'manual', ?2, ?2, 'default')",
+      ).bind(key, now - 3600),
+      env.DB.prepare(
+        "INSERT INTO plan_items (item_key, format, account, folder, name, due_at, options, hold, sort, created_at, updated_at, workspace_id) VALUES (?1, 'video', 'b_shop', 'vlogs/CONTENT/20261030_LISBON', 'short5_x', ?2, '{}', 0, 0, 0, 0, 'b')",
+      ).bind(key, now + 7200),
+    ]);
+    const queue = (await call(KEY_B, "/v1/queue")).json.items as { key: string }[];
+    expect(queue.map((i) => i.key)).toContain(key);
+    expect((await call(KEY_B, `/v1/items/${encodeURIComponent(key)}`)).json.posted).toBeNull();
+    const date = new Date((now + 7200) * 1000).toLocaleDateString("en-CA", { timeZone: "Europe/Madrid" });
+    const day = (await as("bea", "pwa", `/app-api/day?date=${date}`)).json.events as { key: string; status: string }[];
+    expect(day.filter((e) => e.key === key).map((e) => e.status)).toEqual(["not approved"]);
+    const next = (await as("bea", "dashboard", "/admin-api/content?show=next")).json.rows as { key: string }[];
+    expect(next.map((r) => r.key)).toEqual([key]);
+    expect((await as("bea", "dashboard", "/admin-api/content?show=posted")).json.rows).toEqual([]);
+  });
+
+  it("two workspaces plan, approve and publish the same key", async () => {
+    // A (default) at 18:00 Seoul and B at 11:00 Madrid: both 09:00 UTC, same project and file name
+    const { key, driveId } = await seedReel(w, { approve: false });
+    const b = await call(KEY_B, "/v1/plan", {
+      kind: "reel",
+      account: "b_shop",
+      folder: "vlogs/CONTENT/20260823_LISBON",
+      name: "short1_x",
+      date: "2026-10-20",
+      time: "11:00",
+      caption: "A caption\n\nWhere next?\n\n#travel",
+      comment: "📍 Somewhere. Have you been?",
+    });
+    expect([b.status, b.json.key]).toEqual([200, key]);
+    for (const ws of ["default", "b"]) await approveIn(ws, key, driveId);
+    igHappyPath(w);
+    const e = await testEnv(env);
+    for (let i = 0; i < 6; i++) await tick(e, { fetch: w.fetch, now: new Date(Date.UTC(2026, 9, 20, 9, i)) });
+    const of = async (table: string, cols: string) =>
+      (
+        await env.DB.prepare(`SELECT workspace_id, ${cols} FROM ${table} WHERE item_key = ?1 ORDER BY workspace_id`)
+          .bind(key)
+          .all()
+      ).results;
+    expect(await of("jobs", "state")).toEqual([
+      { workspace_id: "b", state: "done" },
+      { workspace_id: "default", state: "done" },
+    ]);
+    expect(await of("posted", "account, source")).toEqual([
+      { workspace_id: "b", account: "b_shop", source: "scheduler" },
+      { workspace_id: "default", account: "demo_travel", source: "scheduler" },
+    ]);
+    // each published once, in its own account
+    const published = w.calls.filter((c) => c.slug === "INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH");
+    expect(published.map((c) => c.account).sort()).toEqual(["instagram_conn-a", "instagram_conn-b2"]);
+    // each workspace sees only its own: the item, the calendar, the content list
+    for (const [k, account] of [
+      [KEY_A, "demo_travel"],
+      [KEY_B, "b_shop"],
+    ]) {
+      const item = (await call(k, `/v1/items/${encodeURIComponent(key)}`)).json;
+      expect(item, account).toMatchObject({ account });
+      expect(item.posted, account).not.toBeNull();
+    }
+    for (const [user, account] of [
+      ["owner", "demo_travel"],
+      ["bea", "b_shop"],
+    ]) {
+      const day = (await as(user, "pwa", "/app-api/day?date=2026-10-20")).json.events as {
+        key: string;
+        account: string;
+      }[];
+      expect(
+        day.filter((d) => d.key === key).map((d) => d.account),
+        user,
+      ).toEqual([account]);
+      const posted = (await as(user, "dashboard", "/admin-api/content?show=posted")).json.rows as {
+        key: string;
+        account: string;
+      }[];
+      expect(
+        posted.map((r) => [r.key, r.account]),
+        user,
+      ).toEqual([[key, account]]);
+    }
   });
 
   it("a dashboard session doesn't reach the app's content routes", async () => {
