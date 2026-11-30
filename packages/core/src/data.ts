@@ -666,7 +666,7 @@ export async function recordCommented(
 ) {
   await db
     .prepare(
-      "INSERT INTO shorts_commented (video_id, channel, date_pt, thread_id, label, source, workspace_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT (video_id) DO NOTHING",
+      "INSERT INTO shorts_commented (video_id, channel, date_pt, thread_id, label, source, workspace_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT (workspace_id, video_id) DO NOTHING",
     )
     .bind(c.video, c.channel, c.datePt, c.threadId, c.label, c.source, c.workspaceId)
     .run();
