@@ -78,7 +78,7 @@ async function slotClash(
   taken: { item_key: string; due_at: number },
 ) {
   const tz = await zoneOf(c);
-  const free = await freeSlots(c.env.DB, account, at, tz, key);
+  const free = await freeSlots(c.env.DB, account, at, tz, { workspaceId: c.caller.workspaceId, key });
   return new ApiError(
     409,
     `${slotMessage(account, taken, tz)}${free.length ? ` (free: ${free.map((f) => `${f.date} ${f.time}`).join(", ")})` : ""}`,
@@ -358,11 +358,11 @@ export async function exportPlan(c: OpCtx, opts: { texts?: boolean } = {}) {
     };
     if (opts.texts) {
       const paths = contentPaths(i, folder);
-      const caption = captionText((await readText(db, paths.caption)) ?? "");
+      const caption = captionText((await readText(db, workspaceId, paths.caption)) ?? "");
       row.caption = caption;
-      row.comment = commentText(caption, await readText(db, paths.comment));
-      row.comment2 = comment2Text(await readText(db, paths.comment2));
-      if (paths.alt) row.alt = altLines((await readText(db, paths.alt)) ?? "");
+      row.comment = commentText(caption, await readText(db, workspaceId, paths.comment));
+      row.comment2 = comment2Text(await readText(db, workspaceId, paths.comment2));
+      if (paths.alt) row.alt = altLines((await readText(db, workspaceId, paths.alt)) ?? "");
     }
     rows.push(row);
   }
@@ -377,10 +377,10 @@ export async function item(c: OpCtx, key: string) {
   const i = await getItem(c.env.DB, key, c.caller.workspaceId);
   if (!i) throw new ApiError(404, `${key} isn't planned`);
   const paths = contentPaths(i, (await workspaceSettings(c.env.DB, c.caller.workspaceId)).mediaFolder);
-  const caption = captionText((await readText(c.env.DB, paths.caption)) ?? "");
+  const caption = captionText((await readText(c.env.DB, c.caller.workspaceId, paths.caption)) ?? "");
   const a = (await latestApprovals(c.env.DB, c.caller.workspaceId, [key])).get(key);
   const due = i.due_at;
-  const posted = await getPosted(c.env.DB, key);
+  const posted = await getPosted(c.env.DB, c.caller.workspaceId, key);
   return {
     key,
     account: i.account,
@@ -389,9 +389,9 @@ export async function item(c: OpCtx, key: string) {
     hold: !!i.hold,
     note: i.note,
     caption,
-    comment: commentText(caption, await readText(c.env.DB, paths.comment)),
-    comment2: comment2Text(await readText(c.env.DB, paths.comment2)),
-    alt: paths.alt ? altLines((await readText(c.env.DB, paths.alt)) ?? "") : undefined,
+    comment: commentText(caption, await readText(c.env.DB, c.caller.workspaceId, paths.comment)),
+    comment2: comment2Text(await readText(c.env.DB, c.caller.workspaceId, paths.comment2)),
+    alt: paths.alt ? altLines((await readText(c.env.DB, c.caller.workspaceId, paths.alt)) ?? "") : undefined,
     // a YouTube video's title, translations and tags; null for an Instagram post
     texts: parseTexts(i.texts),
     texts_source: {
@@ -474,8 +474,10 @@ export async function itemMetrics(c: OpCtx, o: MetricsQuery & { key: string }) {
   const i = await getItem(c.env.DB, o.key, c.caller.workspaceId);
   if (!i) throw new ApiError(404, `${o.key} isn't planned`);
   const acc = await findAccount(c.env.DB, i.account, c.caller.workspaceId);
-  const posted = await getPosted(c.env.DB, o.key);
-  const trial = await c.env.DB.prepare("SELECT item_key FROM trial_posts WHERE item_key = ?1").bind(o.key).first();
+  const posted = await getPosted(c.env.DB, c.caller.workspaceId, o.key);
+  const trial = await c.env.DB.prepare("SELECT item_key FROM trial_posts WHERE item_key = ?1 AND workspace_id = ?2")
+    .bind(o.key, c.caller.workspaceId)
+    .first();
   return {
     item: {
       key: o.key,
@@ -883,7 +885,7 @@ export async function planAdd(c: OpCtx, b: Record<string, unknown>) {
     throw new ApiError(409, "that name is taken: pick another");
   const story = format === "story";
   if (due !== null && !story) {
-    const taken = await slotTaken(c.env.DB, account, due, tz, key);
+    const taken = await slotTaken(c.env.DB, account, due, tz, { workspaceId: c.caller.workspaceId, key });
     if (taken) throw await slotClash(c, account, due, key, taken);
   }
   const r = await c.env.DB.prepare(
@@ -891,7 +893,7 @@ export async function planAdd(c: OpCtx, b: Record<string, unknown>) {
        content, workspace_id, created_at, updated_at)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, (SELECT COALESCE(MAX(sort), 0) + 1 FROM plan_items), ?10, ?11, ?12, ?13,
        ?13)
-     ON CONFLICT (item_key) DO NOTHING RETURNING item_key`,
+     ON CONFLICT (workspace_id, item_key) DO NOTHING RETURNING item_key`,
   )
     .bind(
       key,
@@ -910,7 +912,7 @@ export async function planAdd(c: OpCtx, b: Record<string, unknown>) {
     )
     .first();
   if (!r) throw new ApiError(409, `${key} is already planned (use plan_update)`);
-  const texts = await setTexts(c, { item_key: key, format }, plat, b, video);
+  const texts = await setTexts(c, { item_key: key, format, workspace_id: c.caller.workspaceId }, plat, b, video);
   await audit(c, "plan_add", key, { due_at: iso(due), texts });
   return { key, added: true, due: stamp(due, tz), due_at: iso(due), texts };
 }
@@ -920,7 +922,7 @@ const TEXT_FIELDS = ["caption", "comment", "comment2", "alt", "texts"] as const;
 /** An agent's texts for an item (plan_add / plan_update): straight into the scheduler's copy, which is what it posts. */
 async function setTexts(
   c: OpCtx,
-  i: Pick<PlanItem, "item_key" | "format">,
+  i: Pick<PlanItem, "item_key" | "format" | "workspace_id">,
   p: Platform,
   b: Record<string, unknown>,
   video: ReturnType<typeof checkTexts> | undefined,
@@ -930,7 +932,7 @@ async function setTexts(
   const by = `key:${c.caller.id}`;
   try {
     await writeTexts(c.env.DB, i, b, by, nowS(c), p.limits.captionMax);
-    if (video !== undefined) await writeYouTubeTexts(c.env.DB, i.item_key, video, by, nowS(c));
+    if (video !== undefined) await writeYouTubeTexts(c.env.DB, i.item_key, video, by, nowS(c), i.workspace_id);
   } catch (e) {
     if (e instanceof TextsError) throw new ApiError(400, e.message);
     throw e;
@@ -956,10 +958,10 @@ export async function planUpdate(c: OpCtx, b: Record<string, unknown>) {
   if ("note" in b) next.note = b.note ? String(b.note).slice(0, 1000) : null;
   const video = plat && "texts" in b ? checkOrFail(plat, b.texts) : undefined;
   if (next.due_at !== null && next.due_at !== i.due_at && i.format !== "story") {
-    const taken = await slotTaken(c.env.DB, i.account, next.due_at, tz, key);
+    const taken = await slotTaken(c.env.DB, i.account, next.due_at, tz, { workspaceId: c.caller.workspaceId, key });
     if (taken) throw await slotClash(c, i.account, next.due_at, key, taken);
   }
-  if (TEXT_FIELDS.some((f) => f in b) && (await getPosted(c.env.DB, key)))
+  if (TEXT_FIELDS.some((f) => f in b) && (await getPosted(c.env.DB, c.caller.workspaceId, key)))
     throw new ApiError(409, `${key} was published: its texts can't change`);
   await c.env.DB.prepare(
     "UPDATE plan_items SET due_at = ?1, hold = ?2, options = ?3, note = ?4, updated_at = ?7, updated_by = ?5 WHERE item_key = ?6 AND workspace_id = ?8",
@@ -993,7 +995,8 @@ export async function planUpdate(c: OpCtx, b: Record<string, unknown>) {
 
 export async function planRemove(c: OpCtx, key: string) {
   if (!(await getItem(c.env.DB, key, c.caller.workspaceId))) throw new ApiError(404, `${key} isn't planned`);
-  if (await getPosted(c.env.DB, key)) throw new ApiError(409, `${key} was published: it stays as history`);
+  if (await getPosted(c.env.DB, c.caller.workspaceId, key))
+    throw new ApiError(409, `${key} was published: it stays as history`);
   const r = await c.env.DB.prepare(
     "DELETE FROM plan_items WHERE item_key = ?1 AND workspace_id = ?2 RETURNING item_key",
   )
@@ -1008,9 +1011,10 @@ export async function planRemove(c: OpCtx, key: string) {
 export async function recordManualPost(c: OpCtx, b: Record<string, unknown>) {
   const tz = await zoneOf(c);
   const key = String(b.key ?? "");
-  const i = await getItem(c.env.DB, key);
-  // another workspace's item is not this caller's to record (it would stop its scheduler from posting it)
-  if (i && i.workspace_id !== c.caller.workspaceId) throw new ApiError(404, `${key} isn't planned`);
+  // another workspace's key is not this caller's to record: until the key-only constraints go (#197), its row would
+  // clash with this one
+  if (await keyTakenElsewhere(c.env.DB, key, c.caller.workspaceId)) throw new ApiError(404, `${key} isn't planned`);
+  const i = await getItem(c.env.DB, key, c.caller.workspaceId);
   const account = i?.account ?? String(b.account ?? "");
   if (!(await accountIds(c)).includes(account)) throw new ApiError(400, "unknown item: pass account too");
   const date = String(b.date ?? zoneDate(c.now, tz));
@@ -1288,15 +1292,15 @@ export async function statsOverview(c: OpCtx) {
 async function publishedTimes(c: OpCtx, accountId: string, uploads: { id: string; when: string | null }[]) {
   const out = new Map<string, number>();
   const posted = await c.env.DB.prepare(
-    "SELECT item_key, published_at FROM posted WHERE account = ?1 AND published_at IS NOT NULL",
+    "SELECT item_key, published_at FROM posted WHERE account = ?1 AND workspace_id = ?2 AND published_at IS NOT NULL",
   )
-    .bind(accountId)
+    .bind(accountId, c.caller.workspaceId)
     .all<{ item_key: string; published_at: number }>();
   for (const r of posted.results) out.set(r.item_key, r.published_at);
   const trials = await c.env.DB.prepare(
-    "SELECT item_key, published_at FROM trial_posts WHERE account = ?1 AND published_at IS NOT NULL",
+    "SELECT item_key, published_at FROM trial_posts WHERE account = ?1 AND workspace_id = ?2 AND published_at IS NOT NULL",
   )
-    .bind(accountId)
+    .bind(accountId, c.caller.workspaceId)
     .all<{ item_key: string; published_at: number }>();
   for (const r of trials.results) out.set(`trial:${r.item_key}`, r.published_at);
   for (const u of uploads) {
@@ -1403,9 +1407,9 @@ export async function agentItemMetrics(c: OpCtx, o: MetricsQuery & { key: string
     return agentItemMetrics(c, { ...o, key: mapped }); // a Bongsu upload's series is its item's
   }
   const m = await itemMetrics(c, o);
-  const posted = await getPosted(c.env.DB, o.key);
-  const t = await c.env.DB.prepare("SELECT published_at, at FROM trial_posts WHERE item_key = ?1")
-    .bind(o.key)
+  const posted = await getPosted(c.env.DB, c.caller.workspaceId, o.key);
+  const t = await c.env.DB.prepare("SELECT published_at, at FROM trial_posts WHERE item_key = ?1 AND workspace_id = ?2")
+    .bind(o.key, c.caller.workspaceId)
     .first<{ published_at: number | null; at: number }>();
   return {
     ...m,
@@ -1597,7 +1601,7 @@ async function ingestTargets(c: OpCtx, keys: string[]): Promise<Map<string, Inge
   const rows = (table: string, list: string[]) =>
     list.length
       ? c.env.DB.prepare(
-          `SELECT p.item_key, p.account, p.media_id FROM ${table} p JOIN plan_items i ON i.item_key = p.item_key
+          `SELECT p.item_key, p.account, p.media_id FROM ${table} p JOIN plan_items i ON i.item_key = p.item_key AND i.workspace_id = p.workspace_id
             WHERE i.workspace_id = ?1 AND p.item_key IN ${jsonList(c.env.DB, 2)}`,
         )
           .bind(ws, JSON.stringify(list))

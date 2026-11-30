@@ -28,6 +28,7 @@ interface Due {
   published: number;
   title: string | null;
   name: string | null;
+  workspace_id: string;
 }
 
 interface SampleRow {
@@ -46,14 +47,14 @@ const asSample = (r: SampleRow): Sample => ({ ...r, at: r.taken_at });
 
 /** The 24 h views of each key's post: its series' nearest sample to publishing + 24 h, within the window only (a
  *  post sampled only minutes after publishing has no 24 h views to compare). */
-async function views24h(env: Env, published: Map<string, number>): Promise<number[]> {
+async function views24h(env: Env, workspaceId: string, published: Map<string, number>): Promise<number[]> {
   const keys = [...published.keys()];
   if (!keys.length) return [];
   const rows = await env.DB.prepare(
     `SELECT item_key, taken_at, views, reach, likes, comments, saves, shares, follows, profile_visits FROM post_metrics
-      WHERE item_key IN (${keys.map((_, i) => `?${i + 1}`).join(",")})`,
+      WHERE workspace_id = ?1 AND item_key IN (${keys.map((_, i) => `?${i + 2}`).join(",")})`,
   )
-    .bind(...keys)
+    .bind(workspaceId, ...keys)
     .all<SampleRow>();
   return keys.flatMap((k) => {
     const at = published.get(k) as number;
@@ -68,20 +69,24 @@ async function comparison(env: Env, d: Due, trial: boolean): Promise<number | nu
   const published = new Map<string, number>();
   if (trial) {
     const key = d.item_key.slice("trial:".length);
-    const p = await env.DB.prepare("SELECT COALESCE(published_at, at) AS at FROM posted WHERE item_key = ?1")
-      .bind(key)
+    const p = await env.DB.prepare(
+      "SELECT COALESCE(published_at, at) AS at FROM posted WHERE item_key = ?1 AND workspace_id = ?2",
+    )
+      .bind(key, d.workspace_id)
       .first<{ at: number }>();
     if (p) published.set(key, p.at);
   } else {
     const prev = await env.DB.prepare(
-      `SELECT r.item_key, COALESCE(x.published_at, x.at) AS at FROM post_results r JOIN posted x ON x.item_key = r.item_key
-        WHERE r.account = ?1 AND r.item_key != ?2 AND r.item_key NOT LIKE 'trial:%' ORDER BY r.fetched_at DESC LIMIT ?3`,
+      `SELECT r.item_key, COALESCE(x.published_at, x.at) AS at FROM post_results r
+         JOIN posted x ON x.item_key = r.item_key AND x.workspace_id = r.workspace_id
+        WHERE r.account = ?1 AND r.workspace_id = ?4 AND r.item_key != ?2 AND r.item_key NOT LIKE 'trial:%'
+        ORDER BY r.fetched_at DESC LIMIT ?3`,
     )
-      .bind(d.account, d.item_key, MEDIAN_OF)
+      .bind(d.account, d.item_key, MEDIAN_OF, d.workspace_id)
       .all<{ item_key: string; at: number }>();
     for (const r of prev.results) published.set(r.item_key, r.at);
   }
-  return median(await views24h(env, published));
+  return median(await views24h(env, d.workspace_id, published));
 }
 
 const median = (xs: number[]) => {
@@ -102,10 +107,13 @@ export async function postResults(env: Env, deps: StepDeps): Promise<{ fetched: 
   // not an archived workspace's: it stops completely
   const accounts = new Map((await workingAccounts(env.DB, "instagram")).map((a) => [a.id, a]));
   const due = await env.DB.prepare(
-    `SELECT x.item_key, x.account, x.media_id, x.published, p.title, p.name
-       FROM (SELECT item_key, item_key AS plan_key, account, media_id, COALESCE(published_at, at) AS published FROM posted
-             UNION ALL SELECT 'trial:' || item_key, item_key, account, media_id, COALESCE(published_at, at) FROM trial_posts) x
-       LEFT JOIN post_results r ON r.item_key = x.item_key LEFT JOIN plan_items p ON p.item_key = x.plan_key
+    `SELECT x.item_key, x.account, x.media_id, x.published, p.title, p.name, x.workspace_id
+       FROM (SELECT item_key, item_key AS plan_key, account, media_id, COALESCE(published_at, at) AS published, workspace_id
+               FROM posted
+             UNION ALL SELECT 'trial:' || item_key, item_key, account, media_id, COALESCE(published_at, at), workspace_id
+               FROM trial_posts) x
+       LEFT JOIN post_results r ON r.item_key = x.item_key AND r.workspace_id = x.workspace_id
+       LEFT JOIN plan_items p ON p.item_key = x.plan_key AND p.workspace_id = x.workspace_id
       WHERE r.item_key IS NULL AND x.media_id IS NOT NULL AND x.published BETWEEN ?1 AND ?2
         AND COALESCE(p.format, 'feed') != 'story'
       ORDER BY published, x.item_key LIMIT ?3`,
@@ -126,13 +134,13 @@ export async function postResults(env: Env, deps: StepDeps): Promise<{ fetched: 
       account: d.account,
       platform: "instagram",
       mediaId: d.media_id,
-      workspaceId: acc.workspaceId,
+      workspaceId: d.workspace_id,
     };
     const recent = await env.DB.prepare(
       `SELECT item_key, taken_at, views, reach, likes, comments, saves, shares, follows, profile_visits FROM post_metrics
-        WHERE item_key = ?1 AND taken_at >= ?2 ORDER BY taken_at DESC LIMIT 1`,
+        WHERE item_key = ?1 AND workspace_id = ?3 AND taken_at >= ?2 ORDER BY taken_at DESC LIMIT 1`,
     )
-      .bind(d.item_key, nowS - REUSE_S)
+      .bind(d.item_key, nowS - REUSE_S, d.workspace_id)
       .first<SampleRow>();
     let v: Sample;
     if (recent) v = asSample(recent);
@@ -151,9 +159,9 @@ export async function postResults(env: Env, deps: StepDeps): Promise<{ fetched: 
     const med = await comparison(env, d, trial);
     await env.DB.prepare(
       `INSERT INTO post_results (item_key, account, media_id, median_views, fetched_at, workspace_id)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (item_key) DO NOTHING`,
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (workspace_id, item_key) DO NOTHING`,
     )
-      .bind(d.item_key, d.account, d.media_id, med, nowS, acc.workspaceId)
+      .bind(d.item_key, d.account, d.media_id, med, nowS, d.workspace_id)
       .run();
     const vs =
       med && v.views != null ? ` (${(v.views / med).toFixed(1)}× ${trial ? "the regular Reel" : "usual"})` : "";

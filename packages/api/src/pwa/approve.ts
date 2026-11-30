@@ -128,18 +128,18 @@ export async function resolveItem(
   const db = i.content === "db";
   // The texts (D1, the copy the scheduler posts) and the media (the store) at the same time: the page's Approve waits on this.
   const textsP = Promise.all([
-    readText(env.DB, paths.caption),
-    readText(env.DB, paths.comment),
-    paths.alt ? readText(env.DB, paths.alt) : null,
-    readText(env.DB, paths.comment2),
-    readText(env.DB, paths.texts),
+    readText(env.DB, workspaceId, paths.caption),
+    readText(env.DB, workspaceId, paths.comment),
+    paths.alt ? readText(env.DB, workspaceId, paths.alt) : null,
+    readText(env.DB, workspaceId, paths.comment2),
+    readText(env.DB, workspaceId, paths.texts),
   ]);
   type File = MediaEntry & { store: string };
   const mediaP = (async (): Promise<{ files: File[]; node: MediaEntry | null; missing: string[] }> => {
     if (i.format === "text") return { files: [], node: null, missing: [] }; // a text post has no media
     if (db) {
       // the draft's files, by id, in slide order, each from its own store
-      const refs = await dbMedia(env.DB, paths.media ?? `db:${i.item_key}`);
+      const refs = await dbMedia(env.DB, workspaceId, paths.media ?? `db:${i.item_key}`);
       const other = refs
         .filter((r) => !stores.for(r))
         .map((r) => `${r.id} is on the ${r.store} store, which isn't set up`);
@@ -250,7 +250,7 @@ export async function resolveItem(
     problems.push(`alt.txt has ${altLines(alt).length} lines for ${imageCount} images`);
   const at0 = i.due_at;
   if (at0 === null) problems.push("the item has no valid date/time: schedule it first");
-  const posted = await isPosted(env.DB, key);
+  const posted = await isPosted(env.DB, workspaceId, key);
   if (posted) problems.push("already published");
   const media = files.map((f) => ({ store: f.store, id: f.id, checksum: f.checksum, mime: f.mime, name: f.name }));
   const opts = itemOptions(i);

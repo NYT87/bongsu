@@ -718,7 +718,7 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
         return { ...m, url: store ? await preview(c, store, m) : null };
       }),
     );
-    const p = r.posted ? await getPosted(c.env.DB, r.key) : null;
+    const p = r.posted ? await getPosted(c.env.DB, me(c).workspaceId, r.key) : null;
     const published = p ? { at: zoneStamp(p.published_at, tz), permalink: p.permalink } : null;
     // What the page shows: approve/options gets it back and refuses if the item changed since (nothing approved unseen).
     const fingerprint = await sha256Hex(JSON.stringify(await snapshot(r)));
@@ -731,11 +731,13 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     let trial: Record<string, unknown> | null = null;
     if (sw?.capable) {
       const [t, job] = await Promise.all([
-        c.env.DB.prepare("SELECT permalink, published_at, at FROM trial_posts WHERE item_key = ?1")
-          .bind(r.key)
+        c.env.DB.prepare(
+          "SELECT permalink, published_at, at FROM trial_posts WHERE item_key = ?1 AND workspace_id = ?2",
+        )
+          .bind(r.key, me(c).workspaceId)
           .first<{ permalink: string | null; published_at: number | null; at: number }>(),
-        c.env.DB.prepare("SELECT state, last_error FROM jobs WHERE item_key = ?1")
-          .bind(`trial:${r.key}`)
+        c.env.DB.prepare("SELECT state, last_error FROM jobs WHERE item_key = ?1 AND workspace_id = ?2")
+          .bind(`trial:${r.key}`, me(c).workspaceId)
           .first<{ state: string; last_error: string | null }>(),
       ]);
       trial = {
@@ -909,7 +911,8 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     const r = await c.env.DB.prepare(
       `SELECT k.id, k.platform, k.account, k.media_id, k.item_key, k.author, k.text, k.at, k.seen, k.reply_text, k.replied_at,
               p.title, p.name, x.permalink
-         FROM comments k LEFT JOIN plan_items p ON p.item_key = k.item_key LEFT JOIN posted x ON x.item_key = k.item_key
+         FROM comments k LEFT JOIN plan_items p ON p.item_key = k.item_key AND p.workspace_id = k.workspace_id
+         LEFT JOIN posted x ON x.item_key = k.item_key AND x.workspace_id = k.workspace_id
         WHERE k.own = 0 AND k.workspace_id = ?1 ORDER BY k.at DESC LIMIT 100`,
     )
       .bind(me(c).workspaceId)
@@ -951,7 +954,7 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     wrap(async (c) => {
       const b = await body(c);
       const key = String(b.key ?? "");
-      if (await isPosted(c.env.DB, key)) throw new ops.ApiError(409, "it was already published");
+      if (await isPosted(c.env.DB, me(c).workspaceId, key)) throw new ops.ApiError(409, "it was already published");
       const ms = b.ms === null ? null : Math.round(Number(b.ms));
       if (ms !== null && !(Number.isFinite(ms) && ms >= 0 && ms <= 15 * 60_000))
         throw new ops.ApiError(400, "ms: 0 to 15 minutes");
@@ -967,7 +970,7 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     wrap(async (c) => {
       const b = await body(c);
       const key = String(b.key ?? "");
-      if (await isPosted(c.env.DB, key)) throw new ops.ApiError(409, "it was already published");
+      if (await isPosted(c.env.DB, me(c).workspaceId, key)) throw new ops.ApiError(409, "it was already published");
       const on = b.on === null || b.on === undefined ? null : !!b.on;
       const r = await setOption(c, key, "trial", on);
       if (!r) throw new ops.ApiError(404, `${key} isn't planned`);
@@ -986,7 +989,7 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
       const acc = await findAccount(c.env.DB, i.account, me(c).workspaceId);
       const plat = platform(acc?.platform ?? "");
       if (plat?.id !== "youtube") throw new ops.ApiError(400, "only a YouTube video has these settings");
-      if (await isPosted(c.env.DB, key)) throw new ops.ApiError(409, "it was already published");
+      if (await isPosted(c.env.DB, me(c).workspaceId, key)) throw new ops.ApiError(409, "it was already published");
       const patch: Record<string, unknown> = {};
       for (const k of ["madeForKids", "privacy", "category"]) if (k in b) patch[k] = b[k];
       try {
@@ -1006,7 +1009,7 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     wrap(async (c) => {
       const b = await body(c);
       const key = String(b.key ?? "");
-      if (await isPosted(c.env.DB, key)) throw new ops.ApiError(409, "it was already published");
+      if (await isPosted(c.env.DB, me(c).workspaceId, key)) throw new ops.ApiError(409, "it was already published");
       const raw = String(b.location ?? "").trim();
       const id = raw ? (/\/explore\/locations\/(\d+)/.exec(raw)?.[1] ?? (/^\d{5,25}$/.test(raw) ? raw : null)) : null;
       if (raw && !id)
@@ -1043,7 +1046,7 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     wrap(async (c) => {
       const b = await body(c);
       const key = String(b.key ?? "");
-      if (await isPosted(c.env.DB, key)) throw new ops.ApiError(409, "it was already published");
+      if (await isPosted(c.env.DB, me(c).workspaceId, key)) throw new ops.ApiError(409, "it was already published");
       if (!b.date) throw new ops.ApiError(400, "pick a date");
       return ops.planUpdate(opctx(c), { key, date: String(b.date), time: b.time ? String(b.time) : null });
     }),

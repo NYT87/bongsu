@@ -1499,7 +1499,7 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
       if (acc.status === "active") throw new AdminError(409, "disable it first");
       const left = await c.env.DB.prepare(
         `SELECT (SELECT COUNT(*) FROM plan_items p WHERE p.account = ?1 AND p.workspace_id = ?2
-                   AND NOT EXISTS (SELECT 1 FROM posted x WHERE x.item_key = p.item_key))
+                   AND NOT EXISTS (SELECT 1 FROM posted x WHERE x.workspace_id = p.workspace_id AND x.item_key = p.item_key))
               + (SELECT COUNT(*) FROM drafts d WHERE d.account = ?1 AND d.workspace_id = ?2 AND d.status = 'draft') AS n`,
       )
         .bind(id, ws(c))

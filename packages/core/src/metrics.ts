@@ -339,10 +339,12 @@ export async function sampleMetrics(env: Env, deps: StepDeps): Promise<{ sampled
   const accounts = new Map([...(await workingAccounts(env.DB, "instagram")), ...channels].map((a) => [a.id, a]));
   const rows = await env.DB.prepare(
     `SELECT x.item_key, x.account, x.media_id, x.published,
-            (SELECT MAX(m.taken_at) FROM post_metrics m WHERE m.item_key = x.item_key) AS last_at
-       FROM (SELECT item_key, item_key AS plan_key, account, media_id, COALESCE(published_at, at) AS published FROM posted
-             UNION ALL SELECT 'trial:' || item_key, item_key, account, media_id, COALESCE(published_at, at) FROM trial_posts) x
-       LEFT JOIN plan_items p ON p.item_key = x.plan_key
+            (SELECT MAX(m.taken_at) FROM post_metrics m WHERE m.workspace_id = x.workspace_id AND m.item_key = x.item_key) AS last_at
+       FROM (SELECT item_key, item_key AS plan_key, account, media_id, COALESCE(published_at, at) AS published, workspace_id
+               FROM posted
+             UNION ALL SELECT 'trial:' || item_key, item_key, account, media_id, COALESCE(published_at, at), workspace_id
+               FROM trial_posts) x
+       LEFT JOIN plan_items p ON p.item_key = x.plan_key AND p.workspace_id = x.workspace_id
       WHERE x.media_id IS NOT NULL AND x.published > ?1 AND COALESCE(p.format, 'feed') != 'story'`,
   )
     .bind(nowS - METRICS_STOP_S)

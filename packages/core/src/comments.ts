@@ -34,7 +34,8 @@ export async function pollComments(env: Env, deps: StepDeps): Promise<{ checked:
   // What to watch: posts and commented Shorts from the last 14 days (new ones join with checked_at 0, so first).
   await env.DB.batch([
     env.DB.prepare(`INSERT INTO comment_polls (media_id, platform, account, item_key, since, workspace_id)
-      SELECT x.media_id, 'ig', x.account, x.item_key, COALESCE(x.published_at, x.at), x.workspace_id FROM posted x LEFT JOIN plan_items p ON p.item_key = x.item_key
+      SELECT x.media_id, 'ig', x.account, x.item_key, COALESCE(x.published_at, x.at), x.workspace_id FROM posted x LEFT JOIN plan_items p
+        ON p.item_key = x.item_key AND p.workspace_id = x.workspace_id
        WHERE x.media_id IS NOT NULL AND COALESCE(x.published_at, x.at) >= ?1 AND COALESCE(p.format, 'feed') != 'story'
        ON CONFLICT (media_id) DO NOTHING`).bind(since),
     env.DB.prepare(`INSERT INTO comment_polls (media_id, platform, account, item_key, since, workspace_id)

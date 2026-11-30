@@ -253,8 +253,8 @@ class Ctx {
     return tz;
   }
   /** A text by its contentPaths path ("db:<field>:<key>", the item's D1 column). */
-  read(path: string) {
-    return readText(this.env.DB, path);
+  read(workspaceId: string, path: string) {
+    return readText(this.env.DB, workspaceId, path);
   }
   async setJob(
     id: number,
@@ -690,7 +690,7 @@ async function recheck(c: Ctx, job: JobRow, p: Payload): Promise<Recheck | null>
   // paused after this run read the held workspaces: nothing more goes out, the job stays as it is until resumed
   if (await pausedState(c.env.DB, job.workspace_id)) return { state: "wait", reason: "paused", paused: true };
   const key = p.trial ? job.item_key.replace(/^trial:/, "") : job.item_key;
-  const item = await getItem(c.env.DB, key);
+  const item = await getItem(c.env.DB, key, job.workspace_id);
   if (!item) return { state: "refused", reason: "removed from the plan", removed: true };
   if (p.trial) {
     if (!(await trialFor(c.env.DB, item)).on) return { state: "done", reason: "trial copy switched off" };
@@ -700,7 +700,7 @@ async function recheck(c: Ctx, job: JobRow, p: Payload): Promise<Recheck | null>
     // a held copy has no way back (discover only brings back the regular item's job)
     if (item.hold) return { state: "refused", reason: "the Reel is on hold: the trial copy isn't posted" };
   } else {
-    if (await isPosted(c.env.DB, key))
+    if (await isPosted(c.env.DB, job.workspace_id, key))
       return { state: "done", reason: "already posted (published outside the scheduler)" };
     // Moved or removed after this job was queued: it must not go out at the old time (approve again for the new one).
     if (item.due_at !== job.due_at) {
@@ -827,7 +827,8 @@ async function currentMedia(
   if (i.format === "text") return [];
   const stores = await c.storesFor(workspaceId);
   const paths = contentPaths(i, (await workspaceSettings(c.env.DB, workspaceId)).mediaFolder);
-  if (i.content === "db") return (await dbMedia(c.env.DB, paths.media ?? `db:${i.item_key}`)).map((r) => ({ ...r }));
+  if (i.content === "db")
+    return (await dbMedia(c.env.DB, workspaceId, paths.media ?? `db:${i.item_key}`)).map((r) => ({ ...r }));
   const store = stores.default;
   if (!store || !paths.media) return null;
   const node = await store.resolve(paths.media);
@@ -858,7 +859,7 @@ async function verify(
   names?: Record<string, string>;
 }> {
   const ap = p.approval!;
-  const captionRaw = p.story ? "" : await c.read(p.captionPath); // a Story has no caption or comments
+  const captionRaw = p.story ? "" : await c.read(workspaceId, p.captionPath); // a Story has no caption or comments
   if (captionRaw === null) {
     const key = p.captionPath.replace(/^db:caption:/, "");
     return {
@@ -872,19 +873,19 @@ async function verify(
     };
   }
   const caption = captionText(captionRaw);
-  const comment = p.story ? null : commentText(caption, await c.read(p.commentPath));
-  const alt = p.altPath ? ((await c.read(p.altPath)) ?? "").trim() : "";
+  const comment = p.story ? null : commentText(caption, await c.read(workspaceId, p.commentPath));
+  const alt = p.altPath ? ((await c.read(workspaceId, p.altPath)) ?? "").trim() : "";
   if ((await sha256Hex(caption)) !== ap.captionSha256)
     return { problem: "the caption changed after approval", caption, comment, alts: [], texts: null };
   if ((comment ? await sha256Hex(comment) : null) !== ap.commentSha256)
     return { problem: "the self-comment changed after approval", caption, comment, alts: [], texts: null };
   if ((alt ? await sha256Hex(alt) : null) !== ap.altSha256)
     return { problem: "the alt text changed after approval", caption, comment, alts: [], texts: null };
-  const comment2 = p.comment2Path && !p.story ? comment2Text(await c.read(p.comment2Path)) : null;
+  const comment2 = p.comment2Path && !p.story ? comment2Text(await c.read(workspaceId, p.comment2Path)) : null;
   if ((comment2 ? await sha256Hex(comment2) : null) !== (ap.comment2Sha256 ?? null))
     return { problem: "the second comment changed after approval", caption, comment, alts: [], texts: null };
   // a YouTube video's title and translations: read when the approval covers them or the item has some now
-  const textsRaw = p.textsPath ? await c.read(p.textsPath) : null;
+  const textsRaw = p.textsPath ? await c.read(workspaceId, p.textsPath) : null;
   const texts = parseTexts(textsRaw);
   const youtube = !!(ap.textsSha256 || textsRaw);
   const entries: { name: string; mime: string; size: number; ref: MediaRef }[] = [];
@@ -928,7 +929,7 @@ async function verify(
     }
     // the settings as they are now, read the way the app's approval reads them: the item's options (the job's copy
     // dates from when it was queued) over the channel's defaults, so a changed default voids an item that follows it
-    const item = await getItem(c.env.DB, itemKey);
+    const item = await getItem(c.env.DB, itemKey, workspaceId);
     const account = await c.account(p, workspaceId);
     settings = youtubeSettings(item ? itemOptions(item) : (p.options ?? {}), account?.settings ?? {});
     const sha = ap.textsSha256 ?? null;
@@ -1341,7 +1342,7 @@ async function legacyStep(c: Ctx, job: JobRow, p: Payload): Promise<Step> {
     state: "processing",
     data: {
       children: p.children ?? [],
-      caption: captionText((await c.read(p.captionPath)) ?? ""),
+      caption: captionText((await c.read(job.workspace_id, p.captionPath)) ?? ""),
       location: p.location && !p.locationDropped ? p.location : null,
     },
   };
@@ -1401,8 +1402,8 @@ async function stepPublished(c: Ctx, job: JobRow, p: Payload) {
     p.commented2 = true;
   } // Stories take no comments
   if (!p.commented) {
-    const caption = captionText((await c.read(p.captionPath)) ?? "");
-    const comment = commentText(caption, await c.read(p.commentPath));
+    const caption = captionText((await c.read(job.workspace_id, p.captionPath)) ?? "");
+    const comment = commentText(caption, await c.read(job.workspace_id, p.commentPath));
     const note = await postComment(c, job, p, "self-comment", comment, p.approval?.commentSha256 ?? null);
     p.commented = true;
     firstNote = note;
@@ -1410,7 +1411,7 @@ async function stepPublished(c: Ctx, job: JobRow, p: Payload) {
   }
   if (!p.commented2) {
     // the second comment, right after the first (only when it has text)
-    const comment2 = p.comment2Path ? comment2Text(await c.read(p.comment2Path)) : null;
+    const comment2 = p.comment2Path ? comment2Text(await c.read(job.workspace_id, p.comment2Path)) : null;
     const note = await postComment(c, job, p, "second comment", comment2, p.approval?.comment2Sha256 ?? null);
     p.commented2 = true;
     await c.setJob(job.id, { payload: p, ...(note ? { last_error: `${firstNote}${note}`.trim() } : {}) });
@@ -1443,7 +1444,7 @@ async function stepPublished(c: Ctx, job: JobRow, p: Payload) {
   });
   await c.setJob(job.id, { state: "done" });
   if (p.reel && !p.story) {
-    const item = await getItem(c.env.DB, job.item_key);
+    const item = await getItem(c.env.DB, job.item_key, job.workspace_id);
     // only a copy the approval covered: a switch turned on after it would add a post nobody approved (#93)
     if (item && p.approval?.trial !== false && (await trialFor(c.env.DB, item)).on) await queueTrial(c, job, p);
   }

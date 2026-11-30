@@ -295,7 +295,8 @@ export async function useInstanceDefault(env: Env, workspaceId: string, nowS: nu
 }
 
 /** The latest approvals of items not published yet whose media are in a store (by id): what removing it voids. An
- *  item is its key within its workspace (the instance's store serves them all). */
+ *  item is its key within its workspace (the instance's store serves them all), so it returns one entry per
+ *  (workspace, key): a key two workspaces share is listed twice. */
 async function approvalsIn(env: Env, id: string): Promise<string[]> {
   const r = await env.DB.prepare(
     `SELECT DISTINCT a.workspace_id, a.item_key FROM approvals a

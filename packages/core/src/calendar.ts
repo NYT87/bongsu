@@ -100,7 +100,7 @@ export async function calendar(
   const start = zoneToUnix(from, "00:00", tz) ?? 0;
   const end = (zoneToUnix(shiftDate(to, 1), "00:00", tz) ?? 0) - 1;
   const plan = await env.DB.prepare(
-    `SELECT p.*, x.permalink, x.published_at AS posted_unix FROM plan_items p LEFT JOIN posted x ON x.item_key = p.item_key
+    `SELECT p.*, x.permalink, x.published_at AS posted_unix FROM plan_items p LEFT JOIN posted x ON x.item_key = p.item_key AND x.workspace_id = p.workspace_id
      WHERE p.workspace_id = ?3 AND ((p.due_at BETWEEN ?1 AND ?2) OR (x.published_at BETWEEN ?1 AND ?2))`,
   )
     .bind(start, end, ws.id)

@@ -522,6 +522,29 @@ describe("the owner's apps follow the signed-in user's workspace (Phase 4b)", ()
     expect(job).toEqual({ state: "refused", last_error: "not approved" });
   });
 
+  it("a posted row in another workspace doesn't mark an item posted", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const key = "reel:20261030_LISBON/short5_x";
+    // A (default) recorded K as posted; B plans K, inserted directly since the guard still refuses it (#197)
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO posted (item_key, account, source, published_at, at, workspace_id) VALUES (?1, 'demo_travel', 'manual', ?2, ?2, 'default')",
+      ).bind(key, now - 3600),
+      env.DB.prepare(
+        "INSERT INTO plan_items (item_key, format, account, folder, name, due_at, options, hold, sort, created_at, updated_at, workspace_id) VALUES (?1, 'video', 'b_shop', 'vlogs/CONTENT/20261030_LISBON', 'short5_x', ?2, '{}', 0, 0, 0, 0, 'b')",
+      ).bind(key, now + 7200),
+    ]);
+    const queue = (await call(KEY_B, "/v1/queue")).json.items as { key: string }[];
+    expect(queue.map((i) => i.key)).toContain(key);
+    expect((await call(KEY_B, `/v1/items/${encodeURIComponent(key)}`)).json.posted).toBeNull();
+    const date = new Date((now + 7200) * 1000).toLocaleDateString("en-CA", { timeZone: "Europe/Madrid" });
+    const day = (await as("bea", "pwa", `/app-api/day?date=${date}`)).json.events as { key: string; status: string }[];
+    expect(day.filter((e) => e.key === key).map((e) => e.status)).toEqual(["not approved"]);
+    const next = (await as("bea", "dashboard", "/admin-api/content?show=next")).json.rows as { key: string }[];
+    expect(next.map((r) => r.key)).toEqual([key]);
+    expect((await as("bea", "dashboard", "/admin-api/content?show=posted")).json.rows).toEqual([]);
+  });
+
   it("a dashboard session doesn't reach the app's content routes", async () => {
     const { key } = await seedReel(w, { approve: false }); // the default workspace's
     // the dashboard has no mount of the app's routes, and its cookie isn't the app's

@@ -187,9 +187,9 @@ export async function scheduleDraft(
         ...(isObject(b.options) ? b.options : {}),
       });
     } else if (!plat.options.some((o) => o.key === "location")) options = {};
-    const taken = story ? null : await slotTaken(env.DB, account, due, tz, key);
+    const taken = story ? null : await slotTaken(env.DB, account, due, tz, { workspaceId, key });
     if (taken) {
-      const free = await freeSlots(env.DB, account, due, tz, key);
+      const free = await freeSlots(env.DB, account, due, tz, { workspaceId, key });
       throw new ScheduleError(
         409,
         at(
@@ -259,7 +259,7 @@ export async function editTexts(
   if (!i) throw new ScheduleError(404, `${key} isn't planned`);
   // Any item, repo or draft: the texts the scheduler posts are this copy (a repo item's files aren't changed; the
   // importer or `bongsu texts set` with those files brings the scheduler in step).
-  if (await isPosted(env.DB, key)) throw new ScheduleError(409, `${key} was published`);
+  if (await isPosted(env.DB, workspaceId, key)) throw new ScheduleError(409, `${key} was published`);
   const plat = platform(
     (await listAccounts(env.DB, { workspaceId, all: true })).find((a) => a.id === i.account)?.platform ?? "",
   );
