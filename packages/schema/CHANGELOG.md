@@ -1,5 +1,14 @@
 # @bongsu/schema
 
+## 0.5.4
+
+### Patch Changes
+
+- Updated dependencies [2f54b7c]
+- Updated dependencies [2d4ce84]
+- Updated dependencies [17a1da8]
+  - @bongsu/core@0.10.0
+
 ## 0.5.3
 
 ### Patch Changes

@@ -1,5 +1,18 @@
 # @bongsu/web
 
+## 0.10.0
+
+### Minor Changes
+
+- 28e0f5c: The app uses a wide screen: a side menu, wider pages, and a calendar with the day beside the month. Admins and editors get a link to the dashboard.
+
+### Patch Changes
+
+- Updated dependencies [2f54b7c]
+- Updated dependencies [2d4ce84]
+- Updated dependencies [17a1da8]
+  - @bongsu/core@0.10.0
+
 ## 0.9.0
 
 ### Patch Changes

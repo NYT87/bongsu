@@ -1,5 +1,16 @@
 # @bongsu/core
 
+## 0.10.0
+
+### Minor Changes
+
+- 17a1da8: Workspaces can use the same project and file names: each plans, approves and publishes its own post under the name, and sees only its own. "That name is taken" is gone.
+
+### Patch Changes
+
+- 2f54b7c: Approvals are kept per workspace: an approval given in one workspace never counts for another workspace's post with the same name.
+- 2d4ce84: A workspace's ntfy topic must be at a public address: an IP address, localhost or a private network's name is refused when saved and when sent to
+
 ## 0.9.0
 
 ### Minor Changes
