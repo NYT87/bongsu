@@ -250,6 +250,9 @@ interface Candidate {
 }
 
 const FAILED = "metrics_failed:";
+/** A failure stamp's name after FAILED: `<workspace>:<key>`, so one workspace's failure doesn't delay another's
+ *  series under the same key (workspace ids have no colon). */
+const stampOf = (c: Pick<Candidate, "account" | "itemKey">) => `${c.account.workspaceId}:${c.itemKey}`;
 
 /** Settings rows whose key starts with `prefix` (its `_` is LIKE's any-character, harmless: the keys are exact). */
 export async function settingsLike(env: Env, prefix: string) {
@@ -262,9 +265,9 @@ export async function settingsLike(env: Env, prefix: string) {
 /** Marks failed attempts: each post waits one sampling interval from now before it is tried again. One statement
  *  per 50 keys (a channel's whole due list fails at once; D1 binds at most 100 parameters), so a failed channel costs
  *  one write, not one per video, on the budget the attempt cap protects. */
-async function stampFailure(env: Env, itemKeys: string[], nowS: number) {
-  for (let i = 0; i < itemKeys.length; i += 50) {
-    const keys = itemKeys.slice(i, i + 50);
+async function stampFailure(env: Env, stamps: string[], nowS: number) {
+  for (let i = 0; i < stamps.length; i += 50) {
+    const keys = stamps.slice(i, i + 50);
     // the time twice, as text for `value` and as a number for `updated_at`: Postgres refuses one parameter of two types
     const [text, at] = [keys.length + 1, keys.length + 2];
     const rows = keys.map((_, j) => `(?${j + 1}, ?${text}, ?${at})`).join(", ");
@@ -313,7 +316,7 @@ async function uploadLists(env: Env, deps: StepDeps, nowS: number) {
 /**
  * The inbox run's sampler: of the published Instagram posts (and Trial copies, stories left out) and the public
  * YouTube uploads of every workspace, the ones due by the schedule, oldest due first, a few per run; each becomes a
- * post_metrics row. A failed attempt is stamped in settings (`metrics_failed:<key>`): the post waits a sampling
+ * post_metrics row. A failed attempt is stamped in settings (`metrics_failed:<workspace>:<key>`): the post waits a sampling
  * interval and ranks behind the others, so a few broken posts can't take every run's attempts; one failure of an
  * account (or channel) ends its turn for the run.
  */
@@ -329,7 +332,7 @@ export async function sampleMetrics(env: Env, deps: StepDeps): Promise<{ sampled
   const consider = (c: Omit<Candidate, "next">, lastAt: number | null) => {
     let next = nextSampleAt(c.publishedAt, lastAt, nowS);
     if (next === null) return;
-    const failed = failedAt.get(c.itemKey);
+    const failed = failedAt.get(stampOf(c));
     if (failed !== undefined) next = Math.max(next, failed + (sampleInterval(nowS - c.publishedAt) ?? 0));
     if (next <= nowS) found.push({ ...c, next });
   };
@@ -451,7 +454,7 @@ export async function sampleMetrics(env: Env, deps: StepDeps): Promise<{ sampled
   const failedAccounts = new Set<string>();
   const fail = async (c: Candidate, why: string) => {
     console.log(`metrics ${c.itemKey}: ${why}`);
-    await stampFailure(env, [c.itemKey], nowS);
+    await stampFailure(env, [stampOf(c)], nowS);
   };
   for (const c of due) {
     if (sampled.length >= METRICS_PER_RUN || attempts >= METRICS_ATTEMPTS_PER_RUN) break;
@@ -467,11 +470,7 @@ export async function sampleMetrics(env: Env, deps: StepDeps): Promise<{ sampled
         if (!all) {
           // the one call asked for all the channel's due videos: they all failed (logged once by statsOf)
           failedAccounts.add(c.account.id);
-          await stampFailure(
-            env,
-            due.filter((d) => d.account.id === c.account.id).map((d) => d.itemKey),
-            nowS,
-          );
+          await stampFailure(env, due.filter((d) => d.account.id === c.account.id).map(stampOf), nowS);
           continue;
         }
         const st = all.get(c.mediaId);
@@ -490,9 +489,9 @@ export async function sampleMetrics(env: Env, deps: StepDeps): Promise<{ sampled
         await recordSample(env, row(c, "instagram"), sampleOf(await insightsOf(env, pr, c.itemKey, c.mediaId), nowS));
       }
       sampled.push(c.itemKey);
-      if (failedAt.has(c.itemKey))
+      if (failedAt.has(stampOf(c)))
         await env.DB.prepare("DELETE FROM settings WHERE key = ?1")
-          .bind(FAILED + c.itemKey)
+          .bind(FAILED + stampOf(c))
           .run();
     } catch (e) {
       if (e instanceof BudgetSpent) break; // no failure stamped: the post is tried again next run

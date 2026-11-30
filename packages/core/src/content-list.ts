@@ -92,7 +92,7 @@ export async function contentList(
     after = { at: Number(m[1]), key: m[2] };
   }
   const [cmp, dir] = f.desc ? ["<", "DESC"] : [">", "ASC"];
-  // item keys are shared by every workspace: another workspace's posted or job row must not colour a status here
+  // keys are per workspace: another workspace's posted or job row under the same key isn't this item's
   const sql = `SELECT p.item_key, p.account, a.platform, p.format, p.title, p.name, p.hold, p.due_at,
       x.item_key AS posted_key, j.state AS job_state, ${f.at} AS at
     FROM plan_items p

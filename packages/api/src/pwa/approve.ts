@@ -321,7 +321,9 @@ async function resolveShort(env: Env, key: string, workspaceId: string): Promise
     );
   const acc = await findAccount(env.DB, row.channel, workspaceId);
   if (!acc) problems.push(`unknown account ${row.channel}`);
-  const commented = !!(await env.DB.prepare("SELECT 1 FROM shorts_commented WHERE video_id = ?1").bind(video).first());
+  const commented = !!(await env.DB.prepare("SELECT 1 FROM shorts_commented WHERE video_id = ?1 AND workspace_id = ?2")
+    .bind(video, workspaceId)
+    .first());
   if (commented) problems.push("already commented");
   const r: Resolved = {
     key,

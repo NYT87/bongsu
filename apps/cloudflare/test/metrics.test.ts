@@ -254,7 +254,9 @@ describe("the metrics sampler", () => {
     for (let i = 0; i < METRICS_PER_RUN; i++) await posted(`reel:C/${i}`, `m-${i}`, at(-i - 1), "demo_cycling");
     const asked = () => w.calls.filter((c) => c.args.ig_media_id === "m-bad").length;
     const stamp = () =>
-      env.DB.prepare("SELECT value FROM settings WHERE key = 'metrics_failed:reel:A/bad'").first<{ value: string }>();
+      env.DB.prepare("SELECT value FROM settings WHERE key = 'metrics_failed:default:reel:A/bad'").first<{
+        value: string;
+      }>();
     expect((await sample(T0)).sampled).toHaveLength(METRICS_PER_RUN);
     expect(await rows("reel:A/bad")).toHaveLength(0);
     expect(asked()).toBe(1);
@@ -267,9 +269,17 @@ describe("the metrics sampler", () => {
     expect(await stamp()).toBeNull();
   });
 
+  it("another workspace's failure under the same key doesn't delay this one's series", async () => {
+    await posted("reel:A/x", "m-x", at(-1));
+    await env.DB.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('metrics_failed:b:reel:A/x', ?1, ?1)")
+      .bind(s(T0))
+      .run();
+    expect((await sample(T0)).sampled).toEqual(["reel:A/x"]);
+  });
+
   it("drops a failure stamp older than the sampling window", async () => {
     await env.DB.prepare(
-      "INSERT INTO settings (key, value, updated_at) VALUES ('metrics_failed:reel:A/old', '1', 1), ('metrics_failed:reel:A/new', ?1, ?1)",
+      "INSERT INTO settings (key, value, updated_at) VALUES ('metrics_failed:default:reel:A/old', '1', 1), ('metrics_failed:default:reel:A/new', ?1, ?1)",
     )
       .bind(s(at(-1)))
       .run();
@@ -277,7 +287,7 @@ describe("the metrics sampler", () => {
     const keys = await env.DB.prepare("SELECT key FROM settings WHERE key LIKE 'metrics_failed:%'").all<{
       key: string;
     }>();
-    expect(keys.results.map((r) => r.key)).toEqual(["metrics_failed:reel:A/new"]);
+    expect(keys.results.map((r) => r.key)).toEqual(["metrics_failed:default:reel:A/new"]);
   });
 
   it("a broken account doesn't starve the others: one attempt a run, then the failed posts wait", async () => {

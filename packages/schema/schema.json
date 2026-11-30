@@ -316,7 +316,7 @@
       "columns": {
         "media_id": {
           "type": "id",
-          "primaryKey": true
+          "notNull": true
         },
         "platform": {
           "type": "text",
@@ -345,15 +345,10 @@
           "default": "default"
         }
       },
-      "indexes": [
-        {
-          "name": "comment_polls_ws_media",
-          "columns": [
-            "workspace_id",
-            "media_id"
-          ],
-          "unique": true
-        }
+      "indexes": [],
+      "primaryKey": [
+        "workspace_id",
+        "media_id"
       ]
     },
     "comments": {
@@ -361,8 +356,8 @@
       "columns": {
         "id": {
           "type": "id",
-          "primaryKey": true,
-          "description": "\"ig:<comment id>\" / \"yt:<comment id>\""
+          "description": "\"ig:<comment id>\" / \"yt:<comment id>\"",
+          "notNull": true
         },
         "platform": {
           "type": "text",
@@ -431,6 +426,10 @@
             "at"
           ]
         }
+      ],
+      "primaryKey": [
+        "workspace_id",
+        "id"
       ]
     },
     "connections": {
@@ -647,8 +646,7 @@
         },
         "item_key": {
           "type": "text",
-          "notNull": true,
-          "unique": true
+          "notNull": true
         },
         "kind": {
           "type": "text",
@@ -737,15 +735,13 @@
             "state",
             "due_at"
           ]
-        },
-        {
-          "name": "jobs_ws_key",
-          "columns": [
-            "workspace_id",
-            "item_key"
-          ],
-          "unique": true
         }
+      ],
+      "unique": [
+        [
+          "workspace_id",
+          "item_key"
+        ]
       ]
     },
     "locks": {
@@ -968,7 +964,7 @@
       "columns": {
         "item_key": {
           "type": "id",
-          "primaryKey": true
+          "notNull": true
         },
         "account": {
           "type": "text",
@@ -1077,15 +1073,11 @@
             "account",
             "due_at"
           ]
-        },
-        {
-          "name": "plan_items_ws_key",
-          "columns": [
-            "workspace_id",
-            "item_key"
-          ],
-          "unique": true
         }
+      ],
+      "primaryKey": [
+        "workspace_id",
+        "item_key"
       ]
     },
     "post_results": {
@@ -1093,7 +1085,7 @@
       "columns": {
         "item_key": {
           "type": "id",
-          "primaryKey": true
+          "notNull": true
         },
         "account": {
           "type": "text",
@@ -1118,15 +1110,10 @@
           "default": "default"
         }
       },
-      "indexes": [
-        {
-          "name": "post_results_ws_key",
-          "columns": [
-            "workspace_id",
-            "item_key"
-          ],
-          "unique": true
-        }
+      "indexes": [],
+      "primaryKey": [
+        "workspace_id",
+        "item_key"
       ]
     },
     "posted": {
@@ -1134,7 +1121,7 @@
       "columns": {
         "item_key": {
           "type": "id",
-          "primaryKey": true
+          "notNull": true
         },
         "account": {
           "type": "text",
@@ -1179,15 +1166,11 @@
             "account",
             "published_at"
           ]
-        },
-        {
-          "name": "posted_ws_key",
-          "columns": [
-            "workspace_id",
-            "item_key"
-          ],
-          "unique": true
         }
+      ],
+      "primaryKey": [
+        "workspace_id",
+        "item_key"
       ]
     },
     "push_subs": {
@@ -1377,7 +1360,7 @@
       "columns": {
         "video_id": {
           "type": "id",
-          "primaryKey": true
+          "notNull": true
         },
         "channel": {
           "type": "text",
@@ -1417,15 +1400,10 @@
           "default": "default"
         }
       },
-      "indexes": [
-        {
-          "name": "shorts_commented_ws_video",
-          "columns": [
-            "workspace_id",
-            "video_id"
-          ],
-          "unique": true
-        }
+      "indexes": [],
+      "primaryKey": [
+        "workspace_id",
+        "video_id"
       ]
     },
     "shorts_comments": {
@@ -1433,7 +1411,7 @@
       "columns": {
         "video_id": {
           "type": "id",
-          "primaryKey": true
+          "notNull": true
         },
         "channel": {
           "type": "text",
@@ -1466,15 +1444,10 @@
           "default": "default"
         }
       },
-      "indexes": [
-        {
-          "name": "shorts_comments_ws_video",
-          "columns": [
-            "workspace_id",
-            "video_id"
-          ],
-          "unique": true
-        }
+      "indexes": [],
+      "primaryKey": [
+        "workspace_id",
+        "video_id"
       ]
     },
     "snapshots": {
@@ -1519,8 +1492,8 @@
       "columns": {
         "item_key": {
           "type": "id",
-          "primaryKey": true,
-          "description": "the regular Reel's plan key"
+          "description": "the regular Reel's plan key",
+          "notNull": true
         },
         "account": {
           "type": "text",
@@ -1549,15 +1522,10 @@
           "default": "default"
         }
       },
-      "indexes": [
-        {
-          "name": "trial_posts_ws_key",
-          "columns": [
-            "workspace_id",
-            "item_key"
-          ],
-          "unique": true
-        }
+      "indexes": [],
+      "primaryKey": [
+        "workspace_id",
+        "item_key"
       ]
     },
     "users": {

@@ -37,13 +37,15 @@ export async function pollComments(env: Env, deps: StepDeps): Promise<{ checked:
       SELECT x.media_id, 'ig', x.account, x.item_key, COALESCE(x.published_at, x.at), x.workspace_id FROM posted x LEFT JOIN plan_items p
         ON p.item_key = x.item_key AND p.workspace_id = x.workspace_id
        WHERE x.media_id IS NOT NULL AND COALESCE(x.published_at, x.at) >= ?1 AND COALESCE(p.format, 'feed') != 'story'
-       ON CONFLICT (media_id) DO NOTHING`).bind(since),
+       ON CONFLICT (workspace_id, media_id) DO NOTHING`).bind(since),
     env.DB.prepare(`INSERT INTO comment_polls (media_id, platform, account, item_key, since, workspace_id)
       SELECT media_id, 'ig', account, item_key, COALESCE(published_at, at), workspace_id FROM trial_posts
-       WHERE media_id IS NOT NULL AND COALESCE(published_at, at) >= ?1 ON CONFLICT (media_id) DO NOTHING`).bind(since),
+       WHERE media_id IS NOT NULL AND COALESCE(published_at, at) >= ?1 ON CONFLICT (workspace_id, media_id) DO NOTHING`).bind(
+      since,
+    ),
     env.DB.prepare(`INSERT INTO comment_polls (media_id, platform, account, item_key, since, workspace_id)
       SELECT video_id, 'yt', channel, 'comment:' || video_id, at, workspace_id FROM shorts_commented
-       WHERE at >= ?1 ON CONFLICT (media_id) DO NOTHING`).bind(since),
+       WHERE at >= ?1 ON CONFLICT (workspace_id, media_id) DO NOTHING`).bind(since),
     env.DB.prepare("DELETE FROM comment_polls WHERE since < ?1").bind(since),
   ]);
   // an archived workspace stops completely: its posts aren't watched (and don't take a run's places)
@@ -58,8 +60,10 @@ export async function pollComments(env: Env, deps: StepDeps): Promise<{ checked:
   const yt = new Map<string, { pr: Provider; me: string | null }>();
   const accounts = new Map((await listAccounts(env.DB, { all: true, working: true })).map((a) => [a.id, a]));
   const fresh: { who: string; text: string; item: string | null; workspaceId: string }[] = [];
-  const checked = (id: string) =>
-    env.DB.prepare("UPDATE comment_polls SET checked_at = ?1 WHERE media_id = ?2").bind(nowS, id).run();
+  const checked = (p: Poll) =>
+    env.DB.prepare("UPDATE comment_polls SET checked_at = ?1 WHERE workspace_id = ?2 AND media_id = ?3")
+      .bind(nowS, p.workspace_id, p.media_id)
+      .run();
   for (const p of polls.results) {
     // out of calls for this run: the rest, checked least recently, come first next run
     if (!canAfford(deps, COMMENTS_UNIT_CALLS)) break;
@@ -70,7 +74,7 @@ export async function pollComments(env: Env, deps: StepDeps): Promise<{ checked:
         const pr = acc && (await providerFor(env, deps.fetch, acc));
         // no comments to read there (Bluesky, a broken connection): marked checked, or it keeps every run's slots
         if (!pr?.comments) {
-          await checked(p.media_id);
+          await checked(p);
           continue;
         }
         found = (await pr.comments(p.media_id)).map((c) => ({
@@ -88,7 +92,7 @@ export async function pollComments(env: Env, deps: StepDeps): Promise<{ checked:
         }
         const got = yt.get(p.account);
         if (!got?.pr.comments) {
-          await checked(p.media_id);
+          await checked(p);
           continue;
         }
         found = (await got.pr.comments(p.media_id)).map((c) => ({
@@ -106,7 +110,9 @@ export async function pollComments(env: Env, deps: StepDeps): Promise<{ checked:
     }
     // one read of what's stored, then one batch of the new ones: a check with nothing new writes nothing
     const stored = found.length
-      ? await env.DB.prepare("SELECT id FROM comments WHERE media_id = ?1").bind(p.media_id).all<{ id: string }>()
+      ? await env.DB.prepare("SELECT id FROM comments WHERE workspace_id = ?1 AND media_id = ?2")
+          .bind(p.workspace_id, p.media_id)
+          .all<{ id: string }>()
       : { results: [] };
     const known = new Set(stored.results.map((r) => r.id));
     const added = found.filter((c) => !known.has(c.id));
@@ -115,7 +121,7 @@ export async function pollComments(env: Env, deps: StepDeps): Promise<{ checked:
         added.map((c) =>
           env.DB.prepare(
             `INSERT INTO comments (id, platform, account, media_id, item_key, author, text, at, own, seen, workspace_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?10) ON CONFLICT (id) DO NOTHING`,
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?10) ON CONFLICT (workspace_id, id) DO NOTHING`,
           ).bind(
             c.id,
             p.platform,
@@ -138,7 +144,7 @@ export async function pollComments(env: Env, deps: StepDeps): Promise<{ checked:
           item: p.item_key,
           workspaceId: p.workspace_id,
         });
-    await checked(p.media_id);
+    await checked(p);
   }
   // one message per workspace: its members see only its comments
   const note = notifier(env, noteFetch(deps), nowS);
@@ -172,8 +178,10 @@ export async function replyToComment(
   const pr = acc && (await providerFor(env, fetcher, acc));
   if (!pr?.reply) throw new Error(`no working connection for ${c.account}`);
   await pr.reply(raw, text);
-  await env.DB.prepare("UPDATE comments SET reply_text = ?1, replied_at = ?2, seen = 1 WHERE id = ?3")
-    .bind(text, nowS, id)
+  await env.DB.prepare(
+    "UPDATE comments SET reply_text = ?1, replied_at = ?2, seen = 1 WHERE id = ?3 AND workspace_id = ?4",
+  )
+    .bind(text, nowS, id, workspaceId)
     .run();
   return { id };
 }

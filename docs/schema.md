@@ -138,9 +138,9 @@ Published posts whose new comments are checked, for 14 days after they went out.
 | `item_key` | text | yes |  |  |
 | `since` | timestamp | no |  | when it went out (polled for 14 days) |
 | `checked_at` | timestamp | no | 0 |  |
-| `workspace_id` | text | no | "default" |  |
+| `workspace_id` | text | no | "default" | primary key |
 
-Index `comment_polls_ws_media`: (workspace_id, media_id), unique.
+Primary key: (workspace_id, media_id).
 
 ## `comments`
 
@@ -160,8 +160,9 @@ Comments on published posts, fetched from the platforms: what the app's inbox sh
 | `seen` | bool | no | 0 |  |
 | `reply_text` | text | yes |  |  |
 | `replied_at` | timestamp | yes |  |  |
-| `workspace_id` | text | no | "default" |  |
+| `workspace_id` | text | no | "default" | primary key |
 
+Primary key: (workspace_id, id).
 Index `comments_unseen`: (seen, own, at).
 
 ## `connections`
@@ -251,7 +252,7 @@ One per plan item due to go out: the publishing state machine the tick advances.
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | `id` | serial | no |  | primary key |
-| `item_key` | text | no |  | unique |
+| `item_key` | text | no |  |  |
 | `kind` | text | no |  |  |
 | `account` | text | no |  |  |
 | `due_at` | timestamp | no |  |  |
@@ -269,9 +270,9 @@ One per plan item due to go out: the publishing state machine the tick advances.
 | `notified_at` | timestamp | yes |  |  |
 | `workspace_id` | text | no | "default" |  |
 
+Unique: (workspace_id, item_key).
 Index `jobs_workspace`: (workspace_id, state).
 Index `jobs_state_due`: (state, due_at).
-Index `jobs_ws_key`: (workspace_id, item_key), unique.
 
 ## `locks`
 
@@ -420,12 +421,12 @@ The plan: every post to publish, with its time, texts, media and options.
 | `title` | text | yes |  |  |
 | `texts_at` | timestamp | yes |  |  |
 | `texts_by` | text | yes |  |  |
-| `workspace_id` | text | no | "default" |  |
+| `workspace_id` | text | no | "default" | primary key |
 | `texts` | json | yes |  | a YouTube video's title, languages, tags and translations (JSON); NULL: none |
 
+Primary key: (workspace_id, item_key).
 Index `plan_items_workspace_due`: (workspace_id, due_at).
 Index `plan_items_account_due`: (account, due_at).
-Index `plan_items_ws_key`: (workspace_id, item_key), unique.
 
 ## `post_metrics`
 
@@ -463,9 +464,9 @@ The 24 hours result of each published post: the marker that its notification wen
 | `media_id` | text | no |  |  |
 | `median_views` | real | yes |  | the account's median views over earlier results (NULL: none yet) |
 | `fetched_at` | timestamp | no |  |  |
-| `workspace_id` | text | no | "default" |  |
+| `workspace_id` | text | no | "default" | primary key |
 
-Index `post_results_ws_key`: (workspace_id, item_key), unique.
+Primary key: (workspace_id, item_key).
 
 ## `posted`
 
@@ -480,10 +481,10 @@ What was published: by the scheduler, recorded by hand, or imported.
 | `source` | text: scheduler / manual / import | no | "scheduler" |  |
 | `at` | timestamp | no | now |  |
 | `published_at` | timestamp | yes |  |  |
-| `workspace_id` | text | no | "default" |  |
+| `workspace_id` | text | no | "default" | primary key |
 
+Primary key: (workspace_id, item_key).
 Index `posted_account_published`: (account, published_at).
-Index `posted_ws_key`: (workspace_id, item_key), unique.
 
 ## `push_subs`
 
@@ -575,9 +576,9 @@ YouTube videos the Shorts comment was posted on.
 | `label` | text | yes |  |  |
 | `source` | text: scheduler / manual / import | no | "scheduler" |  |
 | `at` | timestamp | no | now |  |
-| `workspace_id` | text | no | "default" |  |
+| `workspace_id` | text | no | "default" | primary key |
 
-Index `shorts_commented_ws_video`: (workspace_id, video_id), unique.
+Primary key: (workspace_id, video_id).
 
 ## `shorts_comments`
 
@@ -592,9 +593,9 @@ The Shorts comment list: which video gets which comment, in order.
 | `sort` | int | no | 0 |  |
 | `created_at` | timestamp | no | 0 |  |
 | `text` | text | yes |  |  |
-| `workspace_id` | text | no | "default" |  |
+| `workspace_id` | text | no | "default" | primary key |
 
-Index `shorts_comments_ws_video`: (workspace_id, video_id), unique.
+Primary key: (workspace_id, video_id).
 
 ## `snapshots`
 
@@ -621,9 +622,9 @@ The Trial Reel copies published after their regular Reel.
 | `permalink` | text | yes |  |  |
 | `published_at` | timestamp | yes |  |  |
 | `at` | timestamp | no | now |  |
-| `workspace_id` | text | no | "default" |  |
+| `workspace_id` | text | no | "default" | primary key |
 
-Index `trial_posts_ws_key`: (workspace_id, item_key), unique.
+Primary key: (workspace_id, item_key).
 
 ## `users`
 

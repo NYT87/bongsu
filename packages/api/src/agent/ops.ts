@@ -17,7 +17,6 @@ import {
   igTime,
   itemOptions,
   keyClass,
-  keyTakenElsewhere,
   latestApprovals,
   makeKey,
   type PlanItem,
@@ -881,8 +880,6 @@ export async function planAdd(c: OpCtx, b: Record<string, unknown>) {
   const tz = await zoneOf(c);
   const due = askedDue(b, format, tz) ?? null;
   const key = makeKey(keyClass(format), folder, name);
-  if (await keyTakenElsewhere(c.env.DB, key, c.caller.workspaceId))
-    throw new ApiError(409, "that name is taken: pick another");
   const story = format === "story";
   if (due !== null && !story) {
     const taken = await slotTaken(c.env.DB, account, due, tz, { workspaceId: c.caller.workspaceId, key });
@@ -1011,9 +1008,6 @@ export async function planRemove(c: OpCtx, key: string) {
 export async function recordManualPost(c: OpCtx, b: Record<string, unknown>) {
   const tz = await zoneOf(c);
   const key = String(b.key ?? "");
-  // another workspace's key is not this caller's to record: until the key-only constraints go (#197), its row would
-  // clash with this one
-  if (await keyTakenElsewhere(c.env.DB, key, c.caller.workspaceId)) throw new ApiError(404, `${key} isn't planned`);
   const i = await getItem(c.env.DB, key, c.caller.workspaceId);
   const account = i?.account ?? String(b.account ?? "");
   if (!(await accountIds(c)).includes(account)) throw new ApiError(400, "unknown item: pass account too");
@@ -1058,7 +1052,7 @@ export async function shortsAdd(c: OpCtx, b: Record<string, unknown>) {
   if (!text && !file) throw new ApiError(400, "give the comment's text (or, for a repo setup, its file)");
   if (file.length > 300) throw new ApiError(400, "file: at most 300 characters");
   const r = await c.env.DB.prepare(
-    "INSERT INTO shorts_comments (video_id, channel, file, label, sort, text, created_at, workspace_id) VALUES (?1, ?2, ?3, ?4, (SELECT COALESCE(MAX(sort), 0) + 1 FROM shorts_comments), ?5, ?6, ?7) ON CONFLICT (video_id) DO NOTHING RETURNING video_id",
+    "INSERT INTO shorts_comments (video_id, channel, file, label, sort, text, created_at, workspace_id) VALUES (?1, ?2, ?3, ?4, (SELECT COALESCE(MAX(sort), 0) + 1 FROM shorts_comments WHERE workspace_id = ?7), ?5, ?6, ?7) ON CONFLICT (workspace_id, video_id) DO NOTHING RETURNING video_id",
   )
     .bind(video, channel, file, b.label ? String(b.label) : null, text, nowS(c), c.caller.workspaceId)
     .first();

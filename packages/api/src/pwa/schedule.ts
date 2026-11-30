@@ -10,7 +10,6 @@ import {
   getItem,
   isPosted,
   keyClass,
-  keyTakenElsewhere,
   makeKey,
   slotMessage,
   slotTaken,
@@ -174,8 +173,6 @@ export async function scheduleDraft(
       .first<{ folder: string }>();
     const folder = known?.folder ?? `inbox/${project}`;
     const key = makeKey(keyClass(format), folder, name);
-    if (await keyTakenElsewhere(env.DB, key, workspaceId))
-      throw new ScheduleError(409, at("that name is taken: pick another"));
     if (planned.some((x) => x.key === key) || (await getItem(env.DB, key, workspaceId)))
       throw new ScheduleError(409, at(`${key} is already planned: pick another name`));
     // A YouTube video's settings: the draft's (create_draft kept them in its payload), the body's on top.
