@@ -17,6 +17,7 @@ import {
 import { decryptSecret, encryptSecret } from "../crypto";
 import type { Env } from "../env";
 import { notifier, notifyInstanceAdmins } from "../notify";
+import { publicHostProblem } from "../public-host";
 import { mediaStoreProblem } from "../texts/notifications";
 import { sessionWorkspace, setMediaFolder, workspaceSettings } from "../workspaces";
 import { DRIVE_SCOPE, DriveStore } from "./drive";
@@ -39,19 +40,14 @@ export class StoreError extends Error {}
 
 // ---- what the dashboard sends
 
-/** Names only a private network resolves (or this machine): a workspace's bucket isn't at one. */
-const PRIVATE_NAME = /(^|\.)(localhost|local|internal|lan|localdomain|home\.arpa)$/;
-
 /** Why a workspace's bucket can't be at this host, or null. A workspace admin's Test and save make the server send
- *  signed requests there and report how they went, so they only reach a public name over https: not an IP address
- *  (the URL parser writes every IPv4 form as dotted quads, IPv6 in brackets), not localhost, not a one-label or
- *  private network's name. The instance admins run the server, so their endpoints aren't limited. */
+ *  signed requests there and report how they went, so they only reach a public name over https (publicHostProblem).
+ *  The instance admins run the server, so their endpoints aren't limited. */
 function workspaceEndpointProblem(u: URL): string | null {
-  const host = u.hostname.toLowerCase().replace(/\.$/, "");
-  if (u.protocol !== "https:") return "a workspace's bucket is reached over https://";
-  if (host.startsWith("[") || /^\d+(\.\d+){3}$/.test(host))
-    return "a workspace's bucket is reached by its name, not an IP address";
-  if (!host.includes(".") || PRIVATE_NAME.test(host))
+  const problem = publicHostProblem(u);
+  if (problem === "https") return "a workspace's bucket is reached over https://";
+  if (problem === "ip") return "a workspace's bucket is reached by its name, not an IP address";
+  if (problem === "private")
     return "a workspace's bucket is at a public address, not localhost or a private network's name";
   return null;
 }

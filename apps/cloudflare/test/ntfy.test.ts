@@ -3,6 +3,7 @@
 import { env } from "cloudflare:workers";
 import { adminRoutes } from "@bongsu/api/dashboard/routes";
 import type { Verifiers } from "@bongsu/api/pwa/webauthn";
+import { encryptSecret } from "@bongsu/core/crypto";
 import type { Env } from "@bongsu/core/env";
 import { notifier } from "@bongsu/core/notify";
 import { checkNtfyUrl, setWorkspaceNtfy, workspaceNtfy } from "@bongsu/core/ntfy";
@@ -96,6 +97,12 @@ describe("a workspace's ntfy topic", () => {
       "https://user:pass@ntfy.sh/topic",
       "https://ntfy.sh/topic#x",
       "not a url",
+      // a workspace admin's Test makes the server post there: only public names, as for a workspace's bucket
+      "https://10.0.0.5/topic",
+      "https://[::1]/topic",
+      "https://localhost/topic",
+      "https://ntfy.internal/topic",
+      "https://intranet/topic",
     ])
       expect(() => checkNtfyUrl(bad), bad).toThrow();
   });
@@ -139,6 +146,16 @@ describe("notifications to the topics", () => {
     posted = [];
     await setWorkspaceNtfy(e, "b", null, 0);
     await notifier(e, topics, 0).send({ group: "digest", title: "Digest", text: "B's day" }, "b");
+    expect(posted).toEqual([]);
+  });
+
+  it("a private address saved before the check is never posted to, by a notification or the Test", async () => {
+    const stored = await encryptSecret(e.ENCRYPTION_KEY, "https://10.0.0.5/topic");
+    await env.DB.prepare("UPDATE workspace_settings SET notify_url = ?1 WHERE workspace_id = 'default'")
+      .bind(stored)
+      .run();
+    await notifier(e, topics, 0).send({ group: "published", title: "Published", text: "default's item" }, "default");
+    expect((await call("/admin-api/settings/ntfy/test", {})).status).toBe(400);
     expect(posted).toEqual([]);
   });
 
