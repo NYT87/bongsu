@@ -596,6 +596,30 @@ describe("moving posted media aside", () => {
     expect(w.drive.get(subs)!.parent).toBe(target);
   });
 
+  it("marks a key with nothing to move in each workspace, so neither is picked again (#197)", async () => {
+    await env.DB.batch(["DELETE FROM media_cleanup", "DELETE FROM posted"].map((s) => env.DB.prepare(s)));
+    const key = "reel:20260823_LISBON/short9_none"; // recorded by hand in both, no plan item, no media
+    await env.DB.batch(
+      ["default", "b"].map((ws) =>
+        env.DB.prepare(
+          "INSERT INTO posted (item_key, account, source, published_at, workspace_id) VALUES (?1, 'demo_travel', 'manual', unixepoch('2026-10-18T00:00:00Z'), ?2)",
+        ).bind(key, ws),
+      ),
+    );
+    const marked = async () =>
+      (
+        await env.DB.prepare("SELECT workspace_id FROM media_cleanup WHERE item_key = ?1 ORDER BY workspace_id")
+          .bind(key)
+          .all()
+      ).results;
+    await cleanMedia(await testEnv(env), { fetch: w.fetch, now: NOW });
+    expect(await marked()).toEqual([{ workspace_id: "b" }, { workspace_id: "default" }]);
+    const due = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM posted p WHERE NOT EXISTS (SELECT 1 FROM media_cleanup d WHERE d.workspace_id = p.workspace_id AND d.item_key = p.item_key)",
+    ).first();
+    expect(due).toEqual({ n: 0 });
+  });
+
   it("records a refused move once and notifies", async () => {
     await env.DB.batch(["DELETE FROM media_cleanup", "DELETE FROM posted"].map((s) => env.DB.prepare(s)));
     w.drivePut("UPLOADS/_posted/keep.txt", { md5: "k", mimeType: "text/plain" });

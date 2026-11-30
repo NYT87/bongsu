@@ -43,12 +43,12 @@ const METRICS_REFRESH_CALLS = 4;
 export async function insightsOf(
   env: Env,
   pr: Pick<Provider, "results">,
-  itemKey: string,
   mediaId: string,
 ): Promise<Record<string, number | null>> {
   if (!pr.results) throw new Error("this provider has no insights");
-  // a refusal is remembered per post (a media's type doesn't change), so it pays the retry once, not every sample
-  const key = NO_FOLLOWS + itemKey;
+  // a refusal is remembered per media (its type doesn't change), so it pays the retry once, not every sample; a media
+  // id is the platform's, so two workspaces' posts under one key keep their own
+  const key = NO_FOLLOWS + mediaId;
   if (await env.DB.prepare("SELECT 1 AS x FROM settings WHERE key = ?1").bind(key).first())
     return pr.results(mediaId, [...METRICS]);
   try {
@@ -486,7 +486,7 @@ export async function sampleMetrics(env: Env, deps: StepDeps): Promise<{ sampled
           await fail(c, `${c.account.id} has no insights`);
           continue;
         }
-        await recordSample(env, row(c, "instagram"), sampleOf(await insightsOf(env, pr, c.itemKey, c.mediaId), nowS));
+        await recordSample(env, row(c, "instagram"), sampleOf(await insightsOf(env, pr, c.mediaId), nowS));
       }
       sampled.push(c.itemKey);
       if (failedAt.has(stampOf(c)))

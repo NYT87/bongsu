@@ -106,8 +106,9 @@ export async function cleanMedia(env: Env, deps: StepDeps): Promise<{ moved: num
         ids = node ? [node.id] : [];
       }
       if (!store || !ids.length) {
-        // nothing in a store for it: mark it handled
-        await mark(workspace_id, store?.id ?? "none", `none:${item_key}`, item_key, null, "not in a media store");
+        // nothing in a store for it: mark it handled (the marker names the workspace: another's same key has its own)
+        const marker = `none:${workspace_id}:${item_key}`;
+        await mark(workspace_id, store?.id ?? "none", marker, item_key, null, "not in a media store");
         continue;
       }
       if (item_key.startsWith("post:")) {

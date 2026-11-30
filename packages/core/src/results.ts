@@ -148,7 +148,7 @@ export async function postResults(env: Env, deps: StepDeps): Promise<{ fetched: 
       // out of calls for this run: this post and the ones after it get their result next run
       if (!canAfford(deps, RESULTS_UNIT_CALLS)) break;
       try {
-        v = sampleOf(await insightsOf(env, pr, d.item_key, d.media_id), nowS);
+        v = sampleOf(await insightsOf(env, pr, d.media_id), nowS);
       } catch (e) {
         if (e instanceof BudgetSpent) break; // the results found so far are still told
         console.log(`results ${d.item_key}: ${(e as Error).message}`);

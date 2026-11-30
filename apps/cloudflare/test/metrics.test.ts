@@ -7,7 +7,9 @@ import { upsertConnection } from "@bongsu/core/accounts";
 import { METRICS_ATTEMPTS_PER_RUN, METRICS_DENSE_S, METRICS_PER_RUN } from "@bongsu/core/constants";
 import { utcIso } from "@bongsu/core/formats/time";
 import { sampleMetrics } from "@bongsu/core/metrics";
+import { setWorkspaceNtfy } from "@bongsu/core/ntfy";
 import { postResults } from "@bongsu/core/results";
+import { setWorkspaceSettings } from "@bongsu/core/workspaces";
 import { beforeEach, describe, expect, it } from "vitest";
 import { clearPlan, seedReel, testEnv, upsertAccount, World } from "./world";
 
@@ -108,6 +110,10 @@ describe("the metrics sampler", () => {
     await sample(T0);
     expect(w.calls.filter((c) => c.args.ig_media_id === "m-nf")).toHaveLength(2);
     expect(await rows("reel:A/nf")).toMatchObject([{ views: 100, follows: null, profile_visits: null }]);
+    // remembered by the media, not the key: another workspace's post under the same key keeps asking
+    expect(await env.DB.prepare("SELECT 1 AS x FROM settings WHERE key = 'metrics_nofollows:m-nf'").first()).toEqual({
+      x: 1,
+    });
     // the refusal is remembered: the next sample asks once, without the follow metrics
     await sample(at(6));
     expect(w.calls.filter((c) => c.args.ig_media_id === "m-nf")).toHaveLength(3);
@@ -357,6 +363,47 @@ describe("the metrics sampler", () => {
       ["reel:A/a", "default"],
       ["reel:B/b", "b"],
     ]);
+  });
+
+  it("two workspaces' posts under the same key each get their own 24 h result and message (#197)", async () => {
+    await env.DB.prepare(
+      "INSERT INTO workspaces (id, name, created_at) VALUES ('b', 'Workspace B', 0) ON CONFLICT (id) DO NOTHING",
+    ).run();
+    await upsertConnection(
+      env.DB,
+      { id: "c_b", workspaceId: "b", provider: "composio", kind: "composio", externalRef: "instagram_conn-b2" },
+      0,
+    );
+    await upsertAccount(
+      env.DB,
+      {
+        id: "b_shop",
+        workspaceId: "b",
+        platform: "instagram",
+        handle: "b_shop",
+        externalId: "17841400000000099",
+        connectionId: "c_b",
+      },
+      0,
+    );
+    await setWorkspaceSettings(env.DB, "b", { timezone: "UTC", digestHour: 8 }, 0);
+    await setWorkspaceNtfy(e, "b", "https://ntfy.test/topic", 0);
+    await posted("reel:A/same", "m-a", at(-25));
+    await env.DB.prepare(
+      "INSERT INTO posted (item_key, account, media_id, source, published_at, workspace_id) VALUES ('reel:A/same', 'b_shop', 'm-b', 'scheduler', ?1, 'b')",
+    )
+      .bind(s(at(-25)))
+      .run();
+    await postResults(e, { fetch: w.fetch, now: T0 });
+    const results = await env.DB.prepare(
+      "SELECT workspace_id, account, media_id FROM post_results WHERE item_key = 'reel:A/same' ORDER BY workspace_id",
+    ).all();
+    expect(results.results).toEqual([
+      { workspace_id: "b", account: "b_shop", media_id: "m-b" },
+      { workspace_id: "default", account: "demo_travel", media_id: "m-a" },
+    ]);
+    expect(w.notifications.filter((n) => n.body.includes("views"))).toHaveLength(2);
+    await setWorkspaceNtfy(e, "b", null, 0);
   });
 
   it("tags a channel's uploads with its account's workspace", async () => {

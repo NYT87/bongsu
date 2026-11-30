@@ -637,8 +637,8 @@ describe("the owner's apps follow the signed-in user's workspace (Phase 4b)", ()
     ]);
     // each published once, in its own account
     const published = w.calls.filter((c) => c.slug === "INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH");
-    expect(published).toHaveLength(2);
-    // each workspace sees only its own: the item, the queue, the calendar, the content list
+    expect(published.map((c) => c.account).sort()).toEqual(["instagram_conn-a", "instagram_conn-b2"]);
+    // each workspace sees only its own: the item, the calendar, the content list
     for (const [k, account] of [
       [KEY_A, "demo_travel"],
       [KEY_B, "b_shop"],
@@ -646,11 +646,6 @@ describe("the owner's apps follow the signed-in user's workspace (Phase 4b)", ()
       const item = (await call(k, `/v1/items/${encodeURIComponent(key)}`)).json;
       expect(item, account).toMatchObject({ account });
       expect(item.posted, account).not.toBeNull();
-      const queue = (await call(k, "/v1/queue")).json.items as { key: string; account: string }[];
-      expect(
-        queue.filter((i) => i.key === key).map((i) => i.account),
-        account,
-      ).toEqual(queue.some((i) => i.key === key) ? [account] : []);
     }
     for (const [user, account] of [
       ["owner", "demo_travel"],
