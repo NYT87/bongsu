@@ -103,10 +103,10 @@ export function navHtml(nav, titles, current, base) {
       const items = s.pages
         .map((page) => {
           const aria = page === current ? ' aria-current="page"' : "";
-          return `<li><a href="${base}${page}/"${aria}>${escapeHtml(titles[page] ?? page)}</a></li>`;
+          return `<li><a class="ds-nav__link" href="${base}${page}/"${aria}>${escapeHtml(titles[page] ?? page)}</a></li>`;
         })
         .join("");
-      return `<h2>${escapeHtml(s.section)}</h2><ul>${items}</ul>`;
+      return `<h2 class="ds-nav__heading">${escapeHtml(s.section)}</h2><ul class="ds-nav">${items}</ul>`;
     })
     .join("");
   return `<nav class="docs-nav" aria-label="Docs">${sections}</nav>`;
@@ -150,40 +150,75 @@ export function renderPage(markdown, { name, pages, blobUrl, base }) {
   };
 }
 
-/** The whole document. {{REPO_URL}} stays for build-site.sh's sed, like the landing page's own links. */
+/**
+ * The whole document, from @nyt87/ui like the landing page (site/index.html: same header and footer). {{REPO_URL}} and
+ * {{BLOB_URL}} stay for build-site.sh's sed, like the landing page's own links.
+ */
 export function pageHtml({ title, description, html, nav, blobUrl, editPath, base }) {
+  const root = `${base}../`;
+  const links = [
+    [root, "Home"],
+    [base || "./", "Docs"],
+    ["{{REPO_URL}}", "Source"],
+  ]
+    .map(([href, text]) => `<a class="ds-header__link" href="${href}">${text}</a>`)
+    .join("\n            ");
   return `<!doctype html>
-<html lang="en">
+<html lang="en" data-accent="bongsu">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>${escapeHtml(title)} · Bongsu docs</title>
     <meta name="description" content="${escapeHtml(description)}" />
     <meta name="theme-color" content="#131f2a" />
-    <link rel="icon" href="${base}../brand/favicon.ico" sizes="any" />
-    <link rel="stylesheet" href="${base}../docs.css" />
+    <link rel="icon" href="${root}brand/favicon.ico" sizes="any" />
+    <link rel="stylesheet" href="${root}ds/tokens.css" />
+    <link rel="stylesheet" href="${root}ds/bongsu.css" />
+    <link rel="stylesheet" href="${root}ds/ui.css" />
+    <link rel="stylesheet" href="${root}docs.css" />
+    <script type="module" src="${root}ds/menu.js"></script>
   </head>
   <body>
-    <header class="docs-header">
-      <nav class="nav wrap" aria-label="Main">
-        <a class="nav-home" href="${base}../">Bongsu</a>
-        <ul>
-          <li><a href="${base}../">Home</a></li>
-          <li><a href="${base || "./"}">Docs</a></li>
-          <li><a href="{{REPO_URL}}">Source</a></li>
-        </ul>
+    <a class="ds-skip" href="#main">Skip to content</a>
+    <header class="ds-header" data-theme="dark">
+      <div class="ds-container ds-header__bar">
+        <a class="ds-brand" href="${root}"><span class="ds-brand__name"><img src="${root}brand/lockup.svg" alt="Bongsu (봉수)" width="170" height="34" /></span></a>
+        <nav class="ds-header__nav" aria-label="Main">
+            ${links}
+        </nav>
+        <div class="ds-header__actions">
+          <button class="ds-header__menu" type="button" aria-expanded="false" aria-controls="nav-menu" aria-label="Open navigation menu" data-label-open="Open navigation menu" data-label-close="Close navigation menu"><span class="ds-header__burger" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <nav id="nav-menu" class="ds-header__panel" aria-label="Main (menu)" hidden>
+        <div class="ds-container">
+            ${links}
+        </div>
       </nav>
     </header>
-    <div class="docs-layout wrap">
+    <div class="docs-layout ds-container">
       ${nav}
-      <main>
-        <article class="prose">
+      <main id="main">
+        <article class="ds-prose">
 ${html}
         </article>
         <p class="docs-edit"><a href="${blobUrl}/${editPath}" target="_blank" rel="noopener noreferrer">Edit this page</a></p>
       </main>
     </div>
-    <footer class="docs-footer wrap"><p>MIT License</p></footer>
+    <footer class="ds-footer">
+      <div class="ds-container">
+        <div class="ds-footer__top">
+          <div class="ds-footer__brand">
+            <a class="ds-brand" href="${root}"><span class="ds-brand__mark" aria-hidden="true"><img src="${root}brand/mark-small.svg" alt="" width="24" height="24" /></span><span class="ds-brand__name">Bongsu</span></a>
+          </div>
+          <nav class="ds-footer__row" aria-label="Footer links">
+            <a class="ds-footer__link" href="{{REPO_URL}}">Source</a>
+            <a class="ds-footer__link" href="${base || "./"}">Docs</a>
+            <a class="ds-footer__link" href="{{BLOB_URL}}/LICENSE">MIT License</a>
+          </nav>
+        </div>
+      </div>
+    </footer>
   </body>
 </html>
 `;

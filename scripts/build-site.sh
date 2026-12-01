@@ -20,9 +20,18 @@ for f in mark.svg mark-small.svg lockup.svg social-card.png apple-touch-icon-180
   [ -f "$brand_dir/$f" ] || { echo "build-site: $brand_dir/$f is missing (BRAND_DIR needs it)" >&2; exit 1; }
 done
 
+# The page's components: @nyt87/ui and its tokens, from npm (devDependencies)
+ds=node_modules/@nyt87
+[ -f "$ds/ui/dist/styles.css" ] && [ -f "$ds/tokens/dist/themes/bongsu.css" ] || {
+  echo "build-site: @nyt87/ui or the bongsu theme is missing; run pnpm install" >&2
+  exit 1
+}
+
 rm -rf "$out"
-mkdir -p "$out/brand"
+mkdir -p "$out/brand" "$out/ds"
 cp site/site.css "$out/"
+cp "$ds/tokens/dist/tokens.css" "$ds/tokens/dist/themes/bongsu.css" "$ds/ui/dist/menu.js" "$ds/ui/dist/copy.js" "$out/ds/"
+cp "$ds/ui/dist/styles.css" "$out/ds/ui.css"
 cp "$brand_dir"/*.svg "$brand_dir"/*.png "$brand_dir/favicon.ico" "$out/brand/"
 # The docs pages (site/docs/*.md) are rendered first with their links, then every page gets the same placeholders filled.
 node scripts/build-docs.mjs "$out" "$blob_url" "$site_url"
