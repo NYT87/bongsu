@@ -13,13 +13,15 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: release
-  cancel-in-progress: false
-
+# Each job has its own concurrency group, not the workflow: a deploy waiting for its approval holds only the deploy
+# group, so the next push to main still opens or updates the Version Packages pull request (a workflow-wide group kept
+# every later run queued, then cancelled, while one approval waited).
 jobs:
   release:
     runs-on: ubuntu-latest
+    concurrency:
+      group: release
+      cancel-in-progress: false
     permissions:
       contents: write # the version commit, tags and GitHub releases
       pull-requests: write # the Version Packages pull request
@@ -76,6 +78,10 @@ jobs:
     needs: release
     if: needs.release.outputs.product == 'true'
     runs-on: ubuntu-latest
+    # one image push at a time, so two releases can't race for the latest tag
+    concurrency:
+      group: docker
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write # push to ghcr.io
