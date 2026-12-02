@@ -1,9 +1,9 @@
 // WCAG AA contrast for the colours the app and the dashboard draw text in, in both themes, read from the stylesheets
-// themselves so a token change can't quietly drop below 4.5:1. Two checks: the app's token pairs every screen uses
+// themselves so a token change can't quietly drop below 4.5:1. Two checks: the token pairs every app screen uses
 // (text tokens on the page and on a card), and every rule that sets both a text colour and a background, its tinted
 // backgrounds (`color-mix`) included. A see-through background is checked over both surfaces it can sit on.
-// The app's rules read the app's tokens.css; the dashboard's read the design system's (@nyt87/tokens with the
-// bongsu-app theme, whose own token pairs the design system's tests check).
+// Both read the design system's colours (@nyt87/tokens with the bongsu-app theme, whose own pairs the design system's
+// tests check); the app adds its own (tokens.css: channel code, media, the banner red).
 import { readFileSync } from "node:fs";
 import { themes as dsThemes } from "@nyt87/tokens/themes";
 import { color as dsBase } from "@nyt87/tokens/tokens.mjs";
@@ -40,21 +40,23 @@ const rootVars = (css: string) => {
   return vars;
 };
 
-const sheet = split(tokens);
-const themes = {
-  light: rootVars(sheet.light),
-  dark: { ...rootVars(sheet.light), ...rootVars(sheet.dark) },
-};
-type Theme = keyof typeof themes;
-/** The design system's colours with the bongsu-app theme over them, as the dashboard's page gets them. */
+type Theme = "light" | "dark";
+/** The design system's colours with the bongsu-app theme over them, as both pages get them. */
 const dsVars = (theme: Theme): Record<string, string> =>
   Object.fromEntries(
     Object.entries({ ...dsBase[theme], ...dsThemes["bongsu-app"][theme] }).map(([k, v]) => [`--${k}`, String(v)]),
   );
+const own = split(tokens);
+/** The app's page: the design system's colours, then its own tokens.css. */
+const themes = {
+  light: { ...dsVars("light"), ...rootVars(own.light) },
+  dark: { ...dsVars("dark"), ...rootVars(own.light), ...rootVars(own.dark) },
+};
+const surfaces = ["var(--bg)", "var(--bg-raised)"];
 /** Per stylesheet: its colours in each theme, and the surfaces a see-through background can sit on. */
 const palettes = {
-  app: { vars: themes, surfaces: ["var(--bg)", "var(--card)"] },
-  dashboard: { vars: { light: dsVars("light"), dark: dsVars("dark") }, surfaces: ["var(--bg)", "var(--bg-raised)"] },
+  app: { vars: themes, surfaces },
+  dashboard: { vars: { light: dsVars("light"), dark: dsVars("dark") }, surfaces },
 };
 
 type Rgba = [number, number, number, number];
@@ -115,18 +117,19 @@ const AA = 4.5;
 
 describe("contrast (WCAG AA, 4.5:1)", () => {
   const pairs: [string, string][] = [
-    ...["--fg", "--muted", "--accent", "--ok", "--warn", "--bad"].flatMap((t): [string, string][] => [
+    ...["--fg", "--fg-muted", "--accent", "--ok", "--warn", "--danger"].flatMap((t): [string, string][] => [
       [t, "--bg"],
-      [t, "--card"],
+      [t, "--bg-raised"],
     ]),
     ["--on-accent", "--accent"],
-    ["--on-warn", "--warn"],
+    ["--on-status", "--warn"],
     ["--on-banner", "--banner-bad"],
   ];
 
   it("reads the dark theme's own palette", () => {
     expect(themes.dark["--bg"]).not.toBe(themes.light["--bg"]);
-    expect(themes.dark["--muted"]).not.toBe(themes.light["--muted"]);
+    expect(themes.dark["--fg-muted"]).not.toBe(themes.light["--fg-muted"]);
+    expect(themes.dark["--reel"]).not.toBe(themes.light["--reel"]);
     expect(palettes.dashboard.vars.dark["--bg"]).not.toBe(palettes.dashboard.vars.light["--bg"]);
   });
 

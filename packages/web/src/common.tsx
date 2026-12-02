@@ -355,6 +355,8 @@ export const itemChannel = (i: { platform?: string; format?: string | null; labe
 });
 
 export const Dot = ({ c }: { c: Channel }) => <i className={dotClass(c)} aria-hidden="true" />;
+/** A status word's badge (a word, never colour alone): tone "ok", "warn" or "bad", or none for a neutral one. */
+export const badge = (tone?: string) => (tone ? `ds-badge ds-badge--${tone === "bad" ? "danger" : tone}` : "ds-badge");
 
 /** What an item needs from the owner, or null when it's set. */
 export function needs(i: QueueItem): "approve" | "re-approve" | null {
@@ -409,20 +411,22 @@ export const EMPTY = {
 /** No account connected yet: the one note every page shows, pointing at the dashboard's setup and the guides. */
 export function SetupNote() {
   return (
-    <div className="notice" role="status">
-      <p>
-        <strong>{t("setup.none")}</strong> {t("setup.connect")}
-      </p>
-      <p className="small">
-        <a href="/dashboard/start">{t("setup.start")}</a> · {t("setup.guides")}{" "}
-        <a href="/dashboard/docs/instagram-graph" target="_blank" rel="noopener">
-          Instagram
-        </a>
-        ,{" "}
-        <a href="/dashboard/docs/youtube" target="_blank" rel="noopener">
-          YouTube
-        </a>
-      </p>
+    <div className="ds-alert" role="status">
+      <div>
+        <p>
+          <strong>{t("setup.none")}</strong> {t("setup.connect")}
+        </p>
+        <p className="small">
+          <a href="/dashboard/start">{t("setup.start")}</a> · {t("setup.guides")}{" "}
+          <a href="/dashboard/docs/instagram-graph" target="_blank" rel="noopener">
+            Instagram
+          </a>
+          ,{" "}
+          <a href="/dashboard/docs/youtube" target="_blank" rel="noopener">
+            YouTube
+          </a>
+        </p>
+      </div>
     </div>
   );
 }
@@ -564,18 +568,26 @@ export const setLastList = (hash: string) => {
 };
 
 export const Stale = ({ msg, at, onRetry }: { msg: string; at?: number | null; onRetry?: () => void }) => (
-  <div className="notice warn row" role="status">
+  <div className="ds-alert ds-alert--warn" role="status">
     <span>
       {at ? t("stale.savedAt", { time: `${zoneClock(at)} ${zoneLabel()}` }) : t("stale.saved")} {msg}
     </span>
-    {onRetry && <button onClick={onRetry}>{t("common.tryAgain")}</button>}
+    {onRetry && (
+      <button className="ds-alert__action ds-btn ds-btn--secondary ds-btn--md" onClick={onRetry}>
+        {t("common.tryAgain")}
+      </button>
+    )}
   </div>
 );
 
 export const ErrorNote = ({ msg, onRetry }: { msg: string; onRetry?: () => void }) => (
-  <div className="notice bad row" role="alert">
+  <div className="ds-alert ds-alert--danger" role="alert">
     <span>{msg}</span>
-    {onRetry && <button onClick={onRetry}>{t("common.tryAgain")}</button>}
+    {onRetry && (
+      <button className="ds-alert__action ds-btn ds-btn--secondary ds-btn--md" onClick={onRetry}>
+        {t("common.tryAgain")}
+      </button>
+    )}
   </div>
 );
 
@@ -663,10 +675,10 @@ export function ConfirmButton({
     else if (asked.current) button.current?.focus();
     asked.current = asking;
   }, [asking]);
-  const cls = tone === "danger" ? "danger" : "";
+  const cls = `ds-btn ds-btn--lg ${tone === "danger" ? "ds-btn--danger-outline" : "ds-btn--secondary"}`;
   if (!asking)
     return (
-      <button ref={button} className={`${cls}${full ? " full" : ""}`} onClick={() => setAsking(true)}>
+      <button ref={button} className={`${cls}${full ? " ds-btn--block" : ""}`} onClick={() => setAsking(true)}>
         {label}
       </button>
     );
@@ -676,11 +688,18 @@ export function ConfirmButton({
         <strong>{confirm}</strong> {detail}
       </p>
       <div className="row">
-        <button ref={cancel} onClick={() => setAsking(false)} disabled={busy}>
+        <button
+          ref={cancel}
+          className="ds-btn ds-btn--secondary ds-btn--lg"
+          onClick={() => setAsking(false)}
+          disabled={busy}
+        >
           {t("common.cancel")}
         </button>
         <button
-          className={tone === "danger" ? "danger" : "primary inline"}
+          className={
+            tone === "danger" ? "ds-btn ds-btn--danger-outline ds-btn--lg" : "ds-btn ds-btn--primary ds-btn--lg"
+          }
           disabled={busy}
           onClick={async () => {
             setBusy(true);

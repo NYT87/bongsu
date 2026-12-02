@@ -81,7 +81,7 @@ export function CommentsPage() {
               </span>
               {out && (
                 <a
-                  className="icon-btn out-inline"
+                  className="ds-btn ds-btn--secondary ds-btn--icon-only ds-btn--lg out-inline"
                   href={out}
                   target="_blank"
                   rel="noopener"
@@ -108,6 +108,7 @@ export function CommentsPage() {
                           {t("comments.reply")}
                         </label>
                         <textarea
+                          className="ds-control ds-control--area"
                           id={`r-${c.id}`}
                           rows={2}
                           value={text}
@@ -116,8 +117,8 @@ export function CommentsPage() {
                           placeholder={t("comments.replyTo", { author: yt ? c.author : `@${c.author}` })}
                         />
                         {err && (
-                          <p className="notice bad small" role="alert">
-                            {err}
+                          <p className="ds-alert ds-alert--danger small" role="alert">
+                            <span>{err}</span>
                           </p>
                         )}
                         <div className="row actions">
@@ -130,7 +131,11 @@ export function CommentsPage() {
                           >
                             {t("common.cancel")}
                           </button>
-                          <button className="primary inline" onClick={() => send(c.id)} disabled={busy || !text.trim()}>
+                          <button
+                            className="ds-btn ds-btn--primary ds-btn--lg"
+                            onClick={() => send(c.id)}
+                            disabled={busy || !text.trim()}
+                          >
                             {busy ? t("comments.sending") : t("comments.send")}
                           </button>
                         </div>

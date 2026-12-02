@@ -5,6 +5,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { api, HttpError, type Item } from "./api";
 import { type CalEvent, external, statusTone, statusWord } from "./Calendar";
 import {
+  badge,
   Dot,
   dayName,
   ErrorNote,
@@ -46,28 +47,36 @@ function ShortComment({ video }: { video: string }) {
     <>
       <h2>{t("comment.title")}</h2>
       <p>
-        <span className={`pill ${state.tone}`}>{state.word}</span>
+        <span className={badge(state.tone)}>{state.word}</span>
       </p>
       <pre className="text">{c.caption || t("item.missing")}</pre>
       {c.problems.map((p) => (
-        <p key={p} className="notice warn small">
-          {p}
+        <p key={p} className="ds-alert ds-alert--warn small">
+          <span>{p}</span>
         </p>
       ))}
       {!c.posted && !c.approved?.matches && !done && (
         <div className="action-bar">
           {err && (
-            <p className="notice bad small" role="alert">
-              {err}
+            <p className="ds-alert ds-alert--danger small" role="alert">
+              <span>{err}</span>
             </p>
           )}
           <p className="small">{t("comment.goesOutAs", { account: c.account })}</p>
-          <button className="primary" disabled={busy || !fresh || c.problems.length > 0} onClick={approve}>
+          <button
+            className="ds-btn ds-btn--primary ds-btn--lg ds-btn--block"
+            disabled={busy || !fresh || c.problems.length > 0}
+            onClick={approve}
+          >
             {busy ? t("common.waitingPasskey") : c.problems.length ? t("comment.fixFirst") : t("comment.approve")}
           </button>
         </div>
       )}
-      {done && <p className="notice ok small">{t("comment.approved")}</p>}
+      {done && (
+        <p className="ds-alert ds-alert--ok small">
+          <span>{t("comment.approved")}</span>
+        </p>
+      )}
     </>
   );
 }
@@ -122,16 +131,22 @@ function ReleaseDate({
           <div className="row">
             <label>
               {t("common.dateIn", { zone: zoneLabel() })}
-              <input type="date" value={date} min={zoneShift(0)} onChange={(e) => setDate(e.target.value)} />
+              <input
+                className="ds-control"
+                type="date"
+                value={date}
+                min={zoneShift(0)}
+                onChange={(e) => setDate(e.target.value)}
+              />
             </label>
             <label>
               {t("common.time")}
-              <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+              <input className="ds-control" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
             </label>
           </div>
           {err && (
-            <p className="notice bad small" role="alert">
-              {err}
+            <p className="ds-alert ds-alert--danger small" role="alert">
+              <span>{err}</span>
             </p>
           )}
           <div className="row actions">
@@ -144,7 +159,7 @@ function ReleaseDate({
             >
               {t("common.cancel")}
             </button>
-            <button className="primary inline" onClick={save} disabled={busy || !date || !time}>
+            <button className="ds-btn ds-btn--primary ds-btn--lg" onClick={save} disabled={busy || !date || !time}>
               {busy ? t("common.saving") : t("common.saveNewDate")}
             </button>
           </div>
@@ -217,12 +232,17 @@ export function VideoPage({ route }: { route: string }) {
       <>
         {back}
         {moved && (
-          <p className="notice ok small" role="status">
-            {moved}
+          <p className="ds-alert ds-alert--ok small" role="status">
+            <span>{moved}</span>
           </p>
         )}
         <p className="muted">{t("video.gone", { month })}</p>
-        <a className="button-link with-icon" href={`https://youtu.be/${id}`} target="_blank" rel="noopener">
+        <a
+          className="ds-btn ds-btn--secondary ds-btn--lg"
+          href={`https://youtu.be/${id}`}
+          target="_blank"
+          rel="noopener"
+        >
           {ICON.external}
           {t("common.openOnYoutube")}
         </a>
@@ -264,12 +284,12 @@ export function VideoPage({ route }: { route: string }) {
       ) : (
         <>
           <p>
-            <span className={`pill ${statusTone(e.status)}`}>{statusWord(e.status)}</span>
+            <span className={badge(statusTone(e.status))}>{statusWord(e.status)}</span>
           </p>
           <p className="muted small">{t("video.note")}</p>
           {moved && (
-            <p className="notice ok small" role="status">
-              {moved}
+            <p className="ds-alert ds-alert--ok small" role="status">
+              <span>{moved}</span>
             </p>
           )}
           {e.status === "scheduled" && canReschedule && (
@@ -285,7 +305,12 @@ export function VideoPage({ route }: { route: string }) {
               }}
             />
           )}
-          <a className="button-link with-icon" href={`https://youtu.be/${id}`} target="_blank" rel="noopener">
+          <a
+            className="ds-btn ds-btn--secondary ds-btn--lg"
+            href={`https://youtu.be/${id}`}
+            target="_blank"
+            rel="noopener"
+          >
             {ICON.external}
             {t("common.openOnYoutube")}
           </a>
