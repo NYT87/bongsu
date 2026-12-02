@@ -349,7 +349,9 @@ export function ItemPage({
           />
         ) : (
           <p className="row">
-            <button onClick={() => setEditing(true)}>{t("item.editTexts")}</button>{" "}
+            <button className="ds-btn ds-btn--secondary ds-btn--lg" onClick={() => setEditing(true)}>
+              {t("item.editTexts")}
+            </button>{" "}
             {item.approved ? <span className="muted small">{t("item.editNeedsApproval")}</span> : null}
           </p>
         ))}
@@ -477,7 +479,7 @@ export function ItemPage({
           <span>{moved}</span>
         </p>
       )}
-      <details className="ds-disclosure key-details">
+      <details className="ds-disclosure ds-disclosure--plain key-details">
         <summary className="small muted">{t("item.key")}</summary>
         <code>{keyId}</code>
       </details>
@@ -494,8 +496,11 @@ export function ItemPage({
             </div>
           </div>
           <div className="row">
-            <button onClick={() => setDone(null)}>{t("common.done")}</button>
+            <button className="ds-btn ds-btn--secondary ds-btn--lg" onClick={() => setDone(null)}>
+              {t("common.done")}
+            </button>
             <button
+              className="ds-btn ds-btn--secondary ds-btn--lg"
               onClick={() => document.getElementById("hold")?.scrollIntoView({ behavior: "smooth", block: "center" })}
             >
               {t("item.holdInstead")}
@@ -618,11 +623,11 @@ function ItemName({
         )}
         <div className="row actions">
           {title && (
-            <button onClick={() => save(null)} disabled={busy}>
+            <button className="ds-btn ds-btn--secondary ds-btn--lg" onClick={() => save(null)} disabled={busy}>
               {t("name.useFile")}
             </button>
           )}
-          <button onClick={() => setEditing(false)} disabled={busy}>
+          <button className="ds-btn ds-btn--secondary ds-btn--lg" onClick={() => setEditing(false)} disabled={busy}>
             {t("common.cancel")}
           </button>
           <button
@@ -685,7 +690,11 @@ function CoverFrame({
           />
         </div>
         <div className="row actions">
-          {ms !== null && <button onClick={() => save(null)}>{t("common.useDefault")}</button>}
+          {ms !== null && (
+            <button className="ds-btn ds-btn--secondary ds-btn--lg" onClick={() => save(null)}>
+              {t("common.useDefault")}
+            </button>
+          )}
           <button
             className="ds-btn ds-btn--primary ds-btn--lg"
             onClick={() => save(Math.round((ref.current?.currentTime ?? 0.5) * 1000))}
@@ -761,6 +770,7 @@ function LocationCard({ keyId, location, onSaved }: { keyId: string; location: s
             )}
             <div className="row actions">
               <button
+                className="ds-btn ds-btn--secondary ds-btn--lg"
                 onClick={() => {
                   setOpen(false);
                   setErr(null);
@@ -779,8 +789,14 @@ function LocationCard({ keyId, location, onSaved }: { keyId: string; location: s
           </>
         ) : (
           <div className="row actions">
-            {location && <button onClick={() => save("")}>{t("common.remove")}</button>}
-            <button onClick={() => setOpen(true)}>{location ? t("common.change") : t("location.add")}</button>
+            {location && (
+              <button className="ds-btn ds-btn--secondary ds-btn--lg" onClick={() => save("")}>
+                {t("common.remove")}
+              </button>
+            )}
+            <button className="ds-btn ds-btn--secondary ds-btn--lg" onClick={() => setOpen(true)}>
+              {location ? t("common.change") : t("location.add")}
+            </button>
           </div>
         )}
       </div>
@@ -927,6 +943,7 @@ function Reschedule({ item, onDone }: { item: Item; onDone: (note: string) => vo
             />
             <div className="row actions">
               <button
+                className="ds-btn ds-btn--secondary ds-btn--lg"
                 onClick={() => {
                   setOpen(false);
                   setErr(null);
@@ -946,7 +963,9 @@ function Reschedule({ item, onDone }: { item: Item; onDone: (note: string) => vo
             </div>
           </>
         ) : (
-          <button onClick={() => setOpen(true)}>{t("common.changeDate")}</button>
+          <button className="ds-btn ds-btn--secondary ds-btn--lg" onClick={() => setOpen(true)}>
+            {t("common.changeDate")}
+          </button>
         )}
       </div>
     </div>

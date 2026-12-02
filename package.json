@@ -45,7 +45,7 @@
     "@commitlint/cli": "21.2.4",
     "@commitlint/config-conventional": "21.2.4",
     "@nyt87/tokens": "0.1.5",
-    "@nyt87/ui": "0.3.2",
+    "@nyt87/ui": "0.3.3",
     "lefthook": "2.2.4",
     "marked": "18.3.0"
   }

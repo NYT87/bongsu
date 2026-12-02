@@ -155,8 +155,8 @@ describe("contrast (WCAG AA, 4.5:1)", () => {
           checked++;
           if (r < AA) low.push(`${selector.trim()}: ${r.toFixed(2)}`);
         }
-        // enough rules to know the parser read the sheet (the dashboard's own are few: its parts are the design system's)
-        expect(checked).toBeGreaterThan(name === "app" ? 5 : 1);
+        // enough rules to know the parser read the sheet (each keeps few of its own: their parts are the design system's)
+        expect(checked).toBeGreaterThan(name === "app" ? 3 : 1);
         expect(low).toEqual([]);
       });
 });

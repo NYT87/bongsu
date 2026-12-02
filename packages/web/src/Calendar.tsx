@@ -246,7 +246,9 @@ export function CalendarPage() {
         </p>
       ))}
       <p className="row">
-        <button onClick={() => setRefresh(refresh + 1)}>{t("calendar.checkYoutube")}</button>{" "}
+        <button className="ds-btn ds-btn--secondary ds-btn--lg" onClick={() => setRefresh(refresh + 1)}>
+          {t("calendar.checkYoutube")}
+        </button>{" "}
         <span className="muted small">{t("calendar.youtubeHourly")}</span>
       </p>
     </section>

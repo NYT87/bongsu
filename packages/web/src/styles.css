@@ -53,19 +53,8 @@ code {
   top: 0;
   z-index: 2;
 }
-header {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr minmax(0, auto) 1fr;
-  gap: 8px;
-  align-items: center;
-  padding: 10px 16px;
-  background: var(--bg);
-  border-bottom: 1px solid var(--border);
-  z-index: 2;
-}
+/* the top bar is ds-titlebar; the brand is the app's mark in its lead */
 .brand {
-  justify-self: start;
   display: inline-flex;
   align-items: center;
   min-width: 44px;
@@ -76,49 +65,7 @@ header {
   display: block;
   border-radius: 7px;
 }
-header h1 {
-  margin: 0;
-  font-size: 17px;
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-}
-header .icon {
-  justify-self: end;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  margin: -4px -11px -4px 0;
-  border-radius: 8px;
-  color: var(--fg-muted);
-}
-header .icon.on {
-  color: var(--accent);
-}
 
-/* the title, and under it the workspace's name: a button to the picker when the person has several */
-.head-title {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
-}
-.head-title h1 {
-  max-width: 100%;
-}
-.ws-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  max-width: 100%;
-  font-size: 13px;
-  color: var(--fg-muted);
-  line-height: 1.3;
-}
 .ws-icon {
   flex: none;
   width: 24px;
@@ -127,54 +74,14 @@ header .icon.on {
   border-radius: 6px;
   object-fit: cover;
 }
-.sheet-list .ws-as {
-  display: block;
-  font-weight: 400;
-}
-button.ws-name {
-  position: relative;
-  min-height: 0;
-  padding: 0 2px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-}
-/* the line is short; the tap target reaches the 44px the rest of the bar has */
-button.ws-name::after {
-  content: "";
-  position: absolute;
-  inset: -14px -10px -6px;
-}
-button.ws-name:active:not(:disabled) {
-  background: none;
-  color: var(--fg);
-}
-
+/* the workspace sheet's list (ds-list--cards of button rows): it scrolls when there are many */
 .sheet-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   max-height: 60vh;
   overflow-y: auto;
 }
-.sheet-list button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  margin: 4px 0;
-  text-align: left;
-}
-.sheet-list button > .clip {
-  flex: 1;
-  font-weight: 600;
-}
-.sheet-list button.on {
-  border-color: var(--accent);
-}
 .sheet-list .check-mark {
   display: flex;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* paused, on every screen */
@@ -377,17 +284,6 @@ h3 {
   background: var(--ok);
   color: var(--bg-raised);
 }
-/* the two disclosures that sit in the page's flow (Today's activity, an item's key): a ds-disclosure without its frame,
-   so the activity's own cards don't nest in a card */
-.activity.ds-disclosure,
-.key-details.ds-disclosure {
-  background: none;
-  border: 0;
-}
-.activity > summary,
-.key-details > summary {
-  padding-inline: 0;
-}
 .activity {
   margin: 22px 0 0;
 }
@@ -411,12 +307,6 @@ h3 {
 .ds-seg__item[aria-pressed="true"] .muted {
   color: var(--fg);
 }
-/* shortcut: @nyt87/ui 0.3.2's ds-seg--block stretches every span in an item, meant for the radio form's label; a count
-   beside a button item's word stays its own width. Drop this once the design system scopes that rule to label items. */
-.ds-seg .ds-seg__item > .muted {
-  flex: none;
-  margin-left: 0.4em;
-}
 .filters {
   display: flex;
   gap: 8px;
@@ -435,23 +325,6 @@ h3 {
 }
 
 /* ---- controls (soft, thumb-sized) */
-button:not([class*="ds-"]) {
-  font: inherit;
-  padding: 10px 14px;
-  min-height: 44px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--bg-raised);
-  color: var(--fg);
-  cursor: pointer;
-}
-button:not([class*="ds-"]):active:not(:disabled) {
-  background: color-mix(in srgb, var(--fg) 6%, var(--bg-raised));
-}
-button:not([class*="ds-"]):disabled {
-  opacity: 0.5;
-  cursor: default;
-}
 .ds-control {
   margin: 6px 0;
 }
@@ -472,22 +345,9 @@ pre.text {
 .actions > button {
   flex: 1;
 }
-.confirm-ask {
+/* the inline confirmation (ds-confirm) takes the whole row of the buttons it replaced */
+.ds-confirm {
   flex: 1 1 100%;
-  border: 1px solid var(--danger);
-  border-radius: 10px;
-  padding: 10px 12px;
-  background: color-mix(in srgb, var(--danger) 6%, var(--bg-raised));
-}
-.confirm-ask.go {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 6%, var(--bg-raised));
-}
-.confirm-ask p {
-  margin: 0 0 8px;
-}
-.confirm-ask .row button {
-  flex: 1;
 }
 
 /* ---- item page */
@@ -753,6 +613,9 @@ pre.text {
   padding: 4px 0;
 }
 .cal-cell {
+  font: inherit;
+  color: var(--fg);
+  cursor: pointer;
   aspect-ratio: 1 / 1;
   min-height: 0;
   padding: 4px;
@@ -828,18 +691,12 @@ pre.text {
   width: 100%;
   height: auto;
 }
-.form label.button {
-  display: inline-block;
+/* the file picker: a label drawn as a ds-btn around a hidden input; a form's labels would stack it */
+.form .file-pick {
+  display: inline-flex;
   flex: 1;
-  text-align: center;
   margin: 0;
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--bg);
-  color: var(--fg);
-  cursor: pointer;
-  font-size: 15px;
+  position: relative;
 }
 .form .picks {
   margin-top: 4px;
@@ -855,13 +712,9 @@ pre.text {
   white-space: nowrap;
   border: 0;
 }
-.form label.button:focus-within {
-  outline: 2px solid var(--accent);
+.form .file-pick:focus-within {
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
-}
-.form label.button {
-  position: relative;
-  min-height: 44px;
 }
 
 /* rows: a separate icon to open the real post or video (the row itself opens the item in the app), beside it */
@@ -883,7 +736,6 @@ pre.text {
 .out:active {
   background: color-mix(in srgb, var(--fg) 6%, var(--bg-raised));
 }
-/* a link that looks like a default button (Open on Instagram / YouTube) */
 .ds-card.published p {
   margin: 0 0 10px;
 }
@@ -925,16 +777,6 @@ a.aud {
   line-height: 1.1;
 }
 /* header: comments (with its unread badge) and settings side by side on the right */
-.head-icons {
-  justify-self: end;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-right: -11px;
-}
-.head-icons .icon {
-  margin: -4px 0;
-}
 /* comments page */
 .comment-group h2 {
   margin-bottom: 0;

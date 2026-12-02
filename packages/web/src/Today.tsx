@@ -64,7 +64,7 @@ export function TodayPage() {
         </>
       )}
 
-      <details className="ds-disclosure activity">
+      <details className="ds-disclosure ds-disclosure--plain activity">
         <summary>
           {t("today.activity")}
           {notes.data?.notifications.length ? (

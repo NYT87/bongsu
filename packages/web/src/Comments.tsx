@@ -123,6 +123,7 @@ export function CommentsPage() {
                         )}
                         <div className="row actions">
                           <button
+                            className="ds-btn ds-btn--secondary ds-btn--lg"
                             onClick={() => {
                               setOpen(null);
                               setErr(null);
@@ -143,6 +144,7 @@ export function CommentsPage() {
                     ) : (
                       !c.reply_text && (
                         <button
+                          className="ds-btn ds-btn--secondary ds-btn--lg"
                           onClick={() => {
                             setOpen(c.id);
                             setText("");

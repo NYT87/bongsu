@@ -52,6 +52,7 @@ export function VersionInfo({ me }: { me: Me }) {
             <code>{live.commit}</code>
             {t("settings.newerEnd", { built: live.built })}{" "}
             <button
+              className="ds-btn ds-btn--secondary ds-btn--lg"
               onClick={() =>
                 navigator.serviceWorker
                   ?.getRegistration()
@@ -168,7 +169,12 @@ function ConnectCard() {
           {data.providers
             .filter((p) => p.ready)
             .map((p) => (
-              <button key={p.provider} disabled={busy} onClick={() => start(p.provider)}>
+              <button
+                className="ds-btn ds-btn--secondary ds-btn--lg"
+                key={p.provider}
+                disabled={busy}
+                onClick={() => start(p.provider)}
+              >
                 {t("settings.connect", { label: p.label })}
               </button>
             ))}
@@ -266,18 +272,23 @@ function TimeZoneCard({ me }: { me: Me }) {
               </option>
             ))}
           </select>
-          <button type="button" onClick={() => save(pick)} disabled={pick === current}>
+          <button
+            className="ds-btn ds-btn--secondary ds-btn--lg"
+            type="button"
+            onClick={() => save(pick)}
+            disabled={pick === current}
+          >
             {t("settings.zoneUse")}
           </button>
         </div>
         <div className="row">
           {device && device !== current && (
-            <button type="button" onClick={() => save(device)}>
+            <button className="ds-btn ds-btn--secondary ds-btn--lg" type="button" onClick={() => save(device)}>
               {t("settings.zoneDevice", { zone: device })}
             </button>
           )}
           {current !== ws && (
-            <button type="button" onClick={() => save(null)}>
+            <button className="ds-btn ds-btn--secondary ds-btn--lg" type="button" onClick={() => save(null)}>
               {t("settings.zoneBack", { zone: ws })}
             </button>
           )}
@@ -388,7 +399,12 @@ export function YouCard({ me, onRefresh }: { me: Me; onRefresh: () => void }) {
           onKeyDown={(e) => e.key === "Enter" && save(id, value)}
         />
       </label>
-      <button type="button" disabled={busy !== null} onClick={() => save(id, value)}>
+      <button
+        className="ds-btn ds-btn--secondary ds-btn--lg"
+        type="button"
+        disabled={busy !== null}
+        onClick={() => save(id, value)}
+      >
         {busy === id ? t("common.saving") : t("you.save")}
       </button>
       {msg?.field === id && (
@@ -573,8 +589,15 @@ export function SettingsPage({ me, onSignOut }: { me: Me; onSignOut: () => void 
           </div>
           <p className="muted small">{t("settings.pushNote")}</p>
           <div className="row">
-            {!pushOn && <button onClick={enablePush}>{t("settings.pushEnable")}</button>}
-            <button onClick={() => say("push", api("push/test", {}), t("settings.pushTestSent"))}>
+            {!pushOn && (
+              <button className="ds-btn ds-btn--secondary ds-btn--lg" onClick={enablePush}>
+                {t("settings.pushEnable")}
+              </button>
+            )}
+            <button
+              className="ds-btn ds-btn--secondary ds-btn--lg"
+              onClick={() => say("push", api("push/test", {}), t("settings.pushTestSent"))}
+            >
               {t("settings.pushTest")}
             </button>
           </div>
@@ -593,6 +616,7 @@ export function SettingsPage({ me, onSignOut }: { me: Me; onSignOut: () => void 
         <div className="ds-card__body">
           <h2>{t("settings.thisDevice")}</h2>
           <button
+            className="ds-btn ds-btn--secondary ds-btn--lg"
             onClick={() =>
               api("logout", {}).then(() => {
                 cachePrune(true);

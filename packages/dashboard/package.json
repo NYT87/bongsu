@@ -21,7 +21,7 @@
   "devDependencies": {
     "@bongsu/web": "workspace:*",
     "@nyt87/tokens": "0.1.5",
-    "@nyt87/ui": "0.3.2",
+    "@nyt87/ui": "0.3.3",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.13",
