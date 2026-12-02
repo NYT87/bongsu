@@ -330,7 +330,7 @@ describe("the dashboard link", () => {
   it("admins and editors get it in Settings, creators don't", async () => {
     for (const role of ["admin", "editor"] as const) {
       await app(role, "#/settings");
-      const card = screen.getByRole("heading", { name: "Workspace dashboard" }).closest(".card") as HTMLElement;
+      const card = screen.getByRole("heading", { name: "Workspace dashboard" }).closest(".ds-card") as HTMLElement;
       expect(within(card).getByRole("link", { name: "Dashboard" }).getAttribute("href")).toBe("/dashboard/");
       cleanup();
     }

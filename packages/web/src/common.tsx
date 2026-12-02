@@ -355,6 +355,9 @@ export const itemChannel = (i: { platform?: string; format?: string | null; labe
 });
 
 export const Dot = ({ c }: { c: Channel }) => <i className={dotClass(c)} aria-hidden="true" />;
+/** A list row's class (ds-list--cards): a tone colours its border, "ok", "warn" or "bad"; none for a plain one. */
+export const rowClass = (tone?: string) =>
+  tone ? `ds-list__item ds-list__item--${tone === "bad" ? "danger" : tone}` : "ds-list__item";
 /** A status word's badge (a word, never colour alone): tone "ok", "warn" or "bad", or none for a neutral one. */
 export const badge = (tone?: string) => (tone ? `ds-badge ds-badge--${tone === "bad" ? "danger" : tone}` : "ds-badge");
 
@@ -591,7 +594,7 @@ export const ErrorNote = ({ msg, onRetry }: { msg: string; onRetry?: () => void 
   </div>
 );
 
-/** An on/off switch (a button with role="switch"), label beside it. */
+/** An on/off switch (a checkbox with role="switch", ds-switch), label beside it; the whole row takes the tap. */
 export function Switch({
   on,
   label,
@@ -604,19 +607,18 @@ export function Switch({
   disabled?: boolean;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      className="switch"
-      disabled={disabled}
-      onClick={() => onChange(!on)}
-    >
-      <span className="switch-track" aria-hidden="true">
-        <span className="switch-knob" />
-      </span>
-      <span className="switch-label">{label}</span>
-    </button>
+    <label className="ds-choice switch">
+      <input
+        type="checkbox"
+        role="switch"
+        className="ds-switch"
+        checked={on}
+        aria-checked={on}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span className="ds-choice__text switch-label">{label}</span>
+    </label>
   );
 }
 
@@ -637,9 +639,15 @@ export function Segmented<T extends string>({
   grid?: boolean;
 }) {
   return (
-    <div className={`segmented${grid ? " grid" : ""}`} role="group" aria-label={label}>
+    <div className={`segmented ds-seg ${grid ? "ds-seg--grid" : "ds-seg--block"}`} role="group" aria-label={label}>
       {options.map((o) => (
-        <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
+        <button
+          key={o.value}
+          type="button"
+          className="ds-seg__item"
+          aria-pressed={o.value === value}
+          onClick={() => onChange(o.value)}
+        >
           {o.text}
         </button>
       ))}
