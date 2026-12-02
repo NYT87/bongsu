@@ -70,6 +70,7 @@ export function YtTitle({ value, onChange }: { value: YtState; onChange: (v: YtS
       <label>
         {t("yt.title")} <span className="muted small">{t("yt.titleHint")}</span>
         <input
+          className="ds-control"
           value={value.texts.title}
           onChange={(e) => onChange({ ...value, texts: { ...value.texts, title: e.target.value } })}
         />
@@ -92,6 +93,7 @@ function YtTags({ tags, onChange }: { tags: string[]; onChange: (tags: string[])
       <label>
         {t("yt.tags")} <span className="muted small">{t("yt.tagsHint")}</span>
         <input
+          className="ds-control"
           value={draft}
           enterKeyHint="done"
           onChange={(e) => (e.target.value.endsWith(",") ? add(e.target.value) : setDraft(e.target.value))}
@@ -171,6 +173,7 @@ export function YtExtras({
       <label>
         {label} <span className="muted small">{t("yt.langHint")}</span>
         <input
+          className="ds-control"
           value={v}
           autoCapitalize="none"
           spellCheck={false}
@@ -204,7 +207,11 @@ export function YtExtras({
       <YtTags tags={x.tags ?? []} onChange={(tags) => setTexts({ ...x, tags })} />
       <label>
         {t("yt.category")}
-        <select value={value.settings.category} onChange={(e) => setSettings({ category: e.target.value })}>
+        <select
+          className="ds-control ds-control--select"
+          value={value.settings.category}
+          onChange={(e) => setSettings({ category: e.target.value })}
+        >
           {[
             ...((YT_CATEGORIES as readonly string[]).includes(value.settings.category)
               ? []
@@ -249,7 +256,11 @@ export function YtExtras({
           </div>
           <label>
             {t("yt.translationTitle", { lang: c })}
-            <input value={tr.title} onChange={(e) => setTranslation(c, "title", e.target.value)} />
+            <input
+              className="ds-control"
+              value={tr.title}
+              onChange={(e) => setTranslation(c, "title", e.target.value)}
+            />
           </label>
           {!tr.title.trim() ? (
             <span className="small bad-text">{t("yt.translationNeedsTitle", { lang: langName(c) })}</span>
@@ -259,6 +270,7 @@ export function YtExtras({
           <label>
             {t("yt.translationDescription", { lang: c })}
             <textarea
+              className="ds-control ds-control--area"
               rows={4}
               value={tr.description}
               onChange={(e) => setTranslation(c, "description", e.target.value)}
@@ -272,6 +284,7 @@ export function YtExtras({
         <label>
           {t("yt.newLanguage")}
           <input
+            className="ds-control"
             value={code}
             autoCapitalize="none"
             spellCheck={false}

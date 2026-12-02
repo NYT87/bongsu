@@ -164,7 +164,7 @@ export function CalendarPage() {
       {noAccounts && <SetupNote />}
       <div className="row month-bar">
         <button
-          className="icon-btn"
+          className="ds-btn ds-btn--secondary ds-btn--icon-only ds-btn--lg"
           onClick={() => setMonth(shiftMonth(month, -1))}
           aria-label={t("calendar.prevMonth")}
         >
@@ -172,7 +172,7 @@ export function CalendarPage() {
         </button>
         <h2>{label}</h2>
         <button
-          className="icon-btn"
+          className="ds-btn ds-btn--secondary ds-btn--icon-only ds-btn--lg"
           onClick={() => setMonth(shiftMonth(month, 1))}
           aria-label={t("calendar.nextMonth")}
         >
@@ -241,8 +241,8 @@ export function CalendarPage() {
         </div>
       </div>
       {data?.warnings.map((w) => (
-        <p key={w} className="notice warn small">
-          {w}
+        <p key={w} className="ds-alert ds-alert--warn small">
+          <span>{w}</span>
         </p>
       ))}
       <p className="row">

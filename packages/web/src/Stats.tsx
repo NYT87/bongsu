@@ -233,7 +233,7 @@ export function ChannelPage({ route }: { route: string }) {
         <p className="muted small">{t("channel.broughtNone")}</p>
       )}
       {a.url && (
-        <a className="button-link with-icon" href={a.url} target="_blank" rel="noopener">
+        <a className="ds-btn ds-btn--secondary ds-btn--lg" href={a.url} target="_blank" rel="noopener">
           {yt ? ICON.youtube : ICON.instagram}
           {t("row.openOn", { where: yt ? "YouTube" : "Instagram" })}
         </a>

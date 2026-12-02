@@ -325,6 +325,12 @@ white 10px tile in both themes so it stays scannable.
 
 ## Components
 
+**Built from the shared design system.** The colours are `@nyt87/tokens` with the `bongsu-app` theme (this file's
+palette, as a shared theme; `<html data-accent="bongsu-app">`); `src/tokens.css` holds only the app's own (channel
+code, media letterbox, QR tile, banner red). Buttons, text fields, badges and notices are `@nyt87/ui`'s (`ds-btn`,
+`ds-control`, `ds-badge`, `ds-alert`); the rest of the app's parts move to it one by one. A part the app needs that the
+design system lacks is added there first, then used from the package.
+
 ### Rows (signature)
 One row look for every list of items: Today, Needs you, Next 3 days, Queue and the calendar's day list.
 - **Line 1:** the readable title (`short5_lisbon_food` → "Lisbon food"), clipped to one line. No status pill (user,

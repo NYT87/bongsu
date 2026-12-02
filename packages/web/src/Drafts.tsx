@@ -90,6 +90,7 @@ export function TextsForm({
           <label>
             {yt ? t("yt.description") : t("item.caption")}
             <textarea
+              className="ds-control ds-control--area"
               rows={6}
               value={texts.caption}
               onChange={(e) => setTexts({ ...texts, caption: e.target.value })}
@@ -99,6 +100,7 @@ export function TextsForm({
           <label>
             {t("item.selfComment")} <span className="muted small">{t("texts.commentHint")}</span>
             <textarea
+              className="ds-control ds-control--area"
               rows={2}
               value={texts.comment}
               onChange={(e) => setTexts({ ...texts, comment: e.target.value })}
@@ -107,6 +109,7 @@ export function TextsForm({
           <label>
             {t("item.secondComment")} <span className="muted small">{t("texts.comment2Hint")}</span>
             <textarea
+              className="ds-control ds-control--area"
               rows={2}
               value={texts.comment2}
               onChange={(e) => setTexts({ ...texts, comment2: e.target.value })}
@@ -115,15 +118,20 @@ export function TextsForm({
           {alt && !yt && (
             <label>
               {t("item.altTexts")} <span className="muted small">{t("texts.altHint")}</span>
-              <textarea rows={3} value={texts.alt} onChange={(e) => setTexts({ ...texts, alt: e.target.value })} />
+              <textarea
+                className="ds-control ds-control--area"
+                rows={3}
+                value={texts.alt}
+                onChange={(e) => setTexts({ ...texts, alt: e.target.value })}
+              />
             </label>
           )}
           {yt && youtube && <YtExtras value={yt} onChange={setYt} files={youtube.files} />}
         </>
       )}
       {err && (
-        <p className="notice bad small" role="alert">
-          {err}
+        <p className="ds-alert ds-alert--danger small" role="alert">
+          <span>{err}</span>
         </p>
       )}
       <div className="row">
@@ -131,7 +139,7 @@ export function TextsForm({
           {t("common.cancel")}
         </button>
         <button
-          className="primary"
+          className="ds-btn ds-btn--primary ds-btn--lg ds-btn--block"
           onClick={go}
           disabled={
             busy ||
@@ -270,11 +278,11 @@ function ScheduleForm({
       <div className="row">
         <label>
           {t("common.dateIn", { zone: zoneLabel() })}
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <input className="ds-control" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
         <label>
           {t("common.timeIn", { zone: zoneLabel() })}
-          <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+          <input className="ds-control" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
         </label>
       </div>
       <FreeSlots
@@ -292,7 +300,7 @@ function ScheduleForm({
             key: `${story || kind === "post" ? "post" : "reel"}:${d.payload.folder ?? "drafts"}/${name}${several ? ".<account>" : ""}`,
           })}
         </span>
-        <input value={name} onChange={(e) => setName(e.target.value)} />
+        <input className="ds-control" value={name} onChange={(e) => setName(e.target.value)} />
       </label>
     </TextsForm>
   );
@@ -530,7 +538,12 @@ function NewDraft({
       {stores.length > 1 && (
         <label>
           {t("draft.store")}
-          <select value={store} onChange={(e) => setStore(e.target.value)} disabled={busy}>
+          <select
+            className="ds-control ds-control--select"
+            value={store}
+            onChange={(e) => setStore(e.target.value)}
+            disabled={busy}
+          >
             {stores.map((s) => (
               <option key={s} value={s}>
                 {s === "drive" || s === "s3" || s === "local" ? t(`store.${s}`) : s}
@@ -560,6 +573,7 @@ function NewDraft({
         <label>
           {t("queue.project")}
           <input
+            className="ds-control"
             list="projects"
             value={project}
             onChange={(e) => setProject(e.target.value)}
@@ -569,7 +583,13 @@ function NewDraft({
         </label>
         <label>
           {t("name.name")}
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="short3_name" disabled={busy} />
+          <input
+            className="ds-control"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="short3_name"
+            disabled={busy}
+          />
         </label>
       </div>
       <datalist id="projects">
@@ -580,6 +600,7 @@ function NewDraft({
       <label>
         {t("item.caption")}
         <textarea
+          className="ds-control ds-control--area"
           rows={5}
           value={texts.caption}
           onChange={(e) => setTexts({ ...texts, caption: e.target.value })}
@@ -589,6 +610,7 @@ function NewDraft({
       <label>
         {t("item.selfComment")} <span className="muted small">{t("texts.commentHint")}</span>
         <textarea
+          className="ds-control ds-control--area"
           rows={2}
           value={texts.comment}
           onChange={(e) => setTexts({ ...texts, comment: e.target.value })}
@@ -598,6 +620,7 @@ function NewDraft({
       <label>
         {t("item.secondComment")} <span className="muted small">{t("texts.comment2Hint")}</span>
         <textarea
+          className="ds-control ds-control--area"
           rows={2}
           value={texts.comment2}
           onChange={(e) => setTexts({ ...texts, comment2: e.target.value })}
@@ -608,6 +631,7 @@ function NewDraft({
         <label>
           {t("item.altTexts")} <span className="muted small">{t("draft.altHint")}</span>
           <textarea
+            className="ds-control ds-control--area"
             rows={3}
             value={texts.alt}
             onChange={(e) => setTexts({ ...texts, alt: e.target.value })}
@@ -626,7 +650,11 @@ function NewDraft({
         <button onClick={onCancel} disabled={busy}>
           {t("common.cancel")}
         </button>
-        <button className="primary" onClick={go} disabled={busy || !files.length || !project || !name}>
+        <button
+          className="ds-btn ds-btn--primary ds-btn--lg ds-btn--block"
+          onClick={go}
+          disabled={busy || !files.length || !project || !name}
+        >
           {busy ? t("draft.uploadingShort") : t("draft.upload")}
         </button>
       </div>
@@ -670,13 +698,13 @@ export function DraftsPage() {
       {!adding && (
         <div className="drafts-head">
           {uploads.data?.enabled && (
-            <button onClick={() => setAdding(true)} className="with-icon">
+            <button onClick={() => setAdding(true)} className="ds-btn ds-btn--secondary ds-btn--lg">
               {ICON.plus}
               {t("drafts.new")}
             </button>
           )}
           <button
-            className="icon-btn"
+            className="ds-btn ds-btn--ghost ds-btn--icon-only ds-btn--lg"
             onClick={() => setAbout(!about)}
             aria-expanded={about}
             aria-controls="drafts-about"
@@ -688,8 +716,10 @@ export function DraftsPage() {
         </div>
       )}
       {about && (
-        <p id="drafts-about" className="notice small">
-          {t("drafts.aboutBefore")} <code>{mediaFolder}/inbox/&lt;project&gt;/</code> {t("drafts.aboutAfter")}
+        <p id="drafts-about" className="ds-alert small">
+          <span>
+            {t("drafts.aboutBefore")} <code>{mediaFolder}/inbox/&lt;project&gt;/</code> {t("drafts.aboutAfter")}
+          </span>
         </p>
       )}
       {adding && (
@@ -706,8 +736,8 @@ export function DraftsPage() {
       {stale && <Stale msg={stale} at={at} onRetry={reload} />}
       {error && <ErrorNote msg={error} onRetry={reload} />}
       {msg && (
-        <p className="notice small" role="status">
-          {msg}
+        <p className="ds-alert small" role="status">
+          <span>{msg}</span>
         </p>
       )}
       {noAccounts && <SetupNote />}

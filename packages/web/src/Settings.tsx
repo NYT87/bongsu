@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, type NoteGroup, type NotifyPrefs, notifyPrefs, setNotifyPref } from "./api";
 import {
   BRAND,
+  badge,
   ConfirmButton,
   cachePrune,
   canDashboard,
@@ -146,7 +147,11 @@ function ConnectCard() {
               {c.label ?? c.provider}
               {c.status !== "ok" && <span className="warn"> · {t("settings.connectBroken")}</span>}{" "}
               {ready(c.provider) && (
-                <button className="link-button" disabled={busy} onClick={() => start(c.provider, c.id)}>
+                <button
+                  className="ds-btn ds-btn--link ds-btn--inline"
+                  disabled={busy}
+                  onClick={() => start(c.provider, c.id)}
+                >
                   {t("settings.reconnect")}
                 </button>
               )}
@@ -171,8 +176,8 @@ function ConnectCard() {
           </p>
         ))}
       {msg && (
-        <p className={`notice small ${msg.ok ? "ok" : "bad"}`} role="status">
-          {msg.text}
+        <p className={`ds-alert small ${msg.ok ? "ds-alert--ok" : "ds-alert--danger"}`} role="status">
+          <span>{msg.text}</span>
         </p>
       )}
     </div>
@@ -194,14 +199,19 @@ function ThemeCard({ me }: { me: Me }) {
     <div className="card">
       <h2>{t("settings.theme")}</h2>
       <p className="muted small">{t("settings.themeNote")}</p>
-      <select value={pick} onChange={(e) => choose(e.target.value as ThemeChoice)} aria-label={t("settings.theme")}>
+      <select
+        className="ds-control ds-control--select"
+        value={pick}
+        onChange={(e) => choose(e.target.value as ThemeChoice)}
+        aria-label={t("settings.theme")}
+      >
         <option value="system">{t("settings.themeSystem")}</option>
         <option value="light">{t("settings.themeLight")}</option>
         <option value="dark">{t("settings.themeDark")}</option>
       </select>
       {error && (
-        <p className="notice small bad" role="alert">
-          {error}
+        <p className="ds-alert small ds-alert--danger" role="alert">
+          <span>{error}</span>
         </p>
       )}
     </div>
@@ -235,7 +245,12 @@ function TimeZoneCard({ me }: { me: Me }) {
         {current === ws ? ` ${t("settings.zoneWorkspace")}` : ""}. {t("settings.zoneNote")}
       </p>
       <div className="row">
-        <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label={t("settings.zone")}>
+        <select
+          className="ds-control ds-control--select"
+          value={pick}
+          onChange={(e) => setPick(e.target.value)}
+          aria-label={t("settings.zone")}
+        >
           {(zones.includes(pick) ? zones : [pick, ...zones]).map((z) => (
             <option key={z} value={z}>
               {z}
@@ -259,8 +274,8 @@ function TimeZoneCard({ me }: { me: Me }) {
         )}
       </div>
       {error && (
-        <p className="notice small bad" role="status">
-          {error}
+        <p className="ds-alert small ds-alert--danger" role="status">
+          <span>{error}</span>
         </p>
       )}
     </div>
@@ -309,8 +324,8 @@ function NotifyGroups({ me }: { me: Me }) {
       ))}
       {!prefs && !err && <p className="muted small">{t("common.loading")}</p>}
       {err && (
-        <p className={`notice small ${prefs ? "bad" : ""}`} role="status">
-          {err}
+        <p className={`ds-alert small ${prefs ? "ds-alert--danger" : ""}`} role="status">
+          <span>{err}</span>
         </p>
       )}
       {(me.workspaces?.length ?? 0) > 1 && <p className="muted small">{t("settings.groupsOther")}</p>}
@@ -355,6 +370,7 @@ export function YouCard({ me, onRefresh }: { me: Me; onRefresh: () => void }) {
       <label>
         {label}
         <input
+          className="ds-control"
           value={value}
           maxLength={60}
           placeholder={hint}
@@ -366,8 +382,11 @@ export function YouCard({ me, onRefresh }: { me: Me; onRefresh: () => void }) {
         {busy === id ? t("common.saving") : t("you.save")}
       </button>
       {msg?.field === id && (
-        <p className={`notice small ${msg.ok ? "ok" : "bad"}`} role={msg.ok ? "status" : "alert"}>
-          {msg.text}
+        <p
+          className={`ds-alert small ${msg.ok ? "ds-alert--ok" : "ds-alert--danger"}`}
+          role={msg.ok ? "status" : "alert"}
+        >
+          <span>{msg.text}</span>
         </p>
       )}
     </div>
@@ -411,8 +430,8 @@ export function LeaveCard({ me, onLeft }: { me: Me; onLeft: () => void }) {
         }
       />
       {err && (
-        <p className="notice small bad" role="status">
-          {err}
+        <p className="ds-alert small ds-alert--danger" role="status">
+          <span>{err}</span>
         </p>
       )}
     </div>
@@ -460,8 +479,8 @@ export function SettingsPage({ me, onSignOut }: { me: Me; onSignOut: () => void 
       .catch((e: Error) => setMsg({ card, text: e.message, ok: false }));
   const note = (card: string) =>
     msg?.card === card && (
-      <p className={`notice small ${msg.ok ? "ok" : "bad"}`} role="status">
-        {msg.text}
+      <p className={`ds-alert small ${msg.ok ? "ds-alert--ok" : "ds-alert--danger"}`} role="status">
+        <span>{msg.text}</span>
       </p>
     );
   const enablePush = async () => {
@@ -496,7 +515,7 @@ export function SettingsPage({ me, onSignOut }: { me: Me; onSignOut: () => void 
           <>
             <p className="small">{t("settings.pausedNote")}</p>
             <button
-              className="primary"
+              className="ds-btn ds-btn--primary ds-btn--lg ds-btn--block"
               onClick={() =>
                 say(
                   "pub",
@@ -530,9 +549,7 @@ export function SettingsPage({ me, onSignOut }: { me: Me; onSignOut: () => void 
         <div className="row">
           <h2>{t("settings.notifications")}</h2>
           {pushOn !== null && (
-            <span className={`pill ${pushOn ? "ok" : ""}`}>
-              {pushOn ? t("settings.pushOn") : t("settings.pushOff")}
-            </span>
+            <span className={badge(pushOn ? "ok" : "")}>{pushOn ? t("settings.pushOn") : t("settings.pushOff")}</span>
           )}
         </div>
         <p className="muted small">{t("settings.pushNote")}</p>

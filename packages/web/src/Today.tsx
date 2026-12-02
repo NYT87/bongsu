@@ -166,8 +166,8 @@ function TodaySection() {
         <EventList events={events} empty={t("today.nothing")} />
       )}
       {day.data?.warnings.map((w) => (
-        <p key={w} className="notice warn small">
-          {w}
+        <p key={w} className="ds-alert ds-alert--warn small">
+          <span>{w}</span>
         </p>
       ))}
     </section>

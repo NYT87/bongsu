@@ -4,6 +4,7 @@ import { startAuthentication } from "@simplewebauthn/browser";
 import { useEffect, useRef, useState } from "react";
 import { api, HttpError, type Item, type UploadProgress } from "./api";
 import {
+  badge,
   ConfirmButton,
   cap,
   channelLabel,
@@ -54,7 +55,7 @@ export function TrialCopy({ trial }: { trial: NonNullable<Item["trial"]> }) {
   return (
     <div className="card published">
       <p className="small">
-        <span className={`pill${trial.state === "published" ? " ok" : bad ? " bad" : ""}`}>{t("results.trial")}</span>{" "}
+        <span className={badge(trial.state === "published" ? "ok" : bad ? "bad" : "")}>{t("results.trial")}</span>{" "}
         {trial.state === "published"
           ? t("item.trialShown", { when: trial.at ? when(trial.at) : t("item.published") })
           : bad || trial.state === "done"
@@ -65,7 +66,7 @@ export function TrialCopy({ trial }: { trial: NonNullable<Item["trial"]> }) {
       </p>
       {trial.results && <ResultsLine r={trial.results} vs={t("results.vsRegular")} />}
       {trial.permalink && (
-        <a className="button-link with-icon" href={trial.permalink} target="_blank" rel="noopener">
+        <a className="ds-btn ds-btn--secondary ds-btn--lg" href={trial.permalink} target="_blank" rel="noopener">
           {ICON.external}
           {t("item.openTrial")}
         </a>
@@ -197,13 +198,13 @@ export function ItemPage({
         {item.format === "story" ? (
           <>
             {" "}
-            <span className="pill">{t("item.story")}</span>
+            <span className={badge()}>{t("item.story")}</span>
           </>
         ) : null}
         {item.hold ? (
           <>
             {" "}
-            <span className="pill warn">{t("status.hold")}</span>
+            <span className={badge("warn")}>{t("status.hold")}</span>
           </>
         ) : null}
       </p>
@@ -235,11 +236,16 @@ export function ItemPage({
       {item.published && (
         <div className="card published">
           <p className="small">
-            <span className="pill ok">{t("item.published")}</span> {when(item.published.at)}
+            <span className={badge("ok")}>{t("item.published")}</span> {when(item.published.at)}
           </p>
           {item.results && <ResultsLine r={item.results} vs={t("results.vsUsual")} />}
           {item.published.permalink && (
-            <a className="button-link with-icon" href={item.published.permalink} target="_blank" rel="noopener">
+            <a
+              className="ds-btn ds-btn--secondary ds-btn--lg"
+              href={item.published.permalink}
+              target="_blank"
+              rel="noopener"
+            >
               {ICON.external}
               {t("row.openOn", { where: platformName(item.platform) })}
             </a>
@@ -264,15 +270,17 @@ export function ItemPage({
           <h2>{yt ? t("yt.description") : t("item.caption")}</h2>
           <pre className="text">{item.caption || (yt ? t("item.none") : t("item.missing"))}</pre>
           {!item.posted && (item.lint?.length ?? 0) > 0 && (
-            <div className="notice warn small">
-              <strong>{t("item.captionCheck")}</strong> {t("item.captionCheckNote")}
-              <ul>
-                {item.lint!.map((c) => (
-                  <li key={c.check}>
-                    {cap(c.check.toLowerCase())}: {c.detail}
-                  </li>
-                ))}
-              </ul>
+            <div className="ds-alert ds-alert--warn small">
+              <div>
+                <strong>{t("item.captionCheck")}</strong> {t("item.captionCheckNote")}
+                <ul>
+                  {item.lint!.map((c) => (
+                    <li key={c.check}>
+                      {cap(c.check.toLowerCase())}: {c.detail}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
           )}
           <h2>{t("item.selfComment")}</h2>
@@ -362,31 +370,39 @@ export function ItemPage({
           (item.posted ? (
             <p className="muted small">{t("item.mediaPosted")}</p>
           ) : (
-            <p className="notice warn">{t("item.mediaMissing")}</p>
+            <p className="ds-alert ds-alert--warn">
+              <span>{t("item.mediaMissing")}</span>
+            </p>
           ))}
       </div>
 
       {item.failed && !item.posted && !done && item.progress?.phase !== "locked" && (
-        <p className="notice bad" role="status">
-          {item.failed.error ? t("item.failedWith", { error: item.failed.error }) : t("item.failed")}{" "}
-          {item.failed.again
-            ? t("item.failedAgain")
-            : t("item.failedMayBeLive", { platform: platformName(item.platform) })}
+        <p className="ds-alert ds-alert--danger" role="status">
+          <span>
+            {item.failed.error ? t("item.failedWith", { error: item.failed.error }) : t("item.failed")}{" "}
+            {item.failed.again
+              ? t("item.failedAgain")
+              : t("item.failedMayBeLive", { platform: platformName(item.platform) })}
+          </span>
         </p>
       )}
       {item.approved && !item.failed && !done && (
-        <p className={`notice ${item.approved.matches ? "ok" : "warn"}`}>
-          <ApprovedText approved={item.approved} />
+        <p className={`ds-alert ${item.approved.matches ? "ds-alert--ok" : "ds-alert--warn"}`}>
+          <span>
+            <ApprovedText approved={item.approved} />
+          </span>
         </p>
       )}
       {!item.posted && item.problems.length > 0 && (
-        <div className="notice bad" role="alert">
-          <strong>{t("item.fixFirst")}</strong>
-          <ul>
-            {item.problems.map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-          </ul>
+        <div className="ds-alert ds-alert--danger" role="alert">
+          <div>
+            <strong>{t("item.fixFirst")}</strong>
+            <ul>
+              {item.problems.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          </div>
         </div>
       )}
 
@@ -419,8 +435,8 @@ export function ItemPage({
             </>
           )}
           {holdMsg && (
-            <p className="notice small" role="status">
-              {holdMsg}
+            <p className="ds-alert small" role="status">
+              <span>{holdMsg}</span>
             </p>
           )}
         </div>
@@ -451,8 +467,8 @@ export function ItemPage({
         <TrialCard keyId={keyId} account={item.account} trial={item.trial} onSaved={reload} />
       )}
       {moved && (
-        <p className="notice ok small" role="status">
-          {moved}
+        <p className="ds-alert ds-alert--ok small" role="status">
+          <span>{moved}</span>
         </p>
       )}
       <details className="key-details">
@@ -484,17 +500,21 @@ export function ItemPage({
       {showBar && !done && (
         <div className="action-bar">
           {err && (
-            <p className="notice bad small" role="alert">
-              {err}
+            <p className="ds-alert ds-alert--danger small" role="alert">
+              <span>{err}</span>
             </p>
           )}
           {paused && (
-            <p className="notice warn small" role="status">
-              {t("item.pausedNote")}
+            <p className="ds-alert ds-alert--warn small" role="status">
+              <span>{t("item.pausedNote")}</span>
             </p>
           )}
           <p className="small">{target}</p>
-          <button className="primary" disabled={busy || !fresh || item.problems.length > 0} onClick={approve}>
+          <button
+            className="ds-btn ds-btn--primary ds-btn--lg ds-btn--block"
+            disabled={busy || !fresh || item.problems.length > 0}
+            onClick={approve}
+          >
             {busy
               ? t("common.waitingPasskey")
               : !fresh
@@ -510,8 +530,8 @@ export function ItemPage({
         </div>
       )}
       {!showBar && err && (
-        <p className="notice bad" role="alert">
-          {err}
+        <p className="ds-alert ds-alert--danger" role="alert">
+          <span>{err}</span>
         </p>
       )}
     </section>
@@ -555,7 +575,7 @@ function ItemName({
       <div className="item-name">
         <h2 className="clip">{title ?? auto}</h2>
         <button
-          className="icon-btn"
+          className="ds-btn ds-btn--secondary ds-btn--icon-only ds-btn--lg"
           onClick={() => {
             setValue(title ?? auto);
             setEditing(true);
@@ -572,6 +592,7 @@ function ItemName({
       <label>
         {t("name.name")}
         <input
+          className="ds-control"
           value={value}
           maxLength={80}
           autoFocus
@@ -584,8 +605,8 @@ function ItemName({
       </label>
       <p className="muted small">{t("name.note", { file: keyId.split("/").pop() ?? keyId })}</p>
       {err && (
-        <p className="notice bad small" role="alert">
-          {err}
+        <p className="ds-alert ds-alert--danger small" role="alert">
+          <span>{err}</span>
         </p>
       )}
       <div className="row actions">
@@ -597,7 +618,11 @@ function ItemName({
         <button onClick={() => setEditing(false)} disabled={busy}>
           {t("common.cancel")}
         </button>
-        <button className="primary inline" onClick={() => save(value)} disabled={busy || !value.trim()}>
+        <button
+          className="ds-btn ds-btn--primary ds-btn--lg"
+          onClick={() => save(value)}
+          disabled={busy || !value.trim()}
+        >
           {busy ? t("common.saving") : t("name.save")}
         </button>
       </div>
@@ -652,13 +677,16 @@ function CoverFrame({
       </div>
       <div className="row actions">
         {ms !== null && <button onClick={() => save(null)}>{t("common.useDefault")}</button>}
-        <button className="primary inline" onClick={() => save(Math.round((ref.current?.currentTime ?? 0.5) * 1000))}>
+        <button
+          className="ds-btn ds-btn--primary ds-btn--lg"
+          onClick={() => save(Math.round((ref.current?.currentTime ?? 0.5) * 1000))}
+        >
           {t("cover.use")}
         </button>
       </div>
       {msg && (
-        <p className="notice small" role="status">
-          {msg}
+        <p className="ds-alert small" role="status">
+          <span>{msg}</span>
         </p>
       )}
     </div>
@@ -707,6 +735,7 @@ function LocationCard({ keyId, location, onSaved }: { keyId: string; location: s
           <label>
             {t("location.label")}
             <input
+              className="ds-control"
               value={value}
               autoFocus
               placeholder="https://www.instagram.com/explore/locations/…"
@@ -715,8 +744,8 @@ function LocationCard({ keyId, location, onSaved }: { keyId: string; location: s
           </label>
           <p className="muted small">{t("location.help")}</p>
           {err && (
-            <p className="notice bad small" role="alert">
-              {err}
+            <p className="ds-alert ds-alert--danger small" role="alert">
+              <span>{err}</span>
             </p>
           )}
           <div className="row actions">
@@ -728,7 +757,7 @@ function LocationCard({ keyId, location, onSaved }: { keyId: string; location: s
             >
               {t("common.cancel")}
             </button>
-            <button className="primary inline" onClick={() => save(value)} disabled={!value.trim()}>
+            <button className="ds-btn ds-btn--primary ds-btn--lg" onClick={() => save(value)} disabled={!value.trim()}>
               {t("location.save")}
             </button>
           </div>
@@ -782,7 +811,7 @@ function TrialCard({
               @{account}
             </a>
             {t("trial.defaultIs", { state: trial.byDefault ? t("trial.on") : t("trial.off") })}{" "}
-            <button className="link-button" disabled={busy} onClick={() => save(null)}>
+            <button className="ds-btn ds-btn--link ds-btn--inline" disabled={busy} onClick={() => save(null)}>
               {t("common.useDefault")}
             </button>
           </>
@@ -797,8 +826,8 @@ function TrialCard({
         )}
       </p>
       {err && (
-        <p className="notice bad small" role="alert">
-          {err}
+        <p className="ds-alert ds-alert--danger small" role="alert">
+          <span>{err}</span>
         </p>
       )}
     </div>
@@ -850,17 +879,23 @@ function Reschedule({ item, onDone }: { item: Item; onDone: (note: string) => vo
           <div className="row">
             <label>
               {t("common.dateIn", { zone: zoneLabel() })}
-              <input type="date" value={date} min={zoneShift(0)} onChange={(e) => setDate(e.target.value)} />
+              <input
+                className="ds-control"
+                type="date"
+                value={date}
+                min={zoneShift(0)}
+                onChange={(e) => setDate(e.target.value)}
+              />
             </label>
             <label>
               {t("common.time")}
-              <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+              <input className="ds-control" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
             </label>
           </div>
           {item.approved && <p className="muted small">{t("reschedule.needsApproval")}</p>}
           {err && (
-            <p className="notice bad small" role="alert">
-              {err}
+            <p className="ds-alert ds-alert--danger small" role="alert">
+              <span>{err}</span>
             </p>
           )}
           <FreeSlots
@@ -882,7 +917,11 @@ function Reschedule({ item, onDone }: { item: Item; onDone: (note: string) => vo
             >
               {t("common.cancel")}
             </button>
-            <button className="primary inline" onClick={() => save()} disabled={busy || !date || !time}>
+            <button
+              className="ds-btn ds-btn--primary ds-btn--lg"
+              onClick={() => save()}
+              disabled={busy || !date || !time}
+            >
               {busy ? t("common.saving") : t("common.saveNewDate")}
             </button>
           </div>
@@ -969,11 +1008,11 @@ function UploadLine({ p, again }: { p: NonNullable<UploadProgress>; again?: bool
       : p.phase === "ready"
         ? readyText(p.at)
         : t(`upload.${p.phase}`);
-  const tone = p.phase === "ready" ? " ok" : p.phase === "locked" ? " bad" : "";
+  const tone = p.phase === "ready" ? "ok" : p.phase === "locked" ? "bad" : "";
   return (
     <div className="card published" role="status">
       <p className="small">
-        <span className={`pill${tone}`}>{t("upload.progress")}</span> {text}
+        <span className={badge(tone)}>{t("upload.progress")}</span> {text}
       </p>
       {p.phase === "uploading" && <progress className="upload-bar" max={100} value={p.percent} aria-hidden="true" />}
       {p.phase === "locked" && (

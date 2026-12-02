@@ -250,7 +250,12 @@ export function QueuePage({
       )}
       {filters && facets.data && (
         <div className="filters">
-          <select value={channel} onChange={(e) => setChannel(e.target.value)} aria-label={t("queue.channel")}>
+          <select
+            className="ds-control ds-control--select"
+            value={channel}
+            onChange={(e) => setChannel(e.target.value)}
+            aria-label={t("queue.channel")}
+          >
             <option value="">{t("queue.allChannels")}</option>
             {facets.data.channels.map((c) => (
               <option key={c.channel} value={c.channel}>
@@ -259,6 +264,7 @@ export function QueuePage({
             ))}
           </select>
           <select
+            className="ds-control ds-control--select"
             value={groups.some((g) => g.group === group) ? group : ""}
             onChange={(e) => setGroup(e.target.value)}
             aria-label={t("queue.project")}

@@ -164,11 +164,11 @@ describe("the Trial Reel copy", () => {
       <TrialCopy trial={{ ...trial, state: "done", error: "trial copy switched off" }} />,
     );
     expect(container.textContent).toBe("Trial Reel not posted: trial copy switched off");
-    expect(container.querySelector(".pill.bad")).toBeNull(); // nothing went wrong
+    expect(container.querySelector(".ds-badge--danger")).toBeNull(); // nothing went wrong
     rerender(<TrialCopy trial={{ ...trial, state: "pending", error: null }} />);
     expect(container.textContent).toBe("Trial Reel posting the trial copy…");
     rerender(<TrialCopy trial={{ ...trial, state: "failed", error: "Instagram busy" }} />);
-    expect(container.querySelector(".pill.bad")).toBeTruthy();
+    expect(container.querySelector(".ds-badge--danger")).toBeTruthy();
   });
 });
 

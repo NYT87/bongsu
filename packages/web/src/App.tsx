@@ -86,7 +86,7 @@ export function App() {
         <h2>{t("workspace.gone")}</h2>
         <button
           type="button"
-          className="primary"
+          className="ds-btn ds-btn--primary ds-btn--lg ds-btn--block"
           onClick={() => {
             location.hash = "#/queue";
             setGone(false);
@@ -181,7 +181,7 @@ function SignedIn({ me, hash, onRefresh }: { me: Me; hash: string; onRefresh: ()
           <div className="head-title">
             <h1 className="clip">
               {title}
-              {me.dryRun && <span className="pill warn">{t("header.dryRun")}</span>}
+              {me.dryRun && <span className="ds-badge ds-badge--warn">{t("header.dryRun")}</span>}
             </h1>
             {me.workspace &&
               (several ? (
@@ -353,8 +353,8 @@ export function WorkspaceSheet({ me, onClose, onSwitched }: { me: Me; onClose: (
         })}
       </ul>
       {err && (
-        <p className="notice bad small" role="alert">
-          {err}
+        <p className="ds-alert ds-alert--danger small" role="alert">
+          <span>{err}</span>
         </p>
       )}
       <button type="button" onClick={() => ref.current?.close()}>
@@ -419,7 +419,7 @@ function SignIn({ me, onDone }: { me: Me; onDone: () => void }) {
         {BRAND.name}
       </h1>
       {!me.setupNeeded && (
-        <button className="primary" disabled={busy} onClick={login}>
+        <button className="ds-btn ds-btn--primary ds-btn--lg ds-btn--block" disabled={busy} onClick={login}>
           {t("sign.signIn")}
         </button>
       )}
@@ -429,6 +429,7 @@ function SignIn({ me, onDone }: { me: Me; onDone: () => void }) {
           {linkedCode() ? t("sign.codeFilled") : t("sign.scan")} {t("sign.codeStays")}
         </p>
         <input
+          className="ds-control"
           value={code}
           onChange={(e) => setCode(e.target.value)}
           placeholder={t("sign.codeLabel")}
@@ -506,6 +507,7 @@ function InvitePage({ token, onDone }: { token: string; onDone: () => void }) {
           <p className="muted">{t("invite.asRole", { role: invite.role })}</p>
           <h3>{t("invite.new")}</h3>
           <input
+            className="ds-control"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t("invite.name")}
@@ -513,7 +515,12 @@ function InvitePage({ token, onDone }: { token: string; onDone: () => void }) {
             autoComplete="name"
           />
           <p className="muted small">{t("invite.passkey")}</p>
-          <button type="button" className="primary" disabled={busy} onClick={() => join("new")}>
+          <button
+            type="button"
+            className="ds-btn ds-btn--primary ds-btn--lg ds-btn--block"
+            disabled={busy}
+            onClick={() => join("new")}
+          >
             {busy ? t("invite.waiting") : t("invite.create")}
           </button>
           <h3>{t("invite.existing")}</h3>
