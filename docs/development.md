@@ -179,7 +179,9 @@ The repository releases with `.github/workflows/release.yml` (Changesets' GitHub
    `Dockerfile` goes to `ghcr.io/<owner>/<repo>` as `<version>`, `<major>.<minor>` and `latest` (amd64 and arm64).
 
 Pull requests opened with `GITHUB_TOKEN` don't trigger other workflows, so CI doesn't run on the Version Packages pull
-request by itself: close and reopen it, or push to its branch. Dependabot (`.github/dependabot.yml`) opens grouped,
+request by itself: close and reopen it, or push to its branch. Each job has its own concurrency group: a Cloudflare deploy waiting for its
+approval (the `production` environment) holds only the deploy's, so the next push to `main` still opens or updates
+the Version Packages pull request. Dependabot (`.github/dependabot.yml`) opens grouped,
 weekly updates for npm, the workflows' actions and the Docker base image.
 
 ## CI
@@ -187,7 +189,7 @@ weekly updates for npm, the workflows' actions and the Docker base image.
 `.github/workflows/`: `ci.yml` runs `biome ci`, `pnpm typecheck`, `pnpm test`, `pnpm test:site`, `pnpm site`,
 `pnpm build` and commitlint over the commits of every pull request and push, and the smoke test (`e2e`, its own job
 since it needs a browser); `pr-title.yml` lints the pull request
-title (again when it's edited), since it becomes the squashed commit's message; `release.yml` (above); `pages.yml`
+title (again when it's edited) as the squashed commit's message, with its ` (#123)`; `release.yml` (above); `pages.yml`
 (the site on GitHub Pages); `mirror.yml` (main and the tags to the private GitLab backup, with the
 `GITLAB_DEPLOY_KEY` secret: an SSH deploy key with write access on the GitLab project). None of them deploys an instance.
 

@@ -24,6 +24,9 @@ jobs:
         with:
           node-version: 22
       - run: pnpm install --frozen-lockfile
+      # checked as the squash writes it, with " (#123)" after it: a title that fits alone can still push the commit on
+      # main past the 100-character header limit (#206)
       - env:
           TITLE: ${{ github.event.pull_request.title }} # through the environment, never into the script
-        run: printf '%s\n' "$TITLE" | pnpm exec commitlint --verbose
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: printf '%s (#%s)\n' "$TITLE" "$NUMBER" | pnpm exec commitlint --verbose
