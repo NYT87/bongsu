@@ -42,11 +42,11 @@ export function Overview({ state, go }: Props) {
       ) : (
         <div className="overview">
           {admin && setupDone(data.setup) < SETUP_STEPS && (
-            <div className="banner setup" role="status">
+            <div className="ds-alert banner" role="status">
               <span>
                 <strong>Finish setting up:</strong> {setupDone(data.setup)} of {SETUP_STEPS} done.
               </span>
-              <button type="button" className="primary" onClick={() => go("start")}>
+              <button type="button" className="ds-btn ds-btn--primary ds-btn--md" onClick={() => go("start")}>
                 Continue
               </button>
             </div>
@@ -136,11 +136,11 @@ function Stat({ label, value, note, onClick }: { label: string; value: number; n
     </>
   );
   return onClick ? (
-    <button type="button" className="card stat-card" onClick={onClick}>
+    <button type="button" className="ds-card stat-card" onClick={onClick}>
       {inner}
     </button>
   ) : (
-    <div className="card stat-card">{inner}</div>
+    <div className="ds-card stat-card">{inner}</div>
   );
 }
 
@@ -148,7 +148,7 @@ const Todo = ({ text, action, onClick }: { text: string; action?: string; onClic
   <li>
     {text}{" "}
     {onClick && (
-      <button type="button" className="link" onClick={onClick}>
+      <button type="button" className="ds-btn ds-btn--link ds-btn--sm" onClick={onClick}>
         {action}
       </button>
     )}

@@ -39,7 +39,7 @@ const open = (path: string) => {
   history.replaceState(null, "", `/dashboard/${path}`);
   return render(<App />);
 };
-const sidebar = () => document.querySelector("aside.sidebar") as HTMLElement;
+const sidebar = () => document.querySelector("aside.ds-app__sidebar") as HTMLElement;
 const png = () => new File([new Uint8Array([137, 80, 78, 71])], "mark.png", { type: "image/png" });
 
 describe("Settings: the Icon card", () => {
@@ -60,7 +60,7 @@ describe("Settings: the Icon card", () => {
   it("shows the app's version and commit beside the server's", async () => {
     fakeApi({ "GET state": () => ({ body: state() }), "GET settings": settings });
     open("settings");
-    const card = (await screen.findByRole("heading", { name: "Version" })).closest(".card") as HTMLElement;
+    const card = (await screen.findByRole("heading", { name: "Version" })).closest(".ds-card") as HTMLElement;
     expect(within(card).getByText(__APP_VERSION__.commit)).toBeTruthy();
     expect(within(card).getByText("unknown commit")).toBeTruthy();
     expect(card.textContent).toContain("0.7.0");
@@ -69,7 +69,7 @@ describe("Settings: the Icon card", () => {
   it("links the instance's privacy policy and terms under the version", async () => {
     fakeApi({ "GET state": () => ({ body: state() }), "GET settings": settings });
     open("settings");
-    const card = (await screen.findByRole("heading", { name: "Version" })).closest(".card") as HTMLElement;
+    const card = (await screen.findByRole("heading", { name: "Version" })).closest(".ds-card") as HTMLElement;
     expect(within(card).getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe("/privacy/");
     expect(within(card).getByRole("link", { name: "Terms" }).getAttribute("href")).toBe("/terms/");
   });
@@ -102,7 +102,7 @@ describe("Settings: the Icon card", () => {
     });
     open("settings");
     await userEvent.setup().upload(await screen.findByLabelText("Upload an icon"), png());
-    const card = (await screen.findByText("The icon must be square.")).closest(".card") as HTMLElement;
+    const card = (await screen.findByText("The icon must be square.")).closest(".ds-card") as HTMLElement;
     expect(within(card).getByRole("heading", { name: "Icon" })).toBeTruthy();
     expect(screen.queryByText("Icon saved.")).toBeNull();
     expect(sidebar().querySelector("img.ws-avatar")).toBeNull();
@@ -523,7 +523,7 @@ describe("Workspaces: a workspace's detail page (#140)", () => {
     await user.click(await screen.findByRole("link", { name: "Demo Running" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Demo Running" })).toBeTruthy();
     expect(location.pathname).toBe("/dashboard/admin/workspaces/b");
-    const people = (await screen.findByRole("heading", { name: "People" })).closest(".card") as HTMLElement;
+    const people = (await screen.findByRole("heading", { name: "People" })).closest(".ds-card") as HTMLElement;
     const rows = within(people)
       .getAllByRole("row")
       .slice(1)
@@ -533,7 +533,7 @@ describe("Workspaces: a workspace's detail page (#140)", () => {
       ["eda@example.com", "Editor", "Member"],
       ["new@example.com", "Creator", expect.stringMatching(/^Invited, until /)],
     ]);
-    const accounts = screen.getByRole("heading", { name: "Connected accounts" }).closest(".card") as HTMLElement;
+    const accounts = screen.getByRole("heading", { name: "Connected accounts" }).closest(".ds-card") as HTMLElement;
     expect(within(accounts).getByText("demo_running")).toBeTruthy();
     expect(within(accounts).getByText("Instagram")).toBeTruthy();
     await user.click(within(people).getByRole("button", { name: "Copy link" }));
@@ -566,7 +566,7 @@ describe("Workspaces: the instance admins (#139)", () => {
     });
     open("admin/workspaces");
     const user = userEvent.setup();
-    const card = (await screen.findByRole("heading", { name: "Instance admins" })).closest(".card") as HTMLElement;
+    const card = (await screen.findByRole("heading", { name: "Instance admins" })).closest(".ds-card") as HTMLElement;
     const rows = async () =>
       (await within(card).findAllByRole("row")).slice(1).map((r) => r.querySelector("td")?.textContent);
     expect(await rows()).toEqual(["Ada (ada@example.com) (you)", "Eda (eda@example.com)"]);

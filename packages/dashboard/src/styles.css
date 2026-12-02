@@ -1,24 +1,10 @@
-/* The dashboard: the PWA's tokens (packages/web/src/tokens.css) and the layout and components of DESIGN.md. */
-@import "@bongsu/web/tokens.css";
+/* The dashboard (DESIGN.md): @nyt87/ui with the bongsu-app theme (the creator app's slate and Go Green; <html
+   data-accent="bongsu-app">). This file holds only what is the dashboard's own: the page frame, the workspace
+   switcher, the secret and QR panels, the overview's figures, and the small text helpers. */
+@import "@nyt87/tokens/tokens.css";
+@import "@nyt87/tokens/themes/bongsu-app.css";
+@import "@nyt87/ui/styles.css";
 
-:root {
-  /* Text on a tint of its own colour (the selected nav item, pills, the banner's label): the shared tokens reach
-     only ~4.1–4.4:1 there in light mode, so these are a step darker; dark mode keeps the tokens. */
-  --accent-ink: #166534;
-  --ok-ink: #166534;
-  --warn-ink: #92400e;
-  /* muted text on a grey tint (the switcher's role pill): --muted reaches only ~4.0:1 there, ~4.3:1 in dark mode */
-  --muted-ink: #475569;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --radius: 12px;
-  --sidebar: 232px;
-}
-:root[data-theme="dark"] {
-  --accent-ink: var(--accent);
-  --ok-ink: var(--ok);
-  --warn-ink: var(--warn);
-  --muted-ink: #cbd5e1;
-}
 * {
   box-sizing: border-box;
 }
@@ -26,16 +12,11 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
-  font:
-    16px / 1.45 system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    sans-serif;
+  font: 16px / 1.45 var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 a {
-  color: var(--accent);
+  color: var(--link);
 }
 h1 {
   font-size: 24px;
@@ -49,85 +30,62 @@ p {
   margin: 0 0 12px;
 }
 .muted {
-  color: var(--muted);
+  color: var(--fg-muted);
 }
 .small {
   font-size: 13px;
 }
 .mono {
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: 14px;
   word-break: break-all;
 }
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-/* "Skip to content": the first stop for the keyboard, shown only when focused */
-.skip {
-  position: absolute;
-  left: 16px;
-  top: -100px;
-  z-index: 60;
-  padding: 10px 16px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
-}
-.skip:focus {
-  top: 12px;
-}
-/* the page heading (on a section change) and the main area (after "Skip to content") take focus without a ring */
-h1[tabindex="-1"]:focus,
-main[tabindex="-1"]:focus {
-  outline: none;
-}
-.vh {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
+.nowrap {
   white-space: nowrap;
 }
+.error {
+  font-size: 14px;
+  color: var(--danger);
+  margin-top: 6px;
+}
+.empty {
+  color: var(--fg-muted);
+  padding: 8px 0;
+}
+main[tabindex="-1"]:focus,
+h1[tabindex="-1"]:focus {
+  outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
-/* ---- layout: sidebar + content; one centred card when signed out */
-.shell {
-  display: grid;
-  grid-template-columns: var(--sidebar) 1fr;
-  min-height: 100vh;
+/* ---- the frame: ds-app (sidebar + content), one centred card when signed out */
+.content {
+  max-width: 960px;
 }
-.sidebar {
-  border-right: 1px solid var(--line);
-  background: var(--card);
-  padding: 20px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  position: sticky;
-  top: 0;
-  height: 100vh;
+.page-head {
+  margin-bottom: 24px;
 }
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 8px 16px;
+/* the top bar only exists for the drawer's menu button (ds-app turns the sidebar into a drawer under 860px) */
+@media (min-width: 860.02px) {
+  .dash-bar {
+    display: none;
+  }
+}
+.dash-bar__title {
   font-weight: 700;
-}
-.brand img {
-  border-radius: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* the admin dashboard's label under the brand */
 .workspace {
-  padding: 0 8px 12px;
+  padding: 0 var(--space-3);
   font-size: 13px;
-}
-.icon-preview {
-  display: block;
-  margin: 0 0 12px;
-  border-radius: 14px;
 }
 .workspace-name {
   font-weight: 600;
@@ -135,8 +93,102 @@ main[tabindex="-1"]:focus {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* the workspace token (Switcher.tsx): its image, its name cut short, the person's role; with several workspaces a
-   button that opens their menu */
+.icon-preview {
+  display: block;
+  margin: 0 0 12px;
+  border-radius: 14px;
+}
+/* the link between the workspace's dashboard and the admin one, kept at the bottom above who is signed in */
+.dash-switch {
+  margin-top: auto;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+/* the second link sits right under the first, not a sidebar gap (--space-4) away */
+.dash-switch + .dash-switch {
+  margin-top: calc(var(--space-1) - var(--space-4));
+  padding-top: 0;
+  border-top: 0;
+}
+.ds-app__sidebar .user {
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.dash-switch + .user {
+  margin-top: 0;
+}
+/* a link to the person's own page (Me.tsx), looking like the name it was */
+.user .who {
+  flex: 1;
+  min-width: 0;
+  display: block;
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--fg);
+  text-decoration: none;
+}
+.user .who:hover,
+.user .who[aria-current="page"] {
+  background: var(--bg-sunken);
+}
+.user .who > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.user .name {
+  font-weight: 600;
+}
+.ds-app__main {
+  padding: var(--space-6);
+}
+@media (max-width: 860px) {
+  .ds-app__main {
+    padding: var(--space-5) var(--space-4);
+  }
+}
+/* above the content: the dry-run notice, a failed switch, the overview's "Finish setting up" */
+.banner {
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: var(--space-5);
+  font-size: 14px;
+}
+.banner-short {
+  display: none;
+}
+@media (max-width: 640px) {
+  .banner-more {
+    display: none;
+  }
+  .banner-short {
+    display: inline;
+  }
+}
+.centered {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px 16px;
+}
+.centered .ds-card {
+  width: 100%;
+  max-width: 440px;
+}
+.centered .ds-brand {
+  font-size: 20px;
+}
+
+/* ---- the workspace token (Switcher.tsx): its image, its name cut short, the person's role; with several workspaces
+   a button that opens their menu */
 .ws-switcher {
   position: relative;
 }
@@ -146,10 +198,9 @@ main[tabindex="-1"]:focus {
   gap: 8px;
   width: 100%;
   min-height: 44px;
-  margin: 0 0 12px;
   padding: 6px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--fg);
   font: inherit;
@@ -161,7 +212,7 @@ button.ws-token {
 }
 button.ws-token:hover,
 button.ws-token[aria-expanded="true"] {
-  background: color-mix(in srgb, var(--line) 50%, transparent);
+  background: var(--bg-sunken);
 }
 .ws-avatar {
   flex: none;
@@ -182,30 +233,30 @@ button.ws-token[aria-expanded="true"] {
 .ws-role {
   flex: none;
   padding: 1px 6px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--line) 80%, transparent);
-  color: var(--muted-ink);
+  border-radius: var(--radius-full);
+  background: var(--bg-sunken);
+  color: var(--fg-muted);
   font-size: 11px;
   font-weight: 500;
 }
 .ws-chevrons,
 .ws-check {
   flex: none;
-  color: var(--muted);
+  color: var(--fg-muted);
 }
 .ws-menu {
   position: absolute;
   z-index: 20;
-  top: calc(100% - 8px);
+  top: calc(100% + 4px);
   left: 0;
   width: max(100%, 280px);
   max-height: 60vh;
   overflow: auto;
   padding: 6px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--card);
-  box-shadow: 0 12px 32px rgb(15 23 42 / 0.14);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-md);
 }
 .ws-menu button {
   display: flex;
@@ -215,7 +266,7 @@ button.ws-token[aria-expanded="true"] {
   min-height: 44px;
   padding: 6px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--fg);
   font: inherit;
@@ -226,7 +277,7 @@ button.ws-token[aria-expanded="true"] {
 .ws-menu button:hover,
 .ws-menu button:focus-visible,
 .ws-menu button[aria-checked="true"] {
-  background: color-mix(in srgb, var(--line) 50%, transparent);
+  background: var(--bg-sunken);
 }
 .ws-menu .ws-name {
   font-weight: 500;
@@ -238,7 +289,7 @@ button.ws-token[aria-expanded="true"] {
   gap: 8px;
   margin: -6px -6px 6px;
   padding: 4px 10px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
 }
 .ws-search input {
   flex: 1;
@@ -247,6 +298,8 @@ button.ws-token[aria-expanded="true"] {
   padding: 0 4px;
   border: 0;
   background: none;
+  color: var(--fg);
+  font: inherit;
   font-size: 14px;
 }
 .ws-search input:focus {
@@ -258,268 +311,174 @@ button.ws-token[aria-expanded="true"] {
 .ws-esc {
   flex: none;
   padding: 1px 6px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 6px;
-  color: var(--muted);
+  color: var(--fg-muted);
   font: inherit;
   font-size: 11px;
 }
 .ws-empty {
   margin: 0;
   padding: 16px 10px;
-  color: var(--muted);
+  color: var(--fg-muted);
   font-size: 14px;
   text-align: center;
 }
-.nav a {
-  display: block;
-  padding: 9px 12px;
-  border-radius: 8px;
-  color: var(--fg);
-  text-decoration: none;
-  font-size: 15px;
+
+/* ---- spacing between the design system's parts */
+.ds-card,
+.ds-table-wrap {
+  margin-bottom: var(--space-4);
 }
-/* a heading over a group of links (Instance: what's instance-wide) */
-.nav .nav-group {
-  margin: 16px 0 4px;
-  padding: 0 12px;
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
+.ds-card .ds-table-wrap:last-child {
+  margin-bottom: 0;
 }
-.nav a:hover {
-  background: color-mix(in srgb, var(--line) 50%, transparent);
+.ds-field + .ds-field,
+.ds-field + .ds-choice,
+.ds-choice + .ds-field {
+  margin-top: var(--space-4);
 }
-.nav a[aria-current="page"] {
-  background: color-mix(in srgb, var(--accent) 14%, var(--card));
-  color: var(--accent-ink);
-  font-weight: 600;
+.ds-choice {
+  margin: var(--space-2) 0;
 }
-/* the link between the workspace's dashboard and the admin one, kept at the bottom above who is signed in */
-.dash-switch {
-  margin-top: auto;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
+.ds-tabs__list {
+  margin-bottom: var(--space-4);
 }
-.dash-switch + .dash-switch {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
-.sidebar .dash-switch + .user {
-  margin-top: 8px;
-}
-.sidebar .user {
-  margin-top: auto;
-  padding: 12px 0 0 8px;
-  border-top: 1px solid var(--line);
-  font-size: 13px;
+.row {
   display: flex;
-  align-items: center;
   gap: 8px;
-}
-.user .who {
-  flex: 1;
-  min-width: 0;
-  /* a link to the person's own page (Me.tsx), looking like the name it was */
-  display: block;
-  margin: -6px 0 -6px -8px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  color: var(--fg);
-  text-decoration: none;
-}
-.user .who:hover,
-.user .who[aria-current="page"] {
-  background: color-mix(in srgb, var(--line) 50%, transparent);
-}
-.user .who > div {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.user .name {
-  font-weight: 600;
-}
-/* A square, borderless button around one icon; the icon's meaning is in aria-label and title. */
-button.icon-btn {
-  width: 36px;
-  min-height: 36px;
-  padding: 0;
-  border-color: transparent;
-  background: none;
-  color: var(--muted);
-  flex: none;
-}
-button.icon-btn:hover {
-  color: var(--fg);
-  background: color-mix(in srgb, var(--line) 50%, transparent);
-}
-.main {
-  padding: 32px;
-  min-width: 0;
-}
-.content {
-  max-width: 960px;
-}
-.page-head {
-  margin-bottom: 24px;
-}
-.banner {
-  background: color-mix(in srgb, var(--warn) 14%, var(--card));
-  border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--line));
-  color: var(--fg);
-  border-radius: var(--radius);
-  padding: 10px 16px;
-  margin-bottom: 24px;
-  font-size: 14px;
-}
-.banner a {
-  color: var(--accent-ink);
-}
-/* the overview's "Finish setting up" prompt: a quiet card with one action, not a second warning */
-.banner.setup {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
   flex-wrap: wrap;
-  background: var(--card);
-  border-color: var(--line);
-  margin-bottom: 16px;
 }
-.banner.setup strong {
-  color: var(--fg);
+.row.spread {
+  justify-content: space-between;
 }
-/* Get started's time zone form: the two fields side by side where there's room */
-.inline-form {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 0 16px;
-}
-.inline-form .actions {
-  grid-column: 1 / -1;
-}
-.inline-form > div > label:first-child {
-  margin-top: 0;
-}
-.banner-short {
-  display: none;
-}
-@media (max-width: 640px) {
-  .banner {
-    padding: 8px 12px;
-    margin-bottom: 16px;
-  }
-  .banner-more {
-    display: none;
-  }
-  .banner-short {
-    display: inline;
-  }
-}
-.banner strong {
-  color: var(--warn-ink);
-}
-.centered {
-  min-height: 100vh;
+.actions {
   display: flex;
-  flex-direction: column;
+  gap: 8px;
+  justify-content: flex-end;
   align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 24px 16px;
-}
-.centered .card {
-  width: 100%;
-  max-width: 440px;
-}
-.centered .brand {
-  padding: 0;
-  font-size: 20px;
-  flex: none;
+  margin-top: 16px;
 }
 /* signed out: one full-width primary button, the secondary link centred under it */
 .actions.stacked {
   flex-direction: column;
   align-items: stretch;
 }
-.actions.stacked button.link {
+.actions.stacked .ds-btn--link {
   align-self: center;
 }
-.menu-btn {
-  display: none;
+/* a table's action column: right-aligned, one line; stacked on a phone, the actions wrap under the row */
+.ds-table .right {
+  text-align: right;
+  white-space: nowrap;
 }
-@media (max-width: 900px) {
-  .shell {
-    grid-template-columns: 1fr;
-    align-content: start;
-  }
-  .sidebar {
-    position: static;
-    height: auto;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-    padding: 12px 16px;
-  }
-  .brand {
-    padding: 0;
-    flex: 1;
-  }
-  .workspace {
-    order: 3;
-    flex-basis: 100%;
-    padding: 8px 0 0;
-  }
-  /* the workspace token takes the brand's place in the top bar, beside the menu button */
-  .ws-switcher,
-  .sidebar > .ws-token {
-    flex: 1;
-    min-width: 0;
-  }
-  .ws-token {
-    margin: 0;
-  }
-  .menu-btn {
-    display: inline-flex;
-  }
-  .nav,
-  .sidebar .user {
-    display: none;
-    width: 100%;
-  }
-  .sidebar.open .nav {
-    display: block;
-  }
-  .sidebar.open .user {
+@media (max-width: 40rem) {
+  .ds-table.ds-table--stack td.right {
     display: flex;
-    margin-top: 8px;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 6px;
   }
-  .main {
-    padding: 24px 16px;
-  }
+}
+tr.muted td {
+  color: var(--fg-muted);
 }
 
-/* ---- components */
-.card {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 24px;
-  margin-bottom: 16px;
+/* ---- the dashboard's own panels */
+/* a secret shown once (SecretOnce) */
+.secret {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  background: var(--bg);
+  margin: 12px 0;
 }
-.card-head {
+.secret .mono {
+  display: block;
+  margin-bottom: 12px;
+}
+.codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 16px;
+  margin-bottom: 12px;
+}
+/* the QR code on a white tile in both themes, so any camera reads it */
+.qr {
+  background: #ffffff;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  width: max-content;
+  margin: 12px 0;
+}
+.qr svg {
+  display: block;
+  width: 200px;
+  height: 200px;
+}
+.inset {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  margin-bottom: 16px;
+  background: var(--bg);
+}
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 24px;
+  margin: 0;
+}
+.facts dt {
+  color: var(--fg-muted);
+  font-size: 14px;
+}
+.facts dd {
+  margin: 0;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 16px 0 0;
+}
+legend {
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+/* Get started's time zone form: the two fields side by side where there's room */
+.inline-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-4) 16px;
+}
+.inline-form .ds-field + .ds-field {
+  margin-top: 0;
+}
+.inline-form .actions {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+/* an account's caption rules in its table row: short labelled number fields, the default as the placeholder */
+.rules {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.rules label {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 8px;
 }
+.rules .ds-control {
+  width: 5.5em;
+  min-height: 32px;
+  padding: 4px 8px;
+}
+
+/* ---- overview */
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -536,310 +495,37 @@ button.icon-btn:hover {
   align-items: baseline;
   gap: 8px;
 }
-/* phones: what needs the owner comes first, the four numbers after it in two columns */
-@media (max-width: 640px) {
-  .overview .card:not(.stat-card) {
-    order: -1;
-    margin-bottom: 16px;
-  }
-  .grid.stats {
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-  }
-  .grid.stats .stat-card {
-    padding: 16px;
-  }
-  /* the action goes under its line: a 44px target inside the text would space the lines unevenly */
-  .todo button.link {
-    display: flex;
-    padding-left: 0;
-  }
-}
 .stat {
   font-size: 28px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-button,
-.button {
-  font: inherit;
-  font-size: 15px;
-  min-height: 40px;
-  padding: 0 16px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  color: var(--fg);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  transition:
-    background 150ms,
-    border-color 150ms;
-  text-decoration: none;
-}
-button:hover {
-  border-color: var(--muted);
-}
-button.primary,
-.button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
-}
-button.danger {
-  color: var(--bad);
-}
-/* the banner's red, the same in both themes: white on dark mode's lighter --bad is only ~2.8:1 */
-button.danger.filled {
-  background: var(--banner-bad);
-  border-color: var(--banner-bad);
-  color: var(--on-banner);
-}
-button.link {
-  border: 0;
-  background: none;
-  color: var(--accent);
-  min-height: 32px;
-  padding: 0 6px;
-}
-/* A destructive row action reads as text until pointed at or focused; its confirmation dialog carries the red. */
-button.link.danger {
-  color: var(--muted);
-}
-button.link.danger:hover,
-button.link.danger:focus-visible {
-  color: var(--bad);
-}
-button[aria-disabled="true"],
-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.actions {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-  margin-top: 16px;
-}
-.pill {
-  display: inline-block;
-  font-size: 13px;
-  padding: 2px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  color: var(--muted);
-  white-space: nowrap;
-}
-.pill.ok {
-  color: var(--ok-ink);
-  background: color-mix(in srgb, var(--ok) 10%, transparent);
-  border-color: color-mix(in srgb, var(--ok) 30%, transparent);
-}
-.pill.warn {
-  color: var(--warn-ink);
-  background: color-mix(in srgb, var(--warn) 10%, transparent);
-  border-color: color-mix(in srgb, var(--warn) 30%, transparent);
-}
-.pill.bad {
-  color: var(--bad);
-  background: color-mix(in srgb, var(--bad) 10%, transparent);
-  border-color: color-mix(in srgb, var(--bad) 30%, transparent);
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 15px;
-}
-th {
-  text-align: left;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--muted);
-  padding: 0 12px 8px;
-  border-bottom: 1px solid var(--line);
-}
-td {
-  padding: 12px;
-  border-bottom: 1px solid var(--line);
-  vertical-align: top;
-}
-tr:last-child td {
-  border-bottom: 0;
-}
-td:first-child,
-th:first-child {
-  padding-left: 0;
-}
-td.right,
-th.right {
-  text-align: right;
-  white-space: nowrap;
-}
-.table-wrap {
-  overflow-x: auto;
-  position: relative; /* keeps the visually hidden headers inside the scroll box */
-}
-
-label {
-  display: block;
-  font-weight: 600;
-  font-size: 14px;
-  margin: 16px 0 6px;
-}
-/* only a form's first field sits flush (each Field wraps its label in its own div) */
-form > div:first-child > label:first-child {
-  margin-top: 0;
-}
-input,
-select {
-  font: inherit;
-  width: 100%;
-  min-height: 42px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--fg);
-}
-/* a placeholder is a hint, never a value: muted and italic, so an empty field doesn't read as a filled one */
-input::placeholder {
-  color: var(--muted);
-  font-style: italic;
-  opacity: 1;
-}
-/* a box or a dot keeps its own size: the full-width field rule above would stretch it across its label's row */
-input[type="checkbox"],
-input[type="radio"] {
-  width: 18px;
-  height: 18px;
-  min-height: 0;
-  accent-color: var(--accent);
-}
-.help {
-  font-size: 13px;
-  color: var(--muted);
-  margin-top: 6px;
-}
-.error {
-  font-size: 14px;
-  color: var(--bad);
-  margin-top: 6px;
-}
-.check {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-weight: 400;
-  margin: 8px 0;
-}
-/* an account's caption rules in its table row: short labelled number fields, the default as the placeholder */
-.rules {
-  display: grid;
-  gap: 6px;
-  font-size: 13px;
-}
-.rules label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0;
-  font-weight: 400;
-}
-.rules input[type="number"] {
-  width: 5.5em;
-  min-height: 32px;
-  padding: 4px 8px;
-}
-
-.secret {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 16px;
-  background: var(--bg);
-  margin: 12px 0;
-}
-.secret .mono {
-  display: block;
-  margin-bottom: 12px;
-}
-.codes {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 16px;
-  margin-bottom: 12px;
-}
-.qr {
-  background: var(--qr-tile);
-  padding: 12px;
-  border-radius: var(--radius);
-  width: max-content;
-  margin: 12px 0;
-}
-.qr svg {
-  display: block;
-  width: 200px;
-  height: 200px;
-}
-
-dialog {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--card);
-  color: var(--fg);
-  padding: 24px;
-  max-width: 440px;
-  width: calc(100% - 32px);
-}
-dialog::backdrop {
-  background: rgb(15 23 42 / 0.5);
-}
-.empty {
-  color: var(--muted);
-  padding: 8px 0;
-}
-.nowrap {
-  white-space: nowrap;
-}
-tr.muted td {
-  color: var(--muted);
-}
-
-/* ---- pages */
 .stat-card {
   display: block;
-  text-align: left;
   margin: 0;
-  min-height: 0;
   padding: 20px;
-  font-weight: 400;
+  text-align: left;
 }
 /* top-aligned like the plain card beside it (a button centres its content by default) */
 button.stat-card {
   width: 100%;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
   align-items: stretch;
-  gap: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
   transition:
     border-color 150ms,
     background 150ms;
 }
 button.stat-card:hover {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 5%, var(--card));
+  background: color-mix(in srgb, var(--accent) 5%, var(--bg-raised));
+}
+button.stat-card:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 /* a clickable card says so: "View" with a chevron, in the corner */
 .stat-card .go {
@@ -856,13 +542,26 @@ button.stat-card:hover {
 .todo li {
   margin: 6px 0;
 }
-.kinds {
-  margin: 0;
-  padding-left: 20px;
+/* phones: what needs the owner comes first, the four numbers after it in two columns */
+@media (max-width: 640px) {
+  .overview .ds-card:not(.stat-card) {
+    order: -1;
+  }
+  .grid.stats {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .grid.stats .stat-card {
+    padding: 16px;
+  }
+  /* the action goes under its line: a 44px target inside the text would space the lines unevenly */
+  .todo .ds-btn--link {
+    display: flex;
+    padding-left: 0;
+  }
 }
-.kinds li {
-  margin: 8px 0;
-}
+
+/* ---- connections and OAuth apps */
 .device-setup {
   display: flex;
   gap: 24px;
@@ -872,61 +571,6 @@ button.stat-card:hover {
 .device-setup ol {
   margin: 12px 0;
   padding-left: 20px;
-}
-.inset {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 16px;
-  margin-bottom: 16px;
-  background: var(--bg);
-}
-fieldset {
-  border: 0;
-  padding: 0;
-  margin: 16px 0 0;
-}
-legend {
-  font-weight: 600;
-  font-size: 14px;
-  margin-bottom: 6px;
-}
-.facts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 8px 24px;
-  margin: 0;
-}
-.facts dt {
-  color: var(--muted);
-  font-size: 14px;
-}
-.facts dd {
-  margin: 0;
-}
-.actions {
-  align-items: center;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  * {
-    transition: none !important;
-    animation: none !important;
-  }
-}
-
-/* ---- connections and OAuth apps */
-.notice {
-  border-radius: var(--radius);
-  padding: 10px 16px;
-  margin-bottom: 16px;
-  font-size: 14px;
-  border: 1px solid var(--line);
-  background: var(--card);
-}
-.notice.bad {
-  border-color: color-mix(in srgb, var(--bad) 40%, var(--line));
-  background: color-mix(in srgb, var(--bad) 8%, var(--card));
-  color: var(--fg);
 }
 .connect-list {
   list-style: none;
@@ -940,15 +584,10 @@ legend {
   gap: 16px;
   flex-wrap: wrap;
   padding: 12px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
 }
 .connect-list li:last-child {
   border-bottom: 0;
-}
-button.link.inline {
-  min-height: 0;
-  padding: 0;
-  font-size: inherit;
 }
 .redirects {
   list-style: none;
@@ -964,64 +603,9 @@ button.link.inline {
 }
 .redirects code {
   background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   padding: 6px 10px;
-}
-.row.spread {
-  justify-content: space-between;
-}
-
-/* ---- toasts: top right, over everything; full width at phone sizes */
-.toasts {
-  position: fixed;
-  top: 16px;
-  right: 16px;
-  z-index: 50;
-  display: grid;
-  gap: 8px;
-  width: min(380px, calc(100vw - 32px));
-}
-.toast {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px 8px 12px 16px;
-  border-radius: var(--radius);
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--ok);
-  background: var(--card);
-  color: var(--fg);
-  font-size: 14px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
-  animation: toast-in 0.2s ease-out;
-}
-.toast.bad {
-  border-left-color: var(--bad);
-}
-.toast span {
-  flex: 1;
-  padding-top: 2px;
-  overflow-wrap: anywhere;
-}
-.toast-close {
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font-size: 20px;
-  line-height: 1;
-  min-width: 32px;
-  min-height: 32px;
-  padding: 0;
-}
-.toast-close:hover {
-  color: var(--fg);
-}
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
 }
 
 /* ---- the guides (docs/), one reading column */
@@ -1036,188 +620,8 @@ button.link.inline {
   align-items: center;
   padding: 8px 0 16px;
   margin-bottom: 24px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
 }
-.docs-head .brand {
-  padding: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-  color: var(--fg);
-  text-decoration: none;
-}
-.prose {
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-.prose h1 {
-  font-size: 28px;
-  margin: 0 0 16px;
-}
-.prose h2 {
-  font-size: 21px;
-  margin: 32px 0 12px;
-}
-.prose h3 {
-  font-size: 17px;
-  margin: 24px 0 8px;
-}
-.prose :is(h1, h2, h3, h4) {
-  scroll-margin-top: 16px;
-}
-.prose :is(ul, ol) {
-  padding-left: 24px;
-  margin: 0 0 12px;
-}
-.prose li + li {
-  margin-top: 4px;
-}
-.prose code {
-  font-family: var(--mono);
-  font-size: 0.88em;
-  background: color-mix(in srgb, var(--line) 45%, transparent);
-  border-radius: 4px;
-  padding: 1px 4px;
-}
-.prose pre {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 12px 16px;
-  overflow-x: auto;
-  margin: 0 0 12px;
-}
-.prose pre code {
-  background: none;
-  padding: 0;
-  overflow-wrap: normal;
-}
-.prose table {
-  display: block;
-  overflow-x: auto;
-  border-collapse: collapse;
-  margin: 0 0 16px;
-  font-size: 14px;
-}
-.prose :is(th, td) {
-  border: 1px solid var(--line);
-  padding: 6px 10px;
-  text-align: left;
-  vertical-align: top;
-}
-.prose blockquote {
-  margin: 0 0 12px;
-  padding: 4px 16px;
-  border-left: 3px solid var(--line);
-  color: var(--muted);
-}
-.prose img {
-  max-width: 100%;
-}
-
-/* ---- phones: tables become stacked rows (label: value), so no column is squeezed or scrolled sideways */
-@media (max-width: 640px) {
-  table.stack thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-  }
-  table.stack,
-  table.stack tbody,
-  table.stack tr,
-  table.stack td {
-    display: block;
-    width: 100%;
-  }
-  table.stack tr {
-    padding: 12px 0;
-    border-bottom: 1px solid var(--line);
-  }
-  table.stack tr:last-child {
-    border-bottom: 0;
-  }
-  table.stack td {
-    border: 0;
-    padding: 3px 0;
-    text-align: left;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  /* the label sits in a fixed left column; the cell's own content (text, pills, a second line) flows as it would */
-  table.stack td[data-label] {
-    position: relative;
-    padding-left: 8rem;
-  }
-  table.stack td[data-label]::before {
-    content: attr(data-label);
-    position: absolute;
-    left: 0;
-    top: 4px;
-    width: 7.5rem;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--muted);
-  }
-  table.stack td.right {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding-top: 6px;
-  }
-  table.stack td.right button.link {
-    padding: 0 10px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-  }
-}
-
-/* ---- touch: 44px targets (buttons, row actions, fields) where the pointer is a finger */
-@media (pointer: coarse), (max-width: 640px) {
-  button,
-  .button,
-  button.link,
-  input:not([type="checkbox"]):not([type="radio"]),
-  select {
-    min-height: 44px;
-  }
-  button.link.inline {
-    min-height: 0;
-  }
-  button.icon-btn {
-    width: 44px;
-    min-height: 44px;
-  }
-  .check input[type="checkbox"],
-  .check input[type="radio"] {
-    width: 22px;
-    height: 22px;
-  }
-}
-
-/* a page's parts (Settings: General, Media, OAuth apps) */
-.subnav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0 0 16px;
-  border-bottom: 1px solid var(--line);
-}
-.subnav a {
-  padding: 8px 12px;
-  margin-bottom: -1px;
-  border-bottom: 2px solid transparent;
-  color: var(--muted);
-  text-decoration: none;
-  font-size: 15px;
-}
-.subnav a:hover {
-  color: var(--fg);
-}
-.subnav a[aria-current="page"] {
-  color: var(--accent-ink);
-  font-weight: 600;
-  border-bottom-color: var(--accent);
+.docs-head .ds-brand {
+  font-size: var(--text-md);
 }

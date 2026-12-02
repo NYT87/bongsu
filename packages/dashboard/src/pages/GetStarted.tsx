@@ -70,7 +70,12 @@ export function GetStarted({ state, go }: Props) {
             <form onSubmit={saveZone} className="inline-form">
               <Field label="Time zone">
                 {(p) => (
-                  <select {...p} value={tz} onChange={(e) => setTz(e.target.value)}>
+                  <select
+                    className="ds-control ds-control--select"
+                    {...p}
+                    value={tz}
+                    onChange={(e) => setTz(e.target.value)}
+                  >
                     {(zones.includes(tz) ? zones : [tz, ...zones]).map((z) => (
                       <option key={z}>{z}</option>
                     ))}
@@ -79,7 +84,12 @@ export function GetStarted({ state, go }: Props) {
               </Field>
               <Field label="Daily digest">
                 {(p) => (
-                  <select {...p} value={hour} onChange={(e) => setHour(Number(e.target.value))}>
+                  <select
+                    className="ds-control ds-control--select"
+                    {...p}
+                    value={hour}
+                    onChange={(e) => setHour(Number(e.target.value))}
+                  >
                     {HOURS.map((h) => (
                       <option key={h} value={h}>
                         {String(h).padStart(2, "0")}:00
@@ -94,7 +104,12 @@ export function GetStarted({ state, go }: Props) {
                     {err}
                   </span>
                 )}
-                <button className={data.setup.timezone ? "" : "primary"} type="submit">
+                <button
+                  className={
+                    data.setup.timezone ? "ds-btn ds-btn--secondary ds-btn--md" : "ds-btn ds-btn--primary ds-btn--md"
+                  }
+                  type="submit"
+                >
                   {data.setup.timezone ? "Save again" : "Save"}
                 </button>
               </div>
@@ -108,7 +123,13 @@ export function GetStarted({ state, go }: Props) {
             </p>
             {state.instanceAdmin ? (
               <div className="actions">
-                <button type="button" className={data.setup.oauthApp ? "" : "primary"} onClick={() => go("admin/apps")}>
+                <button
+                  type="button"
+                  className={
+                    data.setup.oauthApp ? "ds-btn ds-btn--secondary ds-btn--md" : "ds-btn ds-btn--primary ds-btn--md"
+                  }
+                  onClick={() => go("admin/apps")}
+                >
                   Open OAuth apps
                 </button>
               </div>
@@ -125,7 +146,11 @@ export function GetStarted({ state, go }: Props) {
               <div className="actions">
                 <button
                   type="button"
-                  className={data.setup.oauthApp && !data.setup.mediaStore ? "primary" : ""}
+                  className={
+                    data.setup.oauthApp && !data.setup.mediaStore
+                      ? "ds-btn ds-btn--primary ds-btn--md"
+                      : "ds-btn ds-btn--secondary ds-btn--md"
+                  }
                   onClick={() => go("admin/media")}
                 >
                   Open Media
@@ -140,7 +165,11 @@ export function GetStarted({ state, go }: Props) {
             <div className="actions">
               <button
                 type="button"
-                className={data.setup.mediaStore && !data.setup.connection ? "primary" : ""}
+                className={
+                  data.setup.mediaStore && !data.setup.connection
+                    ? "ds-btn ds-btn--primary ds-btn--md"
+                    : "ds-btn ds-btn--secondary ds-btn--md"
+                }
                 onClick={() => go("connections")}
               >
                 Open Connections
@@ -155,7 +184,11 @@ export function GetStarted({ state, go }: Props) {
             <div className="actions">
               <button
                 type="button"
-                className={data.setup.connection && !data.setup.device ? "primary" : ""}
+                className={
+                  data.setup.connection && !data.setup.device
+                    ? "ds-btn ds-btn--primary ds-btn--md"
+                    : "ds-btn ds-btn--secondary ds-btn--md"
+                }
                 onClick={() => go("devices")}
               >
                 Open Devices &amp; passkeys
@@ -169,10 +202,10 @@ export function GetStarted({ state, go }: Props) {
                 : "This instance is live: approved posts are published at their time."}
             </p>
             <div className="actions">
-              <button type="button" onClick={() => go("settings")}>
+              <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={() => go("settings")}>
                 Open Settings
               </button>
-              <button type="button" className="link" onClick={() => go("")}>
+              <button type="button" className="ds-btn ds-btn--link ds-btn--sm" onClick={() => go("")}>
                 Go to the overview
               </button>
             </div>

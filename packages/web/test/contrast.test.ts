@@ -1,8 +1,12 @@
 // WCAG AA contrast for the colours the app and the dashboard draw text in, in both themes, read from the stylesheets
-// themselves so a token change can't quietly drop below 4.5:1. Two checks: the token pairs every screen uses (text
-// tokens on the page and on a card), and every rule that sets both a text colour and a background, its tinted
+// themselves so a token change can't quietly drop below 4.5:1. Two checks: the app's token pairs every screen uses
+// (text tokens on the page and on a card), and every rule that sets both a text colour and a background, its tinted
 // backgrounds (`color-mix`) included. A see-through background is checked over both surfaces it can sit on.
+// The app's rules read the app's tokens.css; the dashboard's read the design system's (@nyt87/tokens with the
+// bongsu-app theme, whose own token pairs the design system's tests check).
 import { readFileSync } from "node:fs";
+import { themes as dsThemes } from "@nyt87/tokens/themes";
+import { color as dsBase } from "@nyt87/tokens/tokens.mjs";
 import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -36,12 +40,22 @@ const rootVars = (css: string) => {
   return vars;
 };
 
-const sheets = [split(tokens), split(files.dashboard)];
+const sheet = split(tokens);
 const themes = {
-  light: Object.assign({}, ...sheets.map((s) => rootVars(s.light))) as Record<string, string>,
-  dark: Object.assign({}, ...sheets.flatMap((s) => [rootVars(s.light), rootVars(s.dark)])) as Record<string, string>,
+  light: rootVars(sheet.light),
+  dark: { ...rootVars(sheet.light), ...rootVars(sheet.dark) },
 };
 type Theme = keyof typeof themes;
+/** The design system's colours with the bongsu-app theme over them, as the dashboard's page gets them. */
+const dsVars = (theme: Theme): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries({ ...dsBase[theme], ...dsThemes["bongsu-app"][theme] }).map(([k, v]) => [`--${k}`, String(v)]),
+  );
+/** Per stylesheet: its colours in each theme, and the surfaces a see-through background can sit on. */
+const palettes = {
+  app: { vars: themes, surfaces: ["var(--bg)", "var(--card)"] },
+  dashboard: { vars: { light: dsVars("light"), dark: dsVars("dark") }, surfaces: ["var(--bg)", "var(--bg-raised)"] },
+};
 
 type Rgba = [number, number, number, number];
 
@@ -88,12 +102,12 @@ const ratio = (a: Rgba, b: Rgba) => {
 };
 
 /** The lowest contrast of a text colour on a background, over each surface a see-through background can sit on. */
-function contrast(text: string, background: string, theme: Theme): number | null {
-  const vars = themes[theme];
+function contrast(text: string, background: string, theme: Theme, palette = palettes.app): number | null {
+  const vars = palette.vars[theme];
   const fg = color(text, vars);
   const bg = color(background, vars);
   if (!fg || !bg) return null;
-  const surfaces = ["var(--bg)", "var(--card)"].map((s) => color(s, vars) as Rgba);
+  const surfaces = palette.surfaces.map((s) => color(s, vars) as Rgba);
   return Math.min(...surfaces.map((s) => ratio(over(fg, over(bg, s)), over(bg, s))));
 }
 
@@ -105,9 +119,6 @@ describe("contrast (WCAG AA, 4.5:1)", () => {
       [t, "--bg"],
       [t, "--card"],
     ]),
-    ["--accent-ink", "--bg"],
-    ["--ok-ink", "--card"],
-    ["--warn-ink", "--card"],
     ["--on-accent", "--accent"],
     ["--on-warn", "--warn"],
     ["--on-banner", "--banner-bad"],
@@ -115,7 +126,8 @@ describe("contrast (WCAG AA, 4.5:1)", () => {
 
   it("reads the dark theme's own palette", () => {
     expect(themes.dark["--bg"]).not.toBe(themes.light["--bg"]);
-    expect(themes.dark["--muted-ink"]).not.toBe(themes.light["--muted-ink"]);
+    expect(themes.dark["--muted"]).not.toBe(themes.light["--muted"]);
+    expect(palettes.dashboard.vars.dark["--bg"]).not.toBe(palettes.dashboard.vars.light["--bg"]);
   });
 
   for (const theme of ["light", "dark"] as Theme[])
@@ -135,12 +147,13 @@ describe("contrast (WCAG AA, 4.5:1)", () => {
           const text = /(?:^|;)\s*color:\s*([^;]+)/.exec(body)?.[1];
           const background = /(?:^|;)\s*background(?:-color)?:\s*([^;]+)/.exec(body)?.[1];
           if (!text || !background) continue;
-          const r = contrast(text, background, theme);
+          const r = contrast(text, background, theme, palettes[name as keyof typeof palettes]);
           if (r === null) continue; // not a plain colour (an image, a gradient, currentColor)
           checked++;
           if (r < AA) low.push(`${selector.trim()}: ${r.toFixed(2)}`);
         }
-        expect(checked).toBeGreaterThan(5);
+        // enough rules to know the parser read the sheet (the dashboard's own are few: its parts are the design system's)
+        expect(checked).toBeGreaterThan(name === "app" ? 5 : 1);
         expect(low).toEqual([]);
       });
 });

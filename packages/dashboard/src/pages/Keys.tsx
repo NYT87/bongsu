@@ -81,7 +81,7 @@ function AgentKeys() {
         actions={
           !creating &&
           !made && (
-            <button type="button" className="primary" onClick={() => setCreating(true)}>
+            <button type="button" className="ds-btn ds-btn--primary ds-btn--md" onClick={() => setCreating(true)}>
               Create a key
             </button>
           )
@@ -90,13 +90,23 @@ function AgentKeys() {
         {creating && data && (
           <form onSubmit={create} className="inset">
             <Field label="Name" help="Who uses it: the agent or the machine.">
-              {(p) => <input {...p} value={name} onChange={(e) => setName(e.target.value)} required autoFocus />}
+              {(p) => (
+                <input
+                  className="ds-control"
+                  {...p}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                  autoFocus
+                />
+              )}
             </Field>
             <fieldset>
               <legend>What it can do</legend>
               {data.scopes.map((s) => (
-                <label key={s} className="check">
+                <label key={s} className="ds-choice">
                   <input
+                    className="ds-choice__box"
                     type="checkbox"
                     checked={scopes.includes(s)}
                     onChange={(e) => setScopes(e.target.checked ? [...scopes, s] : scopes.filter((x) => x !== s))}
@@ -113,10 +123,14 @@ function AgentKeys() {
               </p>
             )}
             <div className="actions">
-              <button type="button" onClick={() => setCreating(false)}>
+              <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={() => setCreating(false)}>
                 Cancel
               </button>
-              <button className="primary" type="submit" aria-disabled={busy || !scopes.length}>
+              <button
+                className="ds-btn ds-btn--primary ds-btn--md"
+                type="submit"
+                aria-disabled={busy || !scopes.length}
+              >
                 {busy ? "Creating…" : "Create the key"}
               </button>
             </div>
@@ -127,15 +141,15 @@ function AgentKeys() {
         ) : data.keys.length === 0 ? (
           <p className="empty">No keys yet.</p>
         ) : (
-          <div className="table-wrap">
-            <table className="stack">
+          <div className="ds-table-wrap">
+            <table className="ds-table ds-table--wrap ds-table--stack">
               <thead>
                 <tr>
                   <th>Name</th>
                   <th>Scopes</th>
                   <th>Last used</th>
                   <th className="right">
-                    <span className="vh">Actions</span>
+                    <span className="ds-sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
@@ -158,7 +172,7 @@ function AgentKeys() {
                       ) : (
                         <button
                           type="button"
-                          className="link danger"
+                          className="ds-btn ds-btn--quiet-danger ds-btn--sm"
                           onClick={() =>
                             confirm({
                               title: `Revoke "${k.name}"?`,
@@ -239,7 +253,7 @@ function CliTokens() {
         actions={
           !creating &&
           !made && (
-            <button type="button" onClick={() => setCreating(true)}>
+            <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={() => setCreating(true)}>
               Create a token
             </button>
           )
@@ -253,11 +267,18 @@ function CliTokens() {
         {creating && data && (
           <form onSubmit={create} className="inset">
             <Field label="Name" help="The computer it's for.">
-              {(p) => <input {...p} value={name} onChange={(e) => setName(e.target.value)} required />}
+              {(p) => (
+                <input className="ds-control" {...p} value={name} onChange={(e) => setName(e.target.value)} required />
+              )}
             </Field>
             <Field label="Lasts">
               {(p) => (
-                <select {...p} value={days} onChange={(e) => setDays(Number(e.target.value))}>
+                <select
+                  className="ds-control ds-control--select"
+                  {...p}
+                  value={days}
+                  onChange={(e) => setDays(Number(e.target.value))}
+                >
                   {data.days.map((d) => (
                     <option key={d} value={d}>
                       {d} days
@@ -272,10 +293,10 @@ function CliTokens() {
               </p>
             )}
             <div className="actions">
-              <button type="button" onClick={() => setCreating(false)}>
+              <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={() => setCreating(false)}>
                 Cancel
               </button>
-              <button className="primary" type="submit" aria-disabled={busy}>
+              <button className="ds-btn ds-btn--primary ds-btn--md" type="submit" aria-disabled={busy}>
                 {busy ? "Creating…" : "Create the token"}
               </button>
             </div>
@@ -286,15 +307,15 @@ function CliTokens() {
         ) : data.tokens.length === 0 ? (
           <p className="empty">No tokens yet.</p>
         ) : (
-          <div className="table-wrap">
-            <table className="stack">
+          <div className="ds-table-wrap">
+            <table className="ds-table ds-table--wrap ds-table--stack">
               <thead>
                 <tr>
                   <th>Name</th>
                   <th>Expires</th>
                   <th>Last used</th>
                   <th className="right">
-                    <span className="vh">Actions</span>
+                    <span className="ds-sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
@@ -319,7 +340,7 @@ function CliTokens() {
                       ) : (
                         <button
                           type="button"
-                          className="link danger"
+                          className="ds-btn ds-btn--quiet-danger ds-btn--sm"
                           onClick={() =>
                             confirm({
                               title: `Revoke "${t.name}"?`,

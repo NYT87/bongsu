@@ -107,7 +107,7 @@ export function Guide({ name }: { name: string }) {
       <main>
         {html ? (
           // biome-ignore lint/security/noDangerouslySetInnerHtml: our own docs, not user input
-          <article className="prose" dangerouslySetInnerHTML={{ __html: html }} />
+          <article className="ds-prose" dangerouslySetInnerHTML={{ __html: html }} />
         ) : (
           <Loading error={error} />
         )}

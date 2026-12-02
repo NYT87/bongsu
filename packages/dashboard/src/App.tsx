@@ -220,6 +220,13 @@ function Shell({
   onSignOut: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  // Escape closes the drawer (narrow screens), like the menu button
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    addEventListener("keydown", close);
+    return () => removeEventListener("keydown", close);
+  }, [open]);
   const [switchError, setSwitchError] = useState<string | null>(null);
   // an instance admin in no workspace: nothing of a workspace's, so the admin dashboard is where they are
   const outside = state.noWorkspace;
@@ -238,7 +245,13 @@ function Shell({
     go(s);
   };
   const link = ([s, label]: (typeof sections)[number]) => (
-    <a key={s} href={`/dashboard/${s}`} aria-current={s === current[0] ? "page" : undefined} onClick={nav(s)}>
+    <a
+      key={s}
+      className="ds-nav__link"
+      href={`/dashboard/${s}`}
+      aria-current={s === current[0] ? "page" : undefined}
+      onClick={nav(s)}
+    >
       {label}
     </a>
   );
@@ -254,11 +267,36 @@ function Shell({
     }
   };
   return (
-    <div className="shell">
-      <a className="skip" href="#main">
+    <div className="ds-app">
+      <a className="ds-skip" href="#main">
         Skip to content
       </a>
-      <aside className={`sidebar${open ? " open" : ""}`}>
+      {/* under 860px: a top bar with the menu button; the sidebar opens over the page as a drawer */}
+      <header className="ds-app__bar dash-bar">
+        <button
+          type="button"
+          className="ds-app__toggle ds-btn ds-btn--ghost ds-btn--icon-only ds-btn--md"
+          aria-label="Menu"
+          aria-expanded={open}
+          aria-controls="sidebar"
+          onClick={() => setOpen(!open)}
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+        <span className="dash-bar__title">{admin || !state.workspace ? "Bongsu" : state.workspace.name}</span>
+      </header>
+      <aside id="sidebar" className="ds-app__sidebar" data-open={open ? "" : undefined}>
         {/* the admin dashboard is the instance's (the brand); the workspace's pages show the workspace's token */}
         {admin || !state.workspace ? (
           <>
@@ -272,21 +310,18 @@ function Shell({
         ) : (
           <Switcher state={state} onSwitch={switchTo} />
         )}
-        <button type="button" className="menu-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-          Menu
-        </button>
-        <nav className="nav" aria-label="Sections">
+        <nav className="ds-nav" aria-label="Sections">
           {sections.map(link)}
         </nav>
         {/* the way between the two dashboards: an instance admin's into the admin one, and back to the workspace */}
         {state.instanceAdmin && (admin ? state.workspace : true) && (
-          <nav className="nav dash-switch" aria-label="Dashboards">
+          <nav className="ds-nav dash-switch" aria-label="Dashboards">
             {admin ? (
-              <a href="/dashboard/" onClick={nav("")}>
+              <a className="ds-nav__link" href="/dashboard/" onClick={nav("")}>
                 Back to {state.workspace?.name}
               </a>
             ) : (
-              <a href="/dashboard/admin/workspaces" onClick={nav("admin/workspaces")}>
+              <a className="ds-nav__link" href="/dashboard/admin/workspaces" onClick={nav("admin/workspaces")}>
                 Admin dashboard
               </a>
             )}
@@ -294,8 +329,10 @@ function Shell({
         )}
         {/* a plain link to the same workspace in the app; the address is core/notify.ts withWorkspace's shape */}
         {state.workspace && (
-          <nav className="nav dash-switch" aria-label="Creator app">
-            <a href={`/?w=${encodeURIComponent(state.workspace.id)}`}>Creator view</a>
+          <nav className="ds-nav dash-switch" aria-label="Creator app">
+            <a className="ds-nav__link" href={`/?w=${encodeURIComponent(state.workspace.id)}`}>
+              Creator view
+            </a>
           </nav>
         )}
         {/* Who is signed in, and the way out: an icon button with its name for screen readers and as a tooltip. */}
@@ -311,7 +348,7 @@ function Shell({
           </a>
           <button
             type="button"
-            className="icon-btn"
+            className="ds-btn ds-btn--ghost ds-btn--icon-only ds-btn--md"
             aria-label="Sign out"
             title="Sign out"
             onClick={async () => {
@@ -335,31 +372,37 @@ function Shell({
           </button>
         </div>
       </aside>
-      <main className="main" id="main" tabIndex={-1}>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: a pointer's way out of the drawer; Escape and the menu button are the keyboard's */}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: as above */}
+      <div className="ds-app__scrim" onClick={() => setOpen(false)} />
+      <main className="ds-app__main" id="main" tabIndex={-1}>
         <div className="content">
           {switchError && (
-            <div className="banner" role="alert">
+            <div className="ds-alert ds-alert--danger banner" role="alert">
               {switchError}
             </div>
           )}
           {state.dryRun && (
-            <div className="banner" role="status">
-              <strong>Dry run:</strong> nothing is published.{" "}
-              <span className="banner-more">
-                Every step runs and notifies instead (set <code>DRY_RUN = "0"</code> in the wrangler files to go live).
-              </span>{" "}
-              {!admin && (
-                <a
-                  className="banner-short"
-                  href="/dashboard/settings"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    go("settings");
-                  }}
-                >
-                  How to go live
-                </a>
-              )}
+            <div className="ds-alert ds-alert--warn banner" role="status">
+              <span>
+                <strong>Dry run:</strong> nothing is published.{" "}
+                <span className="banner-more">
+                  Every step runs and notifies instead (set <code>DRY_RUN = "0"</code> in the wrangler files to go
+                  live).
+                </span>{" "}
+                {!admin && (
+                  <a
+                    className="banner-short"
+                    href="/dashboard/settings"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      go("settings");
+                    }}
+                  >
+                    How to go live
+                  </a>
+                )}
+              </span>
             </div>
           )}
           <Body state={state} go={go} />
@@ -381,12 +424,12 @@ function AppOnly({ onSignOut }: { onSignOut: () => void }) {
         <h1>Creators use the Bongsu app</h1>
         <p className="muted">Your posts, approvals and accounts are in the app.</p>
         <div className="actions stacked">
-          <a className="button primary" href="/">
+          <a className="ds-btn ds-btn--primary ds-btn--md" href="/">
             Open the app
           </a>
           <button
             type="button"
-            className="link"
+            className="ds-btn ds-btn--link ds-btn--sm"
             onClick={async () => {
               await api("signout", {});
               onSignOut();
@@ -464,7 +507,7 @@ function Bootstrap({ state, onDone }: { state: State; onDone: () => void }) {
             {(p) => (
               <input
                 {...p}
-                className="mono"
+                className="ds-control mono"
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
                 autoComplete="off"
@@ -473,11 +516,20 @@ function Bootstrap({ state, onDone }: { state: State; onDone: () => void }) {
             )}
           </Field>
           <Field label="Your name">
-            {(p) => <input {...p} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />}
+            {(p) => (
+              <input
+                className="ds-control"
+                {...p}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoComplete="name"
+              />
+            )}
           </Field>
           <Field label="Email" help="It's how you sign in: nothing is sent to it.">
             {(p) => (
               <input
+                className="ds-control"
                 {...p}
                 type="email"
                 value={email}
@@ -493,7 +545,7 @@ function Bootstrap({ state, onDone }: { state: State; onDone: () => void }) {
             </p>
           )}
           <div className="actions stacked">
-            <button className="primary" type="submit" aria-disabled={busy}>
+            <button className="ds-btn ds-btn--primary ds-btn--md" type="submit" aria-disabled={busy}>
               {busy ? "Waiting for the passkey…" : "Create my passkey"}
             </button>
           </div>
@@ -541,6 +593,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
           <Field label="Email">
             {(p) => (
               <input
+                className="ds-control"
                 {...p}
                 type="email"
                 value={email}
@@ -555,7 +608,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
               {(p) => (
                 <input
                   {...p}
-                  className="mono"
+                  className="ds-control mono"
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   autoComplete="one-time-code"
@@ -570,10 +623,10 @@ function SignIn({ onDone }: { onDone: () => void }) {
             </p>
           )}
           <div className="actions stacked">
-            <button className="primary" type="submit" aria-disabled={busy}>
+            <button className="ds-btn ds-btn--primary ds-btn--md" type="submit" aria-disabled={busy}>
               {recovery ? "Sign in with the code" : busy ? "Waiting for the passkey…" : "Continue with passkey"}
             </button>
-            <button type="button" className="link" onClick={() => setRecovery(!recovery)}>
+            <button type="button" className="ds-btn ds-btn--link ds-btn--sm" onClick={() => setRecovery(!recovery)}>
               {recovery ? "Use my passkey" : "Lost your passkeys?"}
             </button>
           </div>

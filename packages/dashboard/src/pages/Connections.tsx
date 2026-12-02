@@ -103,8 +103,8 @@ export function Connections({ state, go }: Props) {
             {data.connections.length === 0 ? (
               <p className="empty">No connections yet: add one below.</p>
             ) : (
-              <div className="table-wrap">
-                <table className="stack">
+              <div className="ds-table-wrap">
+                <table className="ds-table ds-table--wrap ds-table--stack">
                   <thead>
                     <tr>
                       <th>Connection</th>
@@ -112,7 +112,7 @@ export function Connections({ state, go }: Props) {
                       <th>Accounts</th>
                       <th>Expires</th>
                       <th className="right">
-                        <span className="vh">Actions</span>
+                        <span className="ds-sr-only">Actions</span>
                       </th>
                     </tr>
                   </thead>
@@ -139,7 +139,7 @@ export function Connections({ state, go }: Props) {
                             {k?.kind === "oauth2" && (
                               <button
                                 type="button"
-                                className="link"
+                                className="ds-btn ds-btn--link ds-btn--sm"
                                 aria-disabled={!data.appsReady.includes(k.app ?? "")}
                                 title={
                                   data.appsReady.includes(k.app ?? "")
@@ -155,7 +155,7 @@ export function Connections({ state, go }: Props) {
                             )}
                             <button
                               type="button"
-                              className="link danger"
+                              className="ds-btn ds-btn--quiet-danger ds-btn--sm"
                               onClick={() =>
                                 confirm({
                                   title: `Remove ${c.label ?? c.id}?`,
@@ -203,7 +203,7 @@ export function Connections({ state, go }: Props) {
                               ? "Sign in with the account and allow access."
                               : `Needs your ${APP_NAME[k.app ?? ""] ?? "OAuth app"}: `}
                         {!ready && (
-                          <button type="button" className="link inline" onClick={() => go(apps)}>
+                          <button type="button" className="ds-btn ds-btn--link ds-btn--inline" onClick={() => go(apps)}>
                             add it
                           </button>
                         )}
@@ -213,7 +213,11 @@ export function Connections({ state, go }: Props) {
                     </div>
                     <div className="row">
                       {k.canPaste && (
-                        <button type="button" onClick={() => setPaste(k)}>
+                        <button
+                          className="ds-btn ds-btn--secondary ds-btn--md"
+                          type="button"
+                          onClick={() => setPaste(k)}
+                        >
                           {k.kind === "composio"
                             ? "Paste the id"
                             : k.kind === "token"
@@ -224,7 +228,7 @@ export function Connections({ state, go }: Props) {
                       {k.kind === "oauth2" && (
                         <button
                           type="button"
-                          className="primary"
+                          className="ds-btn ds-btn--primary ds-btn--md"
                           aria-disabled={!ready}
                           onClick={() => (ready ? connect(k.provider) : needApp(k.app))}
                         >
@@ -310,7 +314,7 @@ function PasteForm({
         {(p) => (
           <input
             {...p}
-            className="mono"
+            className="ds-control mono"
             value={value}
             onChange={(e) => setValue(e.target.value)}
             autoComplete="off"
@@ -320,10 +324,10 @@ function PasteForm({
         )}
       </Field>
       <div className="actions">
-        <button type="button" onClick={onClose}>
+        <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={onClose}>
           Cancel
         </button>
-        <button className="primary" type="submit" aria-disabled={busy}>
+        <button className="ds-btn ds-btn--primary ds-btn--md" type="submit" aria-disabled={busy}>
           {busy ? "Checking…" : "Connect"}
         </button>
       </div>

@@ -47,8 +47,8 @@ function AuditLog({ query }: { query: Record<string, string> }) {
         <p className="empty">Nothing yet.</p>
       ) : (
         <>
-          <div className="table-wrap">
-            <table className="stack">
+          <div className="ds-table-wrap">
+            <table className="ds-table ds-table--wrap ds-table--stack">
               <thead>
                 <tr>
                   <th>When</th>
@@ -82,7 +82,11 @@ function AuditLog({ query }: { query: Record<string, string> }) {
           </div>
           {more && (
             <div className="actions">
-              <button type="button" onClick={() => load(entries[entries.length - 1]?.id)}>
+              <button
+                className="ds-btn ds-btn--secondary ds-btn--md"
+                type="button"
+                onClick={() => load(entries[entries.length - 1]?.id)}
+              >
                 Load older
               </button>
             </div>
@@ -120,7 +124,12 @@ export function AdminAudit(_: Props) {
     >
       <Card
         actions={
-          <select aria-label="Workspace" value={workspace} onChange={(e) => setWorkspace(e.target.value)}>
+          <select
+            className="ds-control ds-control--select"
+            aria-label="Workspace"
+            value={workspace}
+            onChange={(e) => setWorkspace(e.target.value)}
+          >
             <option value="">No workspace: the instance</option>
             {data?.workspaces.map((w) => (
               <option key={w.id} value={w.id}>

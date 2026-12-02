@@ -64,7 +64,7 @@ export function Devices(_: Props) {
           !device && (
             <button
               type="button"
-              className="primary"
+              className="ds-btn ds-btn--primary ds-btn--md"
               onClick={() => run(async () => setDevice(await withFreshCheck(() => api<DeviceCode>("devices", {}))))}
             >
               Add a device
@@ -90,7 +90,7 @@ export function Devices(_: Props) {
       <Card
         title="Passkeys"
         actions={
-          <button type="button" onClick={addPasskey}>
+          <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={addPasskey}>
             Add a passkey here
           </button>
         }
@@ -98,15 +98,15 @@ export function Devices(_: Props) {
         {!data ? (
           <Loading error={error} retry={reload} />
         ) : (
-          <div className="table-wrap">
-            <table className="stack">
+          <div className="ds-table-wrap">
+            <table className="ds-table ds-table--wrap ds-table--stack">
               <thead>
                 <tr>
                   <th>Name</th>
                   <th>Added</th>
                   <th>Last used</th>
                   <th className="right">
-                    <span className="vh">Actions</span>
+                    <span className="ds-sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
@@ -125,7 +125,7 @@ export function Devices(_: Props) {
                     <td className="right">
                       <button
                         type="button"
-                        className="link"
+                        className="ds-btn ds-btn--link ds-btn--sm"
                         onClick={() => {
                           const name = window.prompt("Rename the passkey", k.name ?? "");
                           if (name)
@@ -139,7 +139,7 @@ export function Devices(_: Props) {
                       </button>
                       <button
                         type="button"
-                        className="link danger"
+                        className="ds-btn ds-btn--quiet-danger ds-btn--sm"
                         aria-disabled={data.passkeys.length <= 1}
                         title={data.passkeys.length <= 1 ? "Your only passkey: add another one first" : undefined}
                         onClick={() =>
@@ -181,6 +181,7 @@ export function Devices(_: Props) {
         actions={
           !codes && (
             <button
+              className="ds-btn ds-btn--secondary ds-btn--md"
               type="button"
               onClick={() =>
                 confirm({
@@ -229,7 +230,7 @@ function DeviceSetup({ device, onDone }: { device: DeviceCode; onDone: () => voi
         <p>
           <Pill status="ok" label="Connected" /> The device has its passkey.
         </p>
-        <button type="button" className="primary" onClick={onDone}>
+        <button type="button" className="ds-btn ds-btn--primary ds-btn--md" onClick={onDone}>
           Done
         </button>
       </div>
@@ -238,7 +239,7 @@ function DeviceSetup({ device, onDone }: { device: DeviceCode; onDone: () => voi
     return (
       <div role="status">
         <p className="error">The code expired before the device used it.</p>
-        <button type="button" onClick={onDone}>
+        <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={onDone}>
           Close
         </button>
       </div>
@@ -259,7 +260,7 @@ function DeviceSetup({ device, onDone }: { device: DeviceCode; onDone: () => voi
         <p className="small" aria-live="polite">
           <Pill status="waiting" label="Waiting for the device…" />
         </p>
-        <button type="button" className="link" onClick={onDone}>
+        <button type="button" className="ds-btn ds-btn--link ds-btn--sm" onClick={onDone}>
           Cancel
         </button>
       </div>
@@ -290,9 +291,15 @@ function AlertMailCard({ on, onSaved }: { on: boolean; onSaved: () => void }) {
         When a connection or a media store you look after breaks, an email tells you, if this instance sends email.
         Turned off, you still see the notice here and in the app.
       </p>
-      <label className="check">
-        <input type="checkbox" checked={on} disabled={busy} onChange={(e) => save(e.target.checked)} /> Email me these
-        alerts
+      <label className="ds-choice">
+        <input
+          className="ds-choice__box"
+          type="checkbox"
+          checked={on}
+          disabled={busy}
+          onChange={(e) => save(e.target.checked)}
+        />{" "}
+        Email me these alerts
       </label>
       {err && (
         <p className="error" role="alert">

@@ -2,9 +2,12 @@
 
 The dashboard (`/dashboard`) is where an instance is set up and managed: sign-up, connections, accounts, devices,
 agent keys, the audit log. It's used rarely, on a laptop, with care; the PWA is used daily, on a phone, quickly. Both
-are one product, so the dashboard **inherits the PWA's design system** (`packages/web/DESIGN.md`): the same tokens
-(`packages/web/src/tokens.css`), the same named rules, the same type. This file only adds what a desktop admin app
-needs.
+are one product, so the dashboard **inherits the PWA's design system** (`packages/web/DESIGN.md`): the same named
+rules and the same colours. Its parts come from the shared design system's npm packages: `@nyt87/ui` (shell, nav,
+cards, buttons, fields, tables, badges, alerts, modal, toasts) on `@nyt87/tokens` with the `bongsu-app` theme, the
+PWA's slate and Go Green (`<html data-accent="bongsu-app">`). A part the dashboard needs that the design system lacks
+is added there first, then used from the package; `src/styles.css` keeps only what is the dashboard's own. This file
+only adds what a desktop admin app needs.
 
 Brand (name, mark, Ember and Icon Navy, voice) is in [`docs/brand-guidelines.md`](../../docs/brand-guidelines.md).
 
