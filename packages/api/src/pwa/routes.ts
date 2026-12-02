@@ -51,7 +51,7 @@ import {
 } from "@bongsu/core/workspaces";
 import { type Context, Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
-import { type Caller, type Scope, scopesOf } from "../agent/auth";
+import { type Caller, type Scope, scopesOf, withinChallenges } from "../agent/auth";
 import * as ops from "../agent/ops";
 import { serverVersion } from "../version";
 import { resolveItem, type Snapshot, sameSnapshot, snapshot, writeApproval } from "./approve";
@@ -324,6 +324,8 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
   });
 
   app.post(`${P}/login/options`, async (c) => {
+    if (!(await withinChallenges(c.env.DB, c.req.raw, nowS())))
+      return c.json({ error: "too many tries: wait a few minutes" }, 429);
     const n = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM passkeys").first<{ n: number }>();
     if (!n?.n) return c.json({ error: "no passkey yet: set one up first" }, 409);
     return c.json(await authenticationOptions(c.env.DB, c.env.RP_ID, "login", null, nowS()));

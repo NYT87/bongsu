@@ -28,6 +28,7 @@ import { steps as userDeleted } from "./0031_user_deleted";
 import { steps as approvalWorkspace } from "./0032_approval_workspace";
 import { steps as workspaceKeyIndexes } from "./0033_workspace_key_indexes";
 import { steps as workspaceKeys } from "./0034_workspace_keys";
+import { steps as approvalOptions } from "./0035_approval_options";
 
 export const MIGRATIONS: Migration[] = [
   {
@@ -66,4 +67,5 @@ export const MIGRATIONS: Migration[] = [
   { name: "0032_approval_workspace", steps: approvalWorkspace },
   { name: "0033_workspace_key_indexes", steps: workspaceKeyIndexes },
   { name: "0034_workspace_keys", steps: workspaceKeys },
+  { name: "0035_approval_options", steps: approvalOptions },
 ];

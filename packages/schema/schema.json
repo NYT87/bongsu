@@ -216,6 +216,10 @@
         "workspace_id": {
           "type": "text",
           "description": "the workspace of the approved item; NULL: an older row nothing named"
+        },
+        "options_sha": {
+          "type": "text",
+          "description": "sha256 of the approved location and cover frame (canonical JSON); NULL: approved before this was kept"
         }
       },
       "indexes": [

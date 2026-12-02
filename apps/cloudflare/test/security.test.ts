@@ -330,6 +330,22 @@ describe("a passkey confirms only its own user's action", () => {
     ]);
   });
 
+  it("the dashboard's sign-in answers a known and an unknown email alike, listing no passkey", async () => {
+    await setup();
+    const ask = async (email: string) => {
+      const r = await adminRoutes(w.fetch, fake).request(
+        "https://bongsu.test/admin-api/signin/options",
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) },
+        e,
+      );
+      return offered((await r.json()) as Record<string, unknown>);
+    };
+    const set = await env.DB.prepare("UPDATE users SET email = 'owner@example.com' WHERE id = 'owner'").run();
+    expect(set.meta.changes).toBe(1);
+    expect(await ask("owner@example.com")).toEqual([]);
+    expect(await ask("nobody@example.com")).toEqual([]);
+  });
+
   it("refuses another member's passkey for an approval", async () => {
     await shortsAdd(opctx(), { video_id: "vidPUBLIC01", channel: "main", text: "Agent text", label: "s1" });
     const call = await setup();
@@ -369,6 +385,45 @@ describe("a passkey confirms only its own user's action", () => {
       response: { id: "cred-owner" },
     });
     expect(ok.json).toMatchObject({ paused: false, wasPaused: true });
+  });
+});
+
+describe("passkey options are limited per client", () => {
+  const challenges = async () =>
+    (await env.DB.prepare("SELECT COUNT(*) AS n FROM challenges").first<{ n: number }>())!.n;
+  const ask = (path: string, ip: string, body: object = {}) => {
+    const app = path.startsWith("/admin-api") ? adminRoutes(w.fetch, fake) : appRoutes(w.fetch, fake);
+    return app.request(
+      `https://bongsu.test${path}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "cf-connecting-ip": ip },
+        body: JSON.stringify(body),
+      },
+      e,
+    );
+  };
+
+  it("stops saving challenges past the limit, for one client only", async () => {
+    await env.DB.batch(
+      [
+        "DELETE FROM challenges",
+        "DELETE FROM rate_limits",
+        "INSERT INTO passkeys (id, public_key, counter, transports, name, created_at, user_id) VALUES ('cred-rate', 'AQID', 0, NULL, 'phone', 0, 'owner') ON CONFLICT DO NOTHING",
+      ].map((sql) => env.DB.prepare(sql)),
+    );
+    // the app's and the dashboard's sign-in share one budget per client
+    for (let i = 0; i < 15; i++) {
+      expect((await ask("/app-api/login/options", "192.0.2.1")).status).toBe(200);
+      expect((await ask("/admin-api/signin/options", "192.0.2.1", { email: "x@example.com" })).status).toBe(200);
+    }
+    expect(await challenges()).toBe(30);
+    expect((await ask("/app-api/login/options", "192.0.2.1")).status).toBe(429);
+    expect((await ask("/admin-api/signin/options", "192.0.2.1", { email: "x@example.com" })).status).toBe(429);
+    expect(await challenges()).toBe(30);
+    // another client still gets in
+    expect((await ask("/app-api/login/options", "192.0.2.2")).status).toBe(200);
+    expect(await challenges()).toBe(31);
   });
 });
 

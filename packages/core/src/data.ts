@@ -432,6 +432,7 @@ interface ApprovalRow {
   user_id?: string | null;
   texts_sha?: string | null;
   trial?: number | null;
+  options_sha?: string | null;
 }
 
 function toApproval(r: ApprovalRow): Approval {
@@ -450,6 +451,7 @@ function toApproval(r: ApprovalRow): Approval {
     approvedByUser: r.user_id ?? null,
     textsSha256: r.texts_sha ?? null,
     trial: r.trial == null ? null : !!r.trial,
+    optionsSha256: r.options_sha ?? null,
   };
 }
 
@@ -542,11 +544,13 @@ export async function addApproval(
     textsSha256?: string | null;
     /** Whether a Trial Reel copy is approved with it (null: not known). */
     trial?: boolean | null;
+    /** sha256 of the approved post options (optionsSha). */
+    optionsSha256?: string | null;
   },
 ): Promise<void> {
   await db
     .prepare(
-      "INSERT INTO approvals (item_key, due_at, caption_sha, comment_sha, alt_sha, media, approved_at, approved_by, comment2_sha, user_id, account, texts_sha, trial, workspace_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+      "INSERT INTO approvals (item_key, due_at, caption_sha, comment_sha, alt_sha, media, approved_at, approved_by, comment2_sha, user_id, account, texts_sha, trial, workspace_id, options_sha) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
     )
     .bind(
       a.key,
@@ -563,6 +567,7 @@ export async function addApproval(
       a.textsSha256 ?? null,
       a.trial == null ? null : a.trial ? 1 : 0,
       a.workspaceId,
+      a.optionsSha256 ?? null,
     )
     .run();
 }

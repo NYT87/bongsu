@@ -113,7 +113,7 @@ import {
   workspacesOf,
 } from "@bongsu/core/workspaces";
 import { type Context, Hono } from "hono";
-import { scopesOf, withinAttempts } from "../agent/auth";
+import { scopesOf, withinAttempts, withinChallenges } from "../agent/auth";
 import { FILTER, listDrafts } from "../agent/ops";
 import { AcceptError, DASHBOARD_ROLES, inviteOptions, invitePreview, inviteVerify } from "../pwa/invite";
 import {
@@ -531,17 +531,13 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
   app.post(
     "/admin-api/signin/options",
     wrap(async (c) => {
+      if (!(await withinChallenges(c.env.DB, c.req.raw, nowS())))
+        throw new AdminError(429, "too many tries: wait a few minutes");
       const email = String((await body(c)).email ?? "");
       const u = EMAIL.test(email.trim()) ? await userByEmail(c, email) : null;
-      // An unknown email gets options too (with no passkeys to offer), so the answer doesn't tell who has an account.
-      return authenticationOptions(
-        c.env.DB,
-        c.env.RP_ID,
-        "login",
-        { dashboard: true, userId: u?.id ?? null },
-        nowS(),
-        u?.id ?? "\u0000",
-      );
+      // No passkeys listed, known email or not: the device offers its own (discoverable), and the answer doesn't tell
+      // who has an account. Verify only takes a passkey of the email's user.
+      return authenticationOptions(c.env.DB, c.env.RP_ID, "login", { dashboard: true, userId: u?.id ?? null }, nowS());
     }),
   );
 
