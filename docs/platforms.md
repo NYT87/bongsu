@@ -17,8 +17,8 @@ and image posts goes through the real API, approval page and tick without any ch
    `story`, `text`; or empty, decided by its media at approval), its texts (caption, first and second comment, alt
    texts), its media (references into the [media store](media-stores.md)) and its **options** (the platform's own
    choices, JSON).
-2. The owner approves it with a passkey. The approval fingerprints the texts, the media and the time, whatever the
-   network.
+2. The owner approves it with a passkey. The approval fingerprints the texts, the media, the time and the post options
+   (Instagram's location and cover frame), whatever the network.
 3. At its time the tick turns it into a job and asks the account's provider to publish, one step per cron run:
    - `start(post)`: create a container, begin an upload, or post at once. The post carries the format, caption, alt
      texts, options and, for each media file, a URL the network can fetch (a signed `/m/` link or the store's own).

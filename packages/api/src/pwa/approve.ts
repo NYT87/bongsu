@@ -17,7 +17,7 @@ import {
   trialFor,
 } from "@bongsu/core/data";
 import type { Env } from "@bongsu/core/env";
-import { sha256Hex, youtubeSha } from "@bongsu/core/formats/approved";
+import { optionsSha, sha256Hex, youtubeSha } from "@bongsu/core/formats/approved";
 import type { Check } from "@bongsu/core/formats/caption-lint";
 import { altLines, captionText, comment2Text, commentText, TextsError } from "@bongsu/core/formats/texts";
 import { checkTexts, parseTexts, type YouTubeTexts } from "@bongsu/core/formats/youtube-texts";
@@ -102,6 +102,8 @@ export interface Snapshot {
   media: string[];
   /** A Trial Reel copy goes out too: turning it on later would add a post nobody approved (#93). */
   trial: boolean;
+  /** The location and cover frame (optionsSha): changing them after approval must not change the post. */
+  optionsSha256: string;
 }
 
 /** An item of the workspace, with its texts and media checked for approving (null: not one of its items); `tz` is the
@@ -294,6 +296,7 @@ export async function resolveItem(
       (a.altSha256 ?? null) === snap.altSha256 &&
       (a.textsSha256 ?? null) === snap.textsSha256 &&
       (a.trial == null || a.trial === snap.trial) && // an approval from before #93 kept none: not held against it
+      (a.optionsSha256 == null || a.optionsSha256 === snap.optionsSha256) &&
       a.media.map((x) => `${x.store}:${x.id}:${x.checksum}`).join(" ") === snap.media.join(" ");
     const comments = a.commentSha256 === snap.commentSha256 && (a.comment2Sha256 ?? null) === snap.comment2Sha256;
     const by = a.approvedByUser ? await memberName(env.DB, a.approvedByUser, workspaceId) : null;
@@ -377,6 +380,7 @@ export async function snapshot(r: Resolved): Promise<Snapshot> {
     textsSha256: r.youtube ? await youtubeSha(r.youtube.texts, r.youtube.roles, r.youtube.settings) : null,
     media: r.media.map((m) => `${m.store}:${m.id}:${m.checksum}`),
     trial: r.trial,
+    optionsSha256: await optionsSha(r),
   };
 }
 
@@ -401,6 +405,7 @@ export async function writeApproval(
     altSha256: s.altSha256,
     textsSha256: s.textsSha256,
     trial: s.trial,
+    optionsSha256: s.optionsSha256,
     media: s.media.map((x) => {
       const [store, id, ...rest] = x.split(":");
       return { store, id, checksum: rest.join(":") };

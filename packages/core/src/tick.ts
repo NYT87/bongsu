@@ -55,7 +55,7 @@ import {
   trialFor,
 } from "./data";
 import type { Env } from "./env";
-import { type Approval, type MediaRef, settingsApproved, sha256Hex, youtubeSha } from "./formats/approved";
+import { type Approval, type MediaRef, optionsSha, settingsApproved, sha256Hex, youtubeSha } from "./formats/approved";
 import { altLines, captionText, comment2Text, commentText } from "./formats/texts";
 import { nextPacificMidnight, zoneDate } from "./formats/time";
 import { parseTexts, type YouTubeTexts } from "./formats/youtube-texts";
@@ -128,6 +128,8 @@ export interface Payload {
     media: MediaRef[];
     /** Whether a Trial Reel copy was approved with the post; null/absent: approved before this was kept. */
     trial?: boolean | null;
+    /** sha256 of the approved location and cover frame; null/absent: approved before this was kept. */
+    optionsSha256?: string | null;
   };
   children?: string[];
   childKinds?: ("image" | "video")[];
@@ -551,6 +553,7 @@ function withApproval(cand: Candidate, a: Approval): { payload: Payload; kind: K
       textsSha256: a.textsSha256 ?? null,
       media: a.media,
       trial: a.trial ?? null,
+      optionsSha256: a.optionsSha256 ?? null,
     },
   };
   // no format planned: the approved media decide (one file: an image, or a video once its type is known; several: a carousel)
@@ -883,6 +886,15 @@ async function verify(
     return { problem: "the self-comment changed after approval", caption, comment, alts: [], texts: null };
   if ((alt ? await sha256Hex(alt) : null) !== ap.altSha256)
     return { problem: "the alt text changed after approval", caption, comment, alts: [], texts: null };
+  // the location and cover frame as they go out (the job's copy of the plan): an approval from before they were kept has none
+  if (ap.optionsSha256 && (await optionsSha(plannedOptions(p))) !== ap.optionsSha256)
+    return {
+      problem: "the location or cover frame changed after approval: approve again",
+      caption,
+      comment,
+      alts: [],
+      texts: null,
+    };
   const comment2 = p.comment2Path && !p.story ? comment2Text(await c.read(workspaceId, p.comment2Path)) : null;
   if ((comment2 ? await sha256Hex(comment2) : null) !== (ap.comment2Sha256 ?? null))
     return { problem: "the second comment changed after approval", caption, comment, alts: [], texts: null };
@@ -1038,9 +1050,7 @@ async function stepPending(c: Ctx, job: JobRow, p: Payload) {
 /** The post's platform options: as planned, or (a job queued before options existed) from its own fields. The trial
  *  switch only matters on the trial copy's job (the regular Reel goes out without it). */
 function postOptions(p: Payload, format: Format): Record<string, unknown> {
-  const o: Record<string, unknown> = p.options
-    ? { ...p.options }
-    : { ...(p.location ? { location: p.location } : {}), ...(p.coverMs != null ? { coverMs: p.coverMs } : {}) };
+  const o = plannedOptions(p);
   delete o.trial;
   if (format === "story") delete o.location;
   if (format !== "video") delete o.coverMs;
@@ -1048,6 +1058,11 @@ function postOptions(p: Payload, format: Format): Record<string, unknown> {
   if (p.locationDropped) delete o.location;
   return o;
 }
+
+const plannedOptions = (p: Payload): Record<string, unknown> =>
+  p.options
+    ? { ...p.options }
+    : { ...(p.location ? { location: p.location } : {}), ...(p.coverMs != null ? { coverMs: p.coverMs } : {}) };
 
 /** The job's earlier step, when it left a private video on the platform (a job reopened by a new approval), or when
  *  its publishing call was made (a retry must finish what was prepared, not prepare it again). */

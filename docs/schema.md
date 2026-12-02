@@ -93,6 +93,7 @@ What was approved, as fingerprints: the texts' sha256 and the media references, 
 | `texts_sha` | text | yes |  | sha256 of the approved texts in canonical JSON; NULL: none |
 | `trial` | bool | yes |  | 1: a trial copy was approved with the Reel; 0: it wasn't; NULL: approved before this was kept |
 | `workspace_id` | text | yes |  | the workspace of the approved item; NULL: an older row nothing named |
+| `options_sha` | text | yes |  | sha256 of the approved location and cover frame (canonical JSON); NULL: approved before this was kept |
 
 Index `approvals_ws_key`: (workspace_id, item_key, id).
 

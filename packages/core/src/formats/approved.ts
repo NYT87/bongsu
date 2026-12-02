@@ -29,6 +29,8 @@ export interface Approval {
   textsSha256?: string | null;
   /** Whether a Trial Reel copy was approved with it; null/absent: approved before this was kept (the switch decides). */
   trial?: boolean | null;
+  /** sha256 of the approved post options (optionsSha); null/absent: approved before this was kept. */
+  optionsSha256?: string | null;
 }
 
 /** sha256 hex of a text, as approval fingerprints use (UTF-8, exactly as stored). */
@@ -51,6 +53,16 @@ export function canonicalJson(v: unknown): string {
   }
   return JSON.stringify(v) ?? "null";
 }
+
+/** The fingerprint of the post options an approval covers: Instagram's location and cover frame (the trial switch
+ *  and a YouTube video's settings have their own). Always a hash, so null in the column only means an older approval. */
+export const optionsSha = (o: { location?: unknown; coverMs?: unknown }) =>
+  sha256Hex(
+    canonicalJson({
+      location: typeof o.location === "string" && o.location ? o.location : null,
+      coverMs: typeof o.coverMs === "number" ? o.coverMs : null,
+    }),
+  );
 
 /** The settings a YouTube approval covers: who the video is for and who sees it. The category is left out (it only
  *  files the video). */

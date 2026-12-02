@@ -8,7 +8,7 @@ import { encryptSecret } from "@bongsu/core/crypto";
 import { addApproval, defaultTime } from "@bongsu/core/data";
 import type { Db } from "@bongsu/core/db";
 import type { Env } from "@bongsu/core/env";
-import { sha256Hex } from "@bongsu/core/formats/approved";
+import { optionsSha, sha256Hex } from "@bongsu/core/formats/approved";
 import { zoneToUnix } from "@bongsu/core/formats/time";
 import { serveMedia } from "@bongsu/core/media";
 import { clearFolderCache } from "@bongsu/core/media/drive";
@@ -1256,6 +1256,8 @@ export async function approve(
     approvedAt?: string;
     /** The account approved for (default: the item's). */
     account?: string;
+    /** The location and cover frame approved (default: none kept, as an approval from before they were). */
+    options?: { location?: string; coverMs?: number };
   },
 ) {
   const [d, t] = o.due.split(" ");
@@ -1274,6 +1276,7 @@ export async function approve(
     media: o.media.map((m) => ({ store: "drive", id: m.driveId, checksum: m.md5 })),
     approvedAt: o.approvedAt ?? "2026-10-17T01:00:00Z",
     approvedBy: "owner@test",
+    optionsSha256: o.options ? await optionsSha(o.options) : null,
   });
 }
 

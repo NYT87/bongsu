@@ -30,7 +30,7 @@ approve from a terminal; an agent key never can.
 ## Why a change needs a new approval
 
 Your approval covers the exact texts and media of a post (caption, comments and alt texts, and the media files'
-checksums), its account and its time. When an agent changes any of them, what you approved is no longer what would go
+checksums), its account, its time, and an Instagram post's location and cover frame. When an agent changes any of them, what you approved is no longer what would go
 out, so the post goes back to **Re-approve** and nothing is published until you look again. If only the comments
 change, the post stays approved and you approve the comments.
 
