@@ -26,11 +26,11 @@ importers:
         specifier: 21.2.4
         version: 21.2.4
       '@nyt87/tokens':
-        specifier: 0.1.4
-        version: 0.1.4
+        specifier: 0.1.5
+        version: 0.1.5
       '@nyt87/ui':
-        specifier: 0.3.0
-        version: 0.3.0
+        specifier: 0.3.1
+        version: 0.3.1
       lefthook:
         specifier: 2.2.4
         version: 2.2.4
@@ -192,6 +192,12 @@ importers:
       '@bongsu/web':
         specifier: workspace:*
         version: link:../web
+      '@nyt87/tokens':
+        specifier: 0.1.5
+        version: 0.1.5
+      '@nyt87/ui':
+        specifier: 0.3.1
+        version: 0.3.1
       '@testing-library/dom':
         specifier: 10.4.2
         version: 10.4.2
@@ -1212,11 +1218,11 @@ packages:
     resolution: {integrity: sha512-6QEf6yqFbETdwGITKq57aYoPfX/3K8XFNwsAlx0C1M7o8cb79sv1M3w+tWuWvIcSbNqrLF7OD7YpZMVVz335hQ==}
     engines: {node: '>=20.0.0'}
 
-  '@nyt87/tokens@0.1.4':
-    resolution: {integrity: sha512-2MZyI5nC1CPV9IGoFwMr63V2Y90a7yqQLuHkUzwo2m47eRoOV7LdFj20rW/Rq+Nemq66MysbwuN7kKWCqZ6x2w==}
+  '@nyt87/tokens@0.1.5':
+    resolution: {integrity: sha512-uegaHtkHlT1x9O6X00uL89JTSBxP1gdYoK+JDxEvrLZhcLVIS+u3RZNjIQKKy0Zh1XYS2B2ZQzx4tCM7XDO0CQ==}
 
-  '@nyt87/ui@0.3.0':
-    resolution: {integrity: sha512-r/Lt80nNDnhNrKN3Hlwckmjx0BS61DPjGO55tEloZsq2p+8e4KE3TrfXGGudT7CW8Nm4co8qkSAwe34NR3RUbw==}
+  '@nyt87/ui@0.3.1':
+    resolution: {integrity: sha512-VtRo/M1ULXF59ek1UUAim2cv8MtnvOd+AAlC8burmFZRSGQxYhGHrScAnw+lHvD6t1RvXbJ8rfccQK9txRTijg==}
 
   '@oxc-project/types@0.160.0':
     resolution: {integrity: sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA==}
@@ -3335,11 +3341,11 @@ snapshots:
       tinyglobby: 0.2.17
       yaml: 2.9.1
 
-  '@nyt87/tokens@0.1.4': {}
+  '@nyt87/tokens@0.1.5': {}
 
-  '@nyt87/ui@0.3.0':
+  '@nyt87/ui@0.3.1':
     dependencies:
-      '@nyt87/tokens': 0.1.4
+      '@nyt87/tokens': 0.1.5
 
   '@oxc-project/types@0.160.0': {}
 

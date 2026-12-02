@@ -52,6 +52,7 @@ function CaptionRulesCell({
     <label>
       <span>{label}</span>
       <input
+        className="ds-control"
         type="number"
         inputMode="numeric"
         min={min}
@@ -71,8 +72,9 @@ function CaptionRulesCell({
     <div className="rules">
       {number("hashtagMax", "Hashtags max", 0, 30)}
       {number("foldChars", "First line chars", 50, 500)}
-      <label className="check">
+      <label className="ds-choice">
         <input
+          className="ds-choice__box"
           type="checkbox"
           checked={rules.languageChecks}
           onChange={(e) => save({ languageChecks: e.target.checked })}
@@ -95,8 +97,9 @@ function YoutubeDefaultsCell({
   const [category, setCategory] = useState(youtube.category ?? "");
   return (
     <div className="rules">
-      <label className="check">
+      <label className="ds-choice">
         <input
+          className="ds-choice__box"
           type="checkbox"
           checked={youtube.madeForKids === true}
           onChange={(e) => save({ madeForKids: e.target.checked })}
@@ -106,6 +109,7 @@ function YoutubeDefaultsCell({
       <label>
         <span>Category</span>
         <input
+          className="ds-control"
           inputMode="numeric"
           maxLength={3}
           placeholder="22"
@@ -165,8 +169,8 @@ export function Accounts(_: Props) {
           {data.accounts.length === 0 ? (
             <p className="empty">No accounts yet: they appear when you add a connection.</p>
           ) : (
-            <div className="table-wrap">
-              <table className="stack">
+            <div className="ds-table-wrap">
+              <table className="ds-table ds-table--wrap ds-table--stack">
                 <thead>
                   <tr>
                     <th>Account</th>
@@ -176,7 +180,7 @@ export function Accounts(_: Props) {
                     <th>Checks and defaults</th>
                     <th>Status</th>
                     <th className="right">
-                      <span className="vh">Actions</span>
+                      <span className="ds-sr-only">Actions</span>
                     </th>
                   </tr>
                 </thead>
@@ -203,8 +207,9 @@ export function Accounts(_: Props) {
                       </td>
                       <td data-label="Trial Reels">
                         {a.trialReels ? (
-                          <label className="check">
+                          <label className="ds-choice">
                             <input
+                              className="ds-choice__box"
                               type="checkbox"
                               checked={a.trialReels.on}
                               disabled={!a.trialReels.capable}
@@ -239,7 +244,7 @@ export function Accounts(_: Props) {
                       <td className="right">
                         <button
                           type="button"
-                          className="link"
+                          className="ds-btn ds-btn--link ds-btn--sm"
                           onClick={() => {
                             const name = window.prompt("Display name", a.name);
                             if (name !== null) update(a.id, { name });
@@ -250,7 +255,7 @@ export function Accounts(_: Props) {
                         {a.status === "active" ? (
                           <button
                             type="button"
-                            className="link danger"
+                            className="ds-btn ds-btn--quiet-danger ds-btn--sm"
                             onClick={() =>
                               confirm({
                                 title: `Disable ${a.name}?`,
@@ -270,7 +275,7 @@ export function Accounts(_: Props) {
                           <>
                             <button
                               type="button"
-                              className="link"
+                              className="ds-btn ds-btn--link ds-btn--sm"
                               onClick={() =>
                                 update(a.id, { status: "active" }).then(
                                   (ok) => ok && toast({ ok: true, text: `${a.name} enabled.` }),
@@ -281,7 +286,7 @@ export function Accounts(_: Props) {
                             </button>
                             <button
                               type="button"
-                              className="link danger"
+                              className="ds-btn ds-btn--quiet-danger ds-btn--sm"
                               onClick={() =>
                                 confirm({
                                   title: `Remove ${a.name}?`,

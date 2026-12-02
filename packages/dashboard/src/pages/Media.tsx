@@ -101,15 +101,15 @@ export function Media({ go }: Props) {
             {data.stores.length === 0 ? (
               <p className="empty">No media store yet: add one below. Nothing with media can be approved until then.</p>
             ) : (
-              <div className="table-wrap">
-                <table className="stack">
+              <div className="ds-table-wrap">
+                <table className="ds-table ds-table--wrap ds-table--stack">
                   <thead>
                     <tr>
                       <th>Store</th>
                       <th>Status</th>
                       <th>Checked</th>
                       <th className="right">
-                        <span className="vh">Actions</span>
+                        <span className="ds-sr-only">Actions</span>
                       </th>
                     </tr>
                   </thead>
@@ -132,7 +132,7 @@ export function Media({ go }: Props) {
                         <td className="right nowrap">
                           <button
                             type="button"
-                            className="link"
+                            className="ds-btn ds-btn--link ds-btn--sm"
                             onClick={() =>
                               act(async () => {
                                 const r = await api<{ ok: boolean; error: string | null }>(
@@ -148,7 +148,7 @@ export function Media({ go }: Props) {
                           {!s.default && (
                             <button
                               type="button"
-                              className="link"
+                              className="ds-btn ds-btn--link ds-btn--sm"
                               onClick={() =>
                                 act(
                                   () => api(`media-stores/${s.kind}/default`, {}),
@@ -161,7 +161,7 @@ export function Media({ go }: Props) {
                           )}
                           <button
                             type="button"
-                            className="link danger"
+                            className="ds-btn ds-btn--quiet-danger ds-btn--sm"
                             onClick={() =>
                               confirm({
                                 title: `Remove ${STORE_NAME[s.kind]}?`,
@@ -227,7 +227,13 @@ export function Media({ go }: Props) {
               />
             ) : (
               <div className="actions">
-                <button type="button" className={data.stores.length ? "" : "primary"} onClick={() => setForm(true)}>
+                <button
+                  type="button"
+                  className={
+                    data.stores.length ? "ds-btn ds-btn--secondary ds-btn--md" : "ds-btn ds-btn--primary ds-btn--md"
+                  }
+                  onClick={() => setForm(true)}
+                >
                   {has("s3") ? "Change the bucket" : "Add a bucket"}
                 </button>
               </div>
@@ -241,6 +247,7 @@ export function Media({ go }: Props) {
               </p>
               <div className="actions">
                 <button
+                  className="ds-btn ds-btn--secondary ds-btn--md"
                   type="button"
                   onClick={() =>
                     act(
@@ -308,7 +315,12 @@ export function S3Form({
     <form onSubmit={submit} className="inset">
       <Field label="Service" help="Fills in the endpoint and region; replace what's in <brackets>.">
         {(p) => (
-          <select {...p} defaultValue="" onChange={(e) => preset(e.target.value)}>
+          <select
+            className="ds-control ds-control--select"
+            {...p}
+            defaultValue=""
+            onChange={(e) => preset(e.target.value)}
+          >
             <option value="" disabled>
               Pick one…
             </option>
@@ -322,20 +334,52 @@ export function S3Form({
       </Field>
       <Field label="Endpoint">
         {(p) => (
-          <input {...p} className="mono" value={v.endpoint} onChange={set("endpoint")} required spellCheck={false} />
+          <input
+            {...p}
+            className="ds-control mono"
+            value={v.endpoint}
+            onChange={set("endpoint")}
+            required
+            spellCheck={false}
+          />
         )}
       </Field>
       <Field label="Region">
-        {(p) => <input {...p} className="mono" value={v.region} onChange={set("region")} required spellCheck={false} />}
+        {(p) => (
+          <input
+            {...p}
+            className="ds-control mono"
+            value={v.region}
+            onChange={set("region")}
+            required
+            spellCheck={false}
+          />
+        )}
       </Field>
       <Field label="Bucket">
-        {(p) => <input {...p} className="mono" value={v.bucket} onChange={set("bucket")} required spellCheck={false} />}
+        {(p) => (
+          <input
+            {...p}
+            className="ds-control mono"
+            value={v.bucket}
+            onChange={set("bucket")}
+            required
+            spellCheck={false}
+          />
+        )}
       </Field>
       <Field label="Folder in the bucket" help="Optional: Bongsu keeps everything under it (bongsu/).">
-        {(p) => <input {...p} className="mono" value={v.prefix} onChange={set("prefix")} spellCheck={false} />}
+        {(p) => (
+          <input {...p} className="ds-control mono" value={v.prefix} onChange={set("prefix")} spellCheck={false} />
+        )}
       </Field>
-      <label className="check">
-        <input type="checkbox" checked={v.pathStyle} onChange={(e) => setV({ ...v, pathStyle: e.target.checked })} />{" "}
+      <label className="ds-choice">
+        <input
+          className="ds-choice__box"
+          type="checkbox"
+          checked={v.pathStyle}
+          onChange={(e) => setV({ ...v, pathStyle: e.target.checked })}
+        />{" "}
         Path-style addresses (endpoint/bucket/key: MinIO and most self-hosted services)
       </label>
       <Field
@@ -345,7 +389,7 @@ export function S3Form({
         {(p) => (
           <input
             {...p}
-            className="mono"
+            className="ds-control mono"
             value={v.accessKeyId}
             onChange={set("accessKeyId")}
             autoComplete="off"
@@ -357,7 +401,7 @@ export function S3Form({
         {(p) => (
           <input
             {...p}
-            className="mono"
+            className="ds-control mono"
             type="password"
             value={v.secretAccessKey}
             onChange={set("secretAccessKey")}
@@ -366,10 +410,10 @@ export function S3Form({
         )}
       </Field>
       <div className="actions">
-        <button type="button" onClick={onClose}>
+        <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={onClose}>
           Cancel
         </button>
-        <button className="primary" type="submit" aria-disabled={busy}>
+        <button className="ds-btn ds-btn--primary ds-btn--md" type="submit" aria-disabled={busy}>
           {busy ? "Testing…" : "Test and save"}
         </button>
       </div>
@@ -436,7 +480,7 @@ export function DriveForm({
   if (!googleApp)
     return (
       <div className="actions">
-        <button type="button" onClick={onApps}>
+        <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={onApps}>
           Add your Google app first
         </button>
       </div>
@@ -451,7 +495,7 @@ export function DriveForm({
         {(p) => (
           <input
             {...p}
-            className="mono"
+            className="ds-control mono"
             value={v}
             onChange={(e) => {
               setV(e.target.value);
@@ -464,13 +508,17 @@ export function DriveForm({
       </Field>
       <div className="actions">
         {connected && (
-          <button type="submit" aria-disabled={!!busy || !v.trim() || v.trim() === (root?.name ?? "")}>
+          <button
+            className="ds-btn ds-btn--secondary ds-btn--md"
+            type="submit"
+            aria-disabled={!!busy || !v.trim() || v.trim() === (root?.name ?? "")}
+          >
             {busy === "save" ? "Saving…" : "Save the root folder"}
           </button>
         )}
         <button
           type="button"
-          className={connected ? "" : "primary"}
+          className={connected ? "ds-btn ds-btn--secondary ds-btn--md" : "ds-btn ds-btn--primary ds-btn--md"}
           onClick={connect}
           aria-disabled={!!busy || missing}
         >

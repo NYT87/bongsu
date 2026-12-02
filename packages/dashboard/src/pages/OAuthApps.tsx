@@ -50,7 +50,7 @@ export function OAuthApps(_: Props) {
       ) : (
         <>
           {!data.encryptionKeySet && (
-            <p className="notice bad" role="alert">
+            <p className="ds-alert ds-alert--danger" role="alert">
               ENCRYPTION_KEY isn't set on the Worker: app secrets and tokens can't be stored until it is (see{" "}
               <GuideLink doc="deploy-cloudflare">the deploy guide</GuideLink>).
             </p>
@@ -125,7 +125,7 @@ export function AppCard({
             <code className="mono">{p.redirectUri}</code>
             <button
               type="button"
-              className="link"
+              className="ds-btn ds-btn--link ds-btn--sm"
               onClick={async () => {
                 await navigator.clipboard.writeText(p.redirectUri);
                 setCopied(p.provider);
@@ -137,7 +137,7 @@ export function AppCard({
           </li>
         ))}
       </ul>
-      <span className="vh" aria-live="polite">
+      <span className="ds-sr-only" aria-live="polite">
         {copied ? "Copied to the clipboard" : ""}
       </span>
       {editing ? (
@@ -146,7 +146,7 @@ export function AppCard({
             {(p) => (
               <input
                 {...p}
-                className="mono"
+                className="ds-control mono"
                 value={clientId}
                 onChange={(e) => setClientId(e.target.value)}
                 autoComplete="off"
@@ -160,7 +160,7 @@ export function AppCard({
               <input
                 {...p}
                 type="password"
-                className="mono"
+                className="ds-control mono"
                 value={secret}
                 onChange={(e) => setSecret(e.target.value)}
                 autoComplete="off"
@@ -170,11 +170,11 @@ export function AppCard({
           </Field>
           <div className="actions">
             {(app.clientId || (workspace && app.instance)) && (
-              <button type="button" onClick={() => setEditing(false)}>
+              <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={() => setEditing(false)}>
                 Cancel
               </button>
             )}
-            <button className="primary" type="submit" aria-disabled={busy}>
+            <button className="ds-btn ds-btn--primary ds-btn--md" type="submit" aria-disabled={busy}>
               {busy ? "Saving…" : "Save"}
             </button>
           </div>
@@ -182,7 +182,7 @@ export function AppCard({
       ) : !app.clientId ? (
         <div className="row spread">
           <span className="small muted">Uses the instance's app.</span>
-          <button type="button" onClick={() => setEditing(true)}>
+          <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={() => setEditing(true)}>
             Add your own
           </button>
         </div>
@@ -193,12 +193,12 @@ export function AppCard({
             {app.updatedAt && <span className="muted"> · saved {when(app.updatedAt)}</span>}
           </span>
           <span className="row">
-            <button type="button" onClick={() => setEditing(true)}>
+            <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={() => setEditing(true)}>
               Replace
             </button>
             <button
               type="button"
-              className="danger"
+              className="ds-btn ds-btn--danger-outline ds-btn--md"
               onClick={() =>
                 confirm({
                   title: `Remove the ${g.title}?`,

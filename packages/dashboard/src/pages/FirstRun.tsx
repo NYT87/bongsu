@@ -47,7 +47,7 @@ export function FirstWorkspace({
           <h1>You're not in a workspace yet</h1>
           <p className="muted">An admin of a workspace invites you to it: ask them for an invite link.</p>
           <div className="actions stacked">
-            <button type="button" className="link" onClick={signOut}>
+            <button type="button" className="ds-btn ds-btn--link ds-btn--sm" onClick={signOut}>
               Sign out
             </button>
           </div>
@@ -106,11 +106,25 @@ export function FirstWorkspace({
         </p>
         <form onSubmit={create}>
           <Field label="Name" help="Who or what it's for: a brand, a client, a team.">
-            {(p) => <input {...p} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required />}
+            {(p) => (
+              <input
+                className="ds-control"
+                {...p}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={80}
+                required
+              />
+            )}
           </Field>
           <Field label="Time zone" help="How the plan's times are shown and entered. Each person can pick their own.">
             {(p) => (
-              <select {...p} value={tz} onChange={(e) => setTz(e.target.value)}>
+              <select
+                className="ds-control ds-control--select"
+                {...p}
+                value={tz}
+                onChange={(e) => setTz(e.target.value)}
+              >
                 {(zones.includes(tz) ? zones : [tz, ...zones]).map((z) => (
                   <option key={z}>{z}</option>
                 ))}
@@ -130,10 +144,10 @@ export function FirstWorkspace({
             </p>
           )}
           <div className="actions stacked">
-            <button className="primary" type="submit" aria-disabled={busy}>
+            <button className="ds-btn ds-btn--primary ds-btn--md" type="submit" aria-disabled={busy}>
               {busy ? "Creating…" : "Create the workspace"}
             </button>
-            <button type="button" className="link" onClick={signOut}>
+            <button type="button" className="ds-btn ds-btn--link ds-btn--sm" onClick={signOut}>
               Sign out
             </button>
           </div>
@@ -228,14 +242,22 @@ export function AcceptInvite({ token, onDone }: { token: string; onDone: () => v
             >
               <h2>New to Bongsu</h2>
               <Field label="Your name">
-                {(p) => <input {...p} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />}
+                {(p) => (
+                  <input
+                    className="ds-control"
+                    {...p}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    autoComplete="name"
+                  />
+                )}
               </Field>
-              <p className="help">
+              <p className="ds-field__hint">
                 Your passkey (this device's fingerprint, face or PIN) signs you in from now on, with the email the
                 invite was sent to; no password.
               </p>
               <div className="actions stacked">
-                <button className="primary" type="submit" aria-disabled={busy}>
+                <button className="ds-btn ds-btn--primary ds-btn--md" type="submit" aria-disabled={busy}>
                   {busy ? "Waiting for the passkey…" : "Create my passkey and join"}
                 </button>
               </div>
@@ -243,7 +265,12 @@ export function AcceptInvite({ token, onDone }: { token: string; onDone: () => v
             <h2>Already have a Bongsu account?</h2>
             <p className="muted">Sign in with its passkey: the account must have the email this invite was sent to.</p>
             <div className="actions stacked">
-              <button type="button" onClick={() => join("existing")} aria-disabled={busy}>
+              <button
+                className="ds-btn ds-btn--secondary ds-btn--md"
+                type="button"
+                onClick={() => join("existing")}
+                aria-disabled={busy}
+              >
                 Sign in with my passkey and join
               </button>
             </div>

@@ -128,7 +128,16 @@ function useWorkspaceActions(state: Props["state"], after: () => void) {
           label={form.kind === "create" ? "Name" : `New name for ${form.w.name}`}
           help="Who or what it's for: a brand, a client, a team."
         >
-          {(p) => <input {...p} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required />}
+          {(p) => (
+            <input
+              className="ds-control"
+              {...p}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={80}
+              required
+            />
+          )}
         </Field>
       )}
       {form.kind === "create" && (
@@ -140,7 +149,7 @@ function useWorkspaceActions(state: Props["state"], after: () => void) {
             {(p) => (
               <input
                 {...p}
-                className="mono"
+                className="ds-control mono"
                 value={folder}
                 onChange={(e) => setFolder(e.target.value)}
                 placeholder="the workspace's id"
@@ -151,7 +160,12 @@ function useWorkspaceActions(state: Props["state"], after: () => void) {
           </Field>
           <Field label="Time zone" help="How its plan's times are shown and entered. Each person can pick their own.">
             {(p) => (
-              <select {...p} value={tz} onChange={(e) => setTz(e.target.value)}>
+              <select
+                className="ds-control ds-control--select"
+                {...p}
+                value={tz}
+                onChange={(e) => setTz(e.target.value)}
+              >
                 {(zones.includes(tz) ? zones : [tz, ...zones]).map((z) => (
                   <option key={z}>{z}</option>
                 ))}
@@ -169,7 +183,16 @@ function useWorkspaceActions(state: Props["state"], after: () => void) {
       )}
       {form.kind === "admin" && (
         <Field label={`Email of ${form.w.name}'s new admin`} help="They get an invite link, to join as an admin.">
-          {(p) => <input {...p} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />}
+          {(p) => (
+            <input
+              className="ds-control"
+              {...p}
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          )}
         </Field>
       )}
       {err && (
@@ -178,10 +201,10 @@ function useWorkspaceActions(state: Props["state"], after: () => void) {
         </p>
       )}
       <div className="actions">
-        <button type="button" onClick={() => show(null)}>
+        <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={() => show(null)}>
           Cancel
         </button>
-        <button className="primary" type="submit" aria-disabled={busy}>
+        <button className="ds-btn ds-btn--primary ds-btn--md" type="submit" aria-disabled={busy}>
           {form.kind === "create"
             ? busy
               ? "Creating…"
@@ -215,22 +238,22 @@ function useWorkspaceActions(state: Props["state"], after: () => void) {
   const buttons = (w: WorkspaceRef) => (
     <>
       {!w.archivedAt && (
-        <button type="button" className="link" onClick={() => open(w)}>
+        <button type="button" className="ds-btn ds-btn--link ds-btn--sm" onClick={() => open(w)}>
           Open
         </button>
       )}
-      <button type="button" className="link" onClick={() => show({ kind: "rename", w })}>
+      <button type="button" className="ds-btn ds-btn--link ds-btn--sm" onClick={() => show({ kind: "rename", w })}>
         Rename
       </button>
       {!w.archivedAt && (
-        <button type="button" className="link" onClick={() => show({ kind: "admin", w })}>
+        <button type="button" className="ds-btn ds-btn--link ds-btn--sm" onClick={() => show({ kind: "admin", w })}>
           Add an admin
         </button>
       )}
       {w.archivedAt ? (
         <button
           type="button"
-          className="link"
+          className="ds-btn ds-btn--link ds-btn--sm"
           onClick={() =>
             confirm({
               title: `Restore ${w.name}?`,
@@ -250,7 +273,7 @@ function useWorkspaceActions(state: Props["state"], after: () => void) {
       ) : (
         <button
           type="button"
-          className="link danger"
+          className="ds-btn ds-btn--quiet-danger ds-btn--sm"
           onClick={() =>
             confirm({
               title: `Archive ${w.name}?`,
@@ -289,7 +312,11 @@ function WorkspaceList({ state, onOpen }: Props & { onOpen: (id: string) => void
         actions={
           !a.formOpen &&
           !a.made && (
-            <button type="button" onClick={() => a.show({ kind: "create" })}>
+            <button
+              className="ds-btn ds-btn--secondary ds-btn--md"
+              type="button"
+              onClick={() => a.show({ kind: "create" })}
+            >
               Create a workspace
             </button>
           )
@@ -299,8 +326,8 @@ function WorkspaceList({ state, onOpen }: Props & { onOpen: (id: string) => void
         {!data ? (
           <Loading error={error} retry={reload} />
         ) : (
-          <div className="table-wrap">
-            <table className="stack">
+          <div className="ds-table-wrap">
+            <table className="ds-table ds-table--wrap ds-table--stack">
               <thead>
                 <tr>
                   <th>Workspace</th>
@@ -309,7 +336,7 @@ function WorkspaceList({ state, onOpen }: Props & { onOpen: (id: string) => void
                   <th>Created</th>
                   <th>Status</th>
                   <th className="right">
-                    <span className="vh">Actions</span>
+                    <span className="ds-sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
@@ -429,15 +456,15 @@ function WorkspaceDetail({ state, id, back }: Props & { id: string; back: () => 
             {data.members.length + data.invites.length === 0 ? (
               <p className="empty">No one yet: Add an admin above.</p>
             ) : (
-              <div className="table-wrap">
-                <table className="stack">
+              <div className="ds-table-wrap">
+                <table className="ds-table ds-table--wrap ds-table--stack">
                   <thead>
                     <tr>
                       <th>Person</th>
                       <th>Role</th>
                       <th>Status</th>
                       <th className="right">
-                        <span className="vh">Actions</span>
+                        <span className="ds-sr-only">Actions</span>
                       </th>
                     </tr>
                   </thead>
@@ -462,13 +489,13 @@ function WorkspaceDetail({ state, id, back }: Props & { id: string; back: () => 
                         </td>
                         <td className="right">
                           {i.copyable && (
-                            <button type="button" className="link" onClick={() => copy(i)}>
+                            <button type="button" className="ds-btn ds-btn--link ds-btn--sm" onClick={() => copy(i)}>
                               Copy link
                             </button>
                           )}
                           <button
                             type="button"
-                            className="link danger"
+                            className="ds-btn ds-btn--quiet-danger ds-btn--sm"
                             onClick={() =>
                               confirm({
                                 title: `Revoke the invite for ${i.email}?`,
@@ -497,8 +524,8 @@ function WorkspaceDetail({ state, id, back }: Props & { id: string; back: () => 
             {data.connections.length + data.accounts.length === 0 ? (
               <p className="empty">Nothing connected yet.</p>
             ) : (
-              <div className="table-wrap">
-                <table className="stack">
+              <div className="ds-table-wrap">
+                <table className="ds-table ds-table--wrap ds-table--stack">
                   <thead>
                     <tr>
                       <th>Account</th>
@@ -587,13 +614,13 @@ function InstanceAdmins({ me }: { me: string | null }) {
         <Loading error={error} retry={reload} />
       ) : (
         <>
-          <div className="table-wrap">
-            <table className="stack">
+          <div className="ds-table-wrap">
+            <table className="ds-table ds-table--wrap ds-table--stack">
               <thead>
                 <tr>
                   <th>Person</th>
                   <th className="right">
-                    <span className="vh">Actions</span>
+                    <span className="ds-sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
@@ -605,7 +632,11 @@ function InstanceAdmins({ me }: { me: string | null }) {
                       {u.id === me && <span className="muted"> (you)</span>}
                     </td>
                     <td className="right">
-                      <button type="button" className="link danger" onClick={() => set(u, false)}>
+                      <button
+                        type="button"
+                        className="ds-btn ds-btn--quiet-danger ds-btn--sm"
+                        onClick={() => set(u, false)}
+                      >
                         Remove instance admin
                       </button>
                     </td>
@@ -618,7 +649,12 @@ function InstanceAdmins({ me }: { me: string | null }) {
             <div className="row">
               <Field label="Make someone an instance admin">
                 {(p) => (
-                  <select {...p} value={pick} onChange={(e) => setPick(e.target.value)}>
+                  <select
+                    className="ds-control ds-control--select"
+                    {...p}
+                    value={pick}
+                    onChange={(e) => setPick(e.target.value)}
+                  >
                     <option value="">Choose a person</option>
                     {others.map((u) => (
                       <option key={u.id} value={u.id}>
@@ -629,6 +665,7 @@ function InstanceAdmins({ me }: { me: string | null }) {
                 )}
               </Field>
               <button
+                className="ds-btn ds-btn--secondary ds-btn--md"
                 type="button"
                 disabled={!pick}
                 onClick={() => {

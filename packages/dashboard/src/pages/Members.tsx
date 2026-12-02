@@ -109,7 +109,7 @@ export function Members({ state }: Props) {
         actions={
           !inviting &&
           !made && (
-            <button type="button" onClick={() => setInviting(true)}>
+            <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={() => setInviting(true)}>
               Invite someone
             </button>
           )
@@ -118,11 +118,25 @@ export function Members({ state }: Props) {
         {inviting && (
           <form onSubmit={invite} className="inset">
             <Field label="Their email" help="The invite is for this email: it's how they sign in.">
-              {(p) => <input {...p} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />}
+              {(p) => (
+                <input
+                  className="ds-control"
+                  {...p}
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              )}
             </Field>
             <Field label="Role" help={ROLE_HELP[role]}>
               {(p) => (
-                <select {...p} value={role} onChange={(e) => setRole(e.target.value)}>
+                <select
+                  className="ds-control ds-control--select"
+                  {...p}
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                >
                   {ROLES.map((r) => (
                     <option key={r} value={r}>
                       {roleName(r)}
@@ -132,10 +146,10 @@ export function Members({ state }: Props) {
               )}
             </Field>
             <div className="actions">
-              <button type="button" onClick={() => setInviting(false)}>
+              <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={() => setInviting(false)}>
                 Cancel
               </button>
-              <button className="primary" type="submit" aria-disabled={busy}>
+              <button className="ds-btn ds-btn--primary ds-btn--md" type="submit" aria-disabled={busy}>
                 {busy ? "Making the link…" : "Make the invite link"}
               </button>
             </div>
@@ -144,14 +158,14 @@ export function Members({ state }: Props) {
         {!data ? (
           <Loading error={error} retry={reload} />
         ) : (
-          <div className="table-wrap">
-            <table className="stack">
+          <div className="ds-table-wrap">
+            <table className="ds-table ds-table--wrap ds-table--stack">
               <thead>
                 <tr>
                   <th>Person</th>
                   <th>Role</th>
                   <th className="right">
-                    <span className="vh">Actions</span>
+                    <span className="ds-sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
@@ -169,6 +183,7 @@ export function Members({ state }: Props) {
                           <Field label="Name in this workspace" help="Leave it empty to use their own name.">
                             {(p) => (
                               <input
+                                className="ds-control"
                                 {...p}
                                 value={draft}
                                 onChange={(e) => setDraft(e.target.value)}
@@ -183,10 +198,14 @@ export function Members({ state }: Props) {
                                 {nameErr}
                               </span>
                             )}
-                            <button type="button" onClick={() => setEditing(null)}>
+                            <button
+                              className="ds-btn ds-btn--secondary ds-btn--md"
+                              type="button"
+                              onClick={() => setEditing(null)}
+                            >
                               Cancel
                             </button>
-                            <button className="primary" type="submit">
+                            <button className="ds-btn ds-btn--primary ds-btn--md" type="submit">
                               Save
                             </button>
                           </div>
@@ -195,6 +214,7 @@ export function Members({ state }: Props) {
                     </td>
                     <td data-label="Role">
                       <select
+                        className="ds-control ds-control--select"
                         aria-label={`Role of ${m.name ?? m.email ?? m.userId}`}
                         value={m.role}
                         onChange={(e) => changeRole(m, e.target.value)}
@@ -211,7 +231,7 @@ export function Members({ state }: Props) {
                         <>
                           <button
                             type="button"
-                            className="link"
+                            className="ds-btn ds-btn--link ds-btn--sm"
                             onClick={() => {
                               setEditing(m.userId);
                               setDraft(m.displayName ?? "");
@@ -225,7 +245,7 @@ export function Members({ state }: Props) {
                       {state.instanceAdmin && (
                         <button
                           type="button"
-                          className="link"
+                          className="ds-btn ds-btn--link ds-btn--sm"
                           onClick={() =>
                             confirm({
                               title: `Make ${m.name ?? m.email ?? m.userId} an instance admin?`,
@@ -245,7 +265,7 @@ export function Members({ state }: Props) {
                       )}{" "}
                       <button
                         type="button"
-                        className="link danger"
+                        className="ds-btn ds-btn--quiet-danger ds-btn--sm"
                         onClick={() =>
                           confirm({
                             title: `Remove ${m.name ?? m.email ?? m.userId}?`,
@@ -272,15 +292,15 @@ export function Members({ state }: Props) {
       </Card>
       {data && data.invites.length > 0 && (
         <Card title="Pending invites">
-          <div className="table-wrap">
-            <table className="stack">
+          <div className="ds-table-wrap">
+            <table className="ds-table ds-table--wrap ds-table--stack">
               <thead>
                 <tr>
                   <th>Email</th>
                   <th>Role</th>
                   <th>Expires</th>
                   <th className="right">
-                    <span className="vh">Actions</span>
+                    <span className="ds-sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
@@ -296,7 +316,7 @@ export function Members({ state }: Props) {
                       {i.copyable && (
                         <button
                           type="button"
-                          className="link"
+                          className="ds-btn ds-btn--link ds-btn--sm"
                           onClick={async () => {
                             setErr(null);
                             try {
@@ -315,7 +335,7 @@ export function Members({ state }: Props) {
                       )}
                       <button
                         type="button"
-                        className="link danger"
+                        className="ds-btn ds-btn--quiet-danger ds-btn--sm"
                         onClick={() =>
                           confirm({
                             title: `Revoke the invite for ${i.email}?`,

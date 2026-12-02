@@ -96,7 +96,7 @@ export function Content({ state }: Props) {
   const select = (label: string, value: string, set: (v: string) => void, options: [string, string][]) => (
     <Field label={label}>
       {(p) => (
-        <select {...p} value={value} onChange={(e) => set(e.target.value)}>
+        <select className="ds-control ds-control--select" {...p} value={value} onChange={(e) => set(e.target.value)}>
           {options.map(([v, l]) => (
             <option key={v} value={v}>
               {l}
@@ -134,8 +134,8 @@ export function Content({ state }: Props) {
           </p>
         ) : (
           <>
-            <div className="table-wrap">
-              <table className="stack">
+            <div className="ds-table-wrap">
+              <table className="ds-table ds-table--wrap ds-table--stack">
                 <thead>
                   <tr>
                     <th>When</th>
@@ -167,14 +167,22 @@ export function Content({ state }: Props) {
             {error && (
               <p className="error" role="alert">
                 {error}{" "}
-                <button type="button" onClick={() => load(answer.next ?? undefined)}>
+                <button
+                  className="ds-btn ds-btn--secondary ds-btn--md"
+                  type="button"
+                  onClick={() => load(answer.next ?? undefined)}
+                >
                   Try again
                 </button>
               </p>
             )}
             {answer.next && (
               <div className="actions">
-                <button type="button" onClick={() => load(answer.next ?? undefined)}>
+                <button
+                  className="ds-btn ds-btn--secondary ds-btn--md"
+                  type="button"
+                  onClick={() => load(answer.next ?? undefined)}
+                >
                   Show more
                 </button>
               </div>

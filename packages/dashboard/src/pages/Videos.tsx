@@ -64,7 +64,7 @@ export function Videos(_: Props) {
       ) : (
         <>
           <div className="actions">
-            <button type="button" onClick={check}>
+            <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={check}>
               Check YouTube now
             </button>
           </div>
@@ -83,8 +83,8 @@ export function Videos(_: Props) {
               {ch.videos.length === 0 ? (
                 <p className="empty">No uploads found.</p>
               ) : (
-                <div className="table-wrap">
-                  <table className="stack">
+                <div className="ds-table-wrap">
+                  <table className="ds-table ds-table--wrap ds-table--stack">
                     <thead>
                       <tr>
                         <th>Title</th>
@@ -92,7 +92,7 @@ export function Videos(_: Props) {
                         <th>State</th>
                         <th>When</th>
                         <th className="right">
-                          <span className="vh">Actions</span>
+                          <span className="ds-sr-only">Actions</span>
                         </th>
                       </tr>
                     </thead>
@@ -121,6 +121,7 @@ export function Videos(_: Props) {
                                 <Field label="Date">
                                   {(p) => (
                                     <input
+                                      className="ds-control"
                                       {...p}
                                       type="date"
                                       required
@@ -132,6 +133,7 @@ export function Videos(_: Props) {
                                 <Field label="Time">
                                   {(p) => (
                                     <input
+                                      className="ds-control"
                                       {...p}
                                       type="time"
                                       required
@@ -140,10 +142,18 @@ export function Videos(_: Props) {
                                     />
                                   )}
                                 </Field>
-                                <button className="primary" type="submit" aria-disabled={busy}>
+                                <button
+                                  className="ds-btn ds-btn--primary ds-btn--md"
+                                  type="submit"
+                                  aria-disabled={busy}
+                                >
                                   Save
                                 </button>
-                                <button type="button" className="link" onClick={() => setEditing(null)}>
+                                <button
+                                  type="button"
+                                  className="ds-btn ds-btn--link ds-btn--sm"
+                                  onClick={() => setEditing(null)}
+                                >
                                   Cancel
                                 </button>
                                 {err && (
@@ -153,7 +163,7 @@ export function Videos(_: Props) {
                                 )}
                               </form>
                             ) : (
-                              <button type="button" className="link" onClick={() => start(v)}>
+                              <button type="button" className="ds-btn ds-btn--link ds-btn--sm" onClick={() => start(v)}>
                                 Change date
                               </button>
                             )}

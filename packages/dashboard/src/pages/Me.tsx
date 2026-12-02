@@ -71,7 +71,15 @@ export function Me({ state }: Props) {
           <Card title="Your name">
             <form onSubmit={save}>
               <Field label="Name" help={`Shown to the people you work with. You sign in as ${data.email ?? "you"}.`}>
-                {(p) => <input {...p} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />}
+                {(p) => (
+                  <input
+                    className="ds-control"
+                    {...p}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    maxLength={60}
+                  />
+                )}
               </Field>
               <div className="actions">
                 {err && (
@@ -79,7 +87,7 @@ export function Me({ state }: Props) {
                     {err}
                   </span>
                 )}
-                <button className="primary" type="submit">
+                <button className="ds-btn ds-btn--primary ds-btn--md" type="submit">
                   Save
                 </button>
               </div>
@@ -88,7 +96,12 @@ export function Me({ state }: Props) {
           <Card title="Theme">
             <Field label="Theme" help="The dashboard's and the app's, on every device you sign in on.">
               {(p) => (
-                <select {...p} value={data.theme ?? "system"} onChange={(e) => theme(e.target.value as ThemeChoice)}>
+                <select
+                  className="ds-control ds-control--select"
+                  {...p}
+                  value={data.theme ?? "system"}
+                  onChange={(e) => theme(e.target.value as ThemeChoice)}
+                >
                   <option value="system">System (your device's setting)</option>
                   <option value="light">Light</option>
                   <option value="dark">Dark</option>
@@ -100,14 +113,14 @@ export function Me({ state }: Props) {
             {data.workspaces.length === 0 ? (
               <p className="empty">You don't belong to any workspace.</p>
             ) : (
-              <div className="table-wrap">
-                <table className="stack">
+              <div className="ds-table-wrap">
+                <table className="ds-table ds-table--wrap ds-table--stack">
                   <thead>
                     <tr>
                       <th>Workspace</th>
                       <th>Your role</th>
                       <th className="right">
-                        <span className="vh">Actions</span>
+                        <span className="ds-sr-only">Actions</span>
                       </th>
                     </tr>
                   </thead>
@@ -122,7 +135,11 @@ export function Me({ state }: Props) {
                           {roleName(w.role)}
                         </td>
                         <td className="right">
-                          <button type="button" className="link danger" onClick={() => leave(w)}>
+                          <button
+                            type="button"
+                            className="ds-btn ds-btn--quiet-danger ds-btn--sm"
+                            onClick={() => leave(w)}
+                          >
                             Leave
                           </button>
                         </td>
@@ -157,13 +174,20 @@ export function DeleteAccount({ email }: { email: string | null }) {
       </p>
       <Field label="Type your email to confirm" help={email ? `You sign in as ${email}.` : undefined}>
         {(p) => (
-          <input {...p} type="email" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+          <input
+            className="ds-control"
+            {...p}
+            type="email"
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            autoComplete="off"
+          />
         )}
       </Field>
       <div className="actions">
         <button
           type="button"
-          className="danger"
+          className="ds-btn ds-btn--danger-outline ds-btn--md"
           disabled={!matches}
           onClick={() =>
             confirm({

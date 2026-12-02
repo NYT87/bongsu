@@ -35,14 +35,14 @@ export function Page({ title, intro, children }: { title: string; intro?: ReactN
 
 export function Card({ title, actions, children }: { title?: ReactNode; actions?: ReactNode; children: ReactNode }) {
   return (
-    <section className="card">
+    <section className="ds-card">
       {(title || actions) && (
-        <div className="card-head">
-          {title && <h2>{title}</h2>}
-          {actions && <div className="row">{actions}</div>}
+        <div className="ds-card__head">
+          {title && <h2 className="ds-card__title">{title}</h2>}
+          {actions && <div className="ds-card__actions">{actions}</div>}
         </div>
       )}
-      {children}
+      <div className="ds-card__body">{children}</div>
     </section>
   );
 }
@@ -59,7 +59,7 @@ export function Loading({ error, retry }: { error?: string | null; retry?: () =>
       <p className="error" role="alert">
         {error}{" "}
         {retry && (
-          <button type="button" className="link" onClick={retry}>
+          <button type="button" className="ds-btn ds-btn--link ds-btn--inline" onClick={retry}>
             Try again
           </button>
         )}
@@ -70,7 +70,7 @@ export function Loading({ error, retry }: { error?: string | null; retry?: () =>
       <p className="muted" role="status">
         Still loading: the server is slow to answer.{" "}
         {retry && (
-          <button type="button" className="link" onClick={retry}>
+          <button type="button" className="ds-btn ds-btn--link ds-btn--inline" onClick={retry}>
             Try again
           </button>
         )}
@@ -87,14 +87,14 @@ const TONE: Record<string, string> = {
   waiting: "warn",
   public: "ok",
   scheduled: "warn",
-  broken: "bad",
-  revoked: "bad",
+  broken: "danger",
+  revoked: "danger",
   disabled: "",
 };
 const WORD: Record<string, string> = { ok: "Connected" };
 /** A status as a word in a pill (never colour alone): "Connected", "Expiring", "Broken"… */
 export const Pill = ({ status, label }: { status: string; label?: string }) => (
-  <span className={`pill ${TONE[status] ?? ""}`}>
+  <span className={TONE[status] ? `ds-badge ds-badge--${TONE[status]}` : "ds-badge"}>
     {label ?? WORD[status] ?? status.charAt(0).toUpperCase() + status.slice(1)}
   </span>
 );
@@ -103,16 +103,18 @@ export const Pill = ({ status, label }: { status: string; label?: string }) => (
 export const Brand = ({ href }: { href?: string }) => {
   const inner = (
     <>
-      <img src="/favicon.svg" width={32} height={32} alt="" />
-      Bongsu
+      <span className="ds-brand__mark">
+        <img src="/favicon.svg" width={32} height={32} alt="" />
+      </span>
+      <span className="ds-brand__name">Bongsu</span>
     </>
   );
   return href ? (
-    <a className="brand" href={href}>
+    <a className="ds-brand" href={href}>
       {inner}
     </a>
   ) : (
-    <div className="brand">{inner}</div>
+    <div className="ds-brand">{inner}</div>
   );
 };
 
@@ -131,16 +133,18 @@ export function Field({
   const id = useId();
   const describedBy = [help ? `${id}-help` : "", error ? `${id}-err` : ""].filter(Boolean).join(" ") || undefined;
   return (
-    <div>
-      <label htmlFor={id}>{label}</label>
+    <div className="ds-field">
+      <label className="ds-field__label" htmlFor={id}>
+        {label}
+      </label>
       {children({ id, "aria-describedby": describedBy, "aria-invalid": error ? true : undefined })}
       {help && (
-        <p className="help" id={`${id}-help`}>
+        <p className="ds-field__hint" id={`${id}-help`}>
           {help}
         </p>
       )}
       {error && (
-        <p className="error" id={`${id}-err`} role="alert">
+        <p className="ds-field__error" id={`${id}-err`} role="alert">
           {error}
         </p>
       )}
@@ -183,12 +187,12 @@ export function SecretOnce({
         </div>
       )}
       <div className="row">
-        <button type="button" onClick={copy}>
+        <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={copy}>
           {copied ? "Copied" : "Copy"}
         </button>
         {lines && (
           <a
-            className="button"
+            className="ds-btn ds-btn--secondary ds-btn--md"
             download="bongsu-recovery-codes.txt"
             href={`data:text/plain;charset=utf-8,${encodeURIComponent(text)}`}
             onClick={() => setCopied(true)}
@@ -196,10 +200,10 @@ export function SecretOnce({
             Download
           </a>
         )}
-        <button type="button" className="primary" onClick={done}>
+        <button type="button" className="ds-btn ds-btn--primary ds-btn--md" onClick={done}>
           Done
         </button>
-        <span className="vh" aria-live="polite">
+        <span className="ds-sr-only" aria-live="polite">
           {copied ? "Copied to the clipboard" : ""}
         </span>
       </div>
@@ -220,23 +224,27 @@ export function useConfirm() {
     else ref.current?.close();
   }, [ask]);
   const dialog = (
-    <dialog ref={ref} onClose={() => setAsk(null)} aria-labelledby="confirm-title">
+    <dialog ref={ref} className="ds-modal ds-modal--sm" onClose={() => setAsk(null)} aria-labelledby="confirm-title">
       {ask && (
-        <>
-          <h2 id="confirm-title">{ask.title}</h2>
-          <p className="muted">{ask.detail}</p>
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="actions">
-            <button type="button" onClick={() => setAsk(null)}>
+        <div className="ds-modal__panel">
+          <h2 className="ds-modal__title" id="confirm-title">
+            {ask.title}
+          </h2>
+          <div className="ds-modal__body">
+            <p className="muted">{ask.detail}</p>
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+          </div>
+          <div className="ds-modal__foot">
+            <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={() => setAsk(null)}>
               Cancel
             </button>
             <button
               type="button"
-              className="danger filled"
+              className="ds-btn ds-btn--danger ds-btn--md"
               aria-disabled={busy}
               onClick={async () => {
                 if (busy) return;
@@ -255,7 +263,7 @@ export function useConfirm() {
               {ask.verb}
             </button>
           </div>
-        </>
+        </div>
       )}
     </dialog>
   );
@@ -304,7 +312,7 @@ export function Toasts({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={show}>
       {children}
-      <div className="toasts">
+      <div className="ds-toast-region ds-toast-region--top">
         {toasts.map((t) => (
           <ToastItem key={t.id} toast={t} onClose={close} />
         ))}
@@ -323,15 +331,20 @@ function ToastItem({ toast, onClose }: { toast: Toast; onClose: (id: number) => 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: it has a role (status or alert); hover and focus only pause it
     <div
-      className={`toast ${toast.ok ? "ok" : "bad"}`}
+      className={`ds-toast ${toast.ok ? "ds-toast--ok" : "ds-toast--danger"}`}
       role={toast.ok ? "status" : "alert"}
       onMouseEnter={() => setHeld(true)}
       onMouseLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
     >
-      <span>{toast.text}</span>
-      <button type="button" className="toast-close" aria-label="Dismiss" onClick={() => onClose(toast.id)}>
+      <p className="ds-toast__text">{toast.text}</p>
+      <button
+        type="button"
+        className="ds-btn ds-btn--ghost ds-btn--icon-only ds-btn--sm"
+        aria-label="Dismiss"
+        onClick={() => onClose(toast.id)}
+      >
         ×
       </button>
     </div>

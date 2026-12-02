@@ -62,7 +62,12 @@ export function AdminPicker({
         help="An account on this instance becomes its admin right away; someone new gets an invite link."
       >
         {(p) => (
-          <select {...p} value={choice} onChange={(e) => onChoice(e.target.value)}>
+          <select
+            className="ds-control ds-control--select"
+            {...p}
+            value={choice}
+            onChange={(e) => onChoice(e.target.value)}
+          >
             <option value="me">Me</option>
             {data?.users
               .filter((u) => u.email !== myEmail)
@@ -77,7 +82,16 @@ export function AdminPicker({
       </Field>
       {choice === SOMEONE_NEW && (
         <Field label="Their email" help="They get an invite link, to join as its admin.">
-          {(p) => <input {...p} type="email" value={email} onChange={(e) => onEmail(e.target.value)} required />}
+          {(p) => (
+            <input
+              className="ds-control"
+              {...p}
+              type="email"
+              value={email}
+              onChange={(e) => onEmail(e.target.value)}
+              required
+            />
+          )}
         </Field>
       )}
     </>

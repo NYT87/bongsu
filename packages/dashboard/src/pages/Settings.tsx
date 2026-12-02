@@ -65,15 +65,15 @@ function NtfyCard({
           <span>
             Posting to a topic on <code>{ntfy.host}</code>.
           </span>
-          <button type="button" onClick={test}>
+          <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={test}>
             Send a test
           </button>
-          <button type="button" onClick={() => setEditing(true)}>
+          <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={() => setEditing(true)}>
             Replace
           </button>
           <button
             type="button"
-            className="link danger"
+            className="ds-btn ds-btn--quiet-danger ds-btn--sm"
             onClick={() =>
               confirm({
                 title: "Stop posting to the ntfy topic?",
@@ -100,7 +100,7 @@ function NtfyCard({
             {(p) => (
               <input
                 {...p}
-                className="mono"
+                className="ds-control mono"
                 type="url"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
@@ -113,11 +113,11 @@ function NtfyCard({
           </Field>
           <div className="actions">
             {editing && (
-              <button type="button" onClick={() => setEditing(false)}>
+              <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={() => setEditing(false)}>
                 Cancel
               </button>
             )}
-            <button className="primary" type="submit">
+            <button className="ds-btn ds-btn--primary ds-btn--md" type="submit">
               Save
             </button>
           </div>
@@ -165,10 +165,11 @@ export function Settings(props: Props) {
         : "Defaults for the workspace. Times are stored in UTC; this zone is how they're shown.";
   return (
     <Page title="Settings" intro={intro}>
-      <nav className="subnav" aria-label="Settings">
+      <nav className="ds-tabs__list subnav" aria-label="Settings">
         {SETTINGS_TABS.map(([k, label]) => (
           <a
             key={k}
+            className="ds-tabs__tab"
             href={`/dashboard/settings${k ? `/${k}` : ""}`}
             aria-current={k === tab ? "page" : undefined}
             onClick={(e) => {
@@ -237,11 +238,25 @@ function GeneralSettings({ state }: Props) {
           <Card title="Workspace">
             <form onSubmit={save}>
               <Field label="Name" help="Who or what the workspace is for. Everyone in it sees this name.">
-                {(p) => <input {...p} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required />}
+                {(p) => (
+                  <input
+                    className="ds-control"
+                    {...p}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    maxLength={80}
+                    required
+                  />
+                )}
               </Field>
               <Field label="Time zone" help="Each person can pick their own in the Bongsu app; this is the default.">
                 {(p) => (
-                  <select {...p} value={tz} onChange={(e) => setTz(e.target.value)}>
+                  <select
+                    className="ds-control ds-control--select"
+                    {...p}
+                    value={tz}
+                    onChange={(e) => setTz(e.target.value)}
+                  >
                     {(zones.includes(tz) ? zones : [tz, ...zones]).map((z) => (
                       <option key={z}>{z}</option>
                     ))}
@@ -250,7 +265,12 @@ function GeneralSettings({ state }: Props) {
               </Field>
               <Field label="Daily digest" help="When the day's summary arrives, in the zone above.">
                 {(p) => (
-                  <select {...p} value={hour} onChange={(e) => setHour(Number(e.target.value))}>
+                  <select
+                    className="ds-control ds-control--select"
+                    {...p}
+                    value={hour}
+                    onChange={(e) => setHour(Number(e.target.value))}
+                  >
                     {HOURS.map((h) => (
                       <option key={h} value={h}>
                         {String(h).padStart(2, "0")}:00
@@ -265,7 +285,7 @@ function GeneralSettings({ state }: Props) {
                     {err}
                   </span>
                 )}
-                <button className="primary" type="submit">
+                <button className="ds-btn ds-btn--primary ds-btn--md" type="submit">
                   Save
                 </button>
               </div>
@@ -327,7 +347,7 @@ function ArchiveCard({ name, instanceAdmin }: { name: string; instanceAdmin: boo
       <div className="actions">
         <button
           type="button"
-          className="danger"
+          className="ds-btn ds-btn--danger-outline ds-btn--md"
           onClick={() =>
             confirm({
               title: `Archive ${name}?`,
@@ -400,6 +420,7 @@ function IconCard({ iconUrl, onChange }: { iconUrl: string | null; onChange: () 
         )}
         {iconUrl && (
           <button
+            className="ds-btn ds-btn--secondary ds-btn--md"
             type="button"
             disabled={busy}
             onClick={() => run(() => api("settings/icon", undefined, "DELETE"), "Icon removed.")}
@@ -529,7 +550,7 @@ function WorkspaceMedia({ onApps }: { onApps: () => void }) {
                 {(p) => (
                   <input
                     {...p}
-                    className="mono"
+                    className="ds-control mono"
                     value={folder}
                     onChange={(e) => setFolder(e.target.value)}
                     maxLength={60}
@@ -539,7 +560,11 @@ function WorkspaceMedia({ onApps }: { onApps: () => void }) {
                 )}
               </Field>
               <div className="actions">
-                <button className="primary" type="submit" aria-disabled={folderBusy || folder.trim() === data.folder}>
+                <button
+                  className="ds-btn ds-btn--primary ds-btn--md"
+                  type="submit"
+                  aria-disabled={folderBusy || folder.trim() === data.folder}
+                >
                   {folderBusy ? "Renaming…" : "Save"}
                 </button>
               </div>
@@ -549,15 +574,15 @@ function WorkspaceMedia({ onApps }: { onApps: () => void }) {
             {data.stores.length === 0 ? (
               <p className="empty">No media store yet: add one below. Nothing with media can be approved until then.</p>
             ) : (
-              <div className="table-wrap">
-                <table className="stack">
+              <div className="ds-table-wrap">
+                <table className="ds-table ds-table--wrap ds-table--stack">
                   <thead>
                     <tr>
                       <th>Store</th>
                       <th>Status</th>
                       <th>Checked</th>
                       <th className="right">
-                        <span className="vh">Actions</span>
+                        <span className="ds-sr-only">Actions</span>
                       </th>
                     </tr>
                   </thead>
@@ -584,7 +609,7 @@ function WorkspaceMedia({ onApps }: { onApps: () => void }) {
                             <>
                               <button
                                 type="button"
-                                className="link"
+                                className="ds-btn ds-btn--link ds-btn--sm"
                                 onClick={() =>
                                   act(async () => {
                                     const r = await withFreshCheck(() =>
@@ -602,7 +627,7 @@ function WorkspaceMedia({ onApps }: { onApps: () => void }) {
                               {!s.default && (
                                 <button
                                   type="button"
-                                  className="link"
+                                  className="ds-btn ds-btn--link ds-btn--sm"
                                   onClick={() =>
                                     act(
                                       () => api(`settings/media/stores/${s.kind}/default`, {}),
@@ -615,7 +640,7 @@ function WorkspaceMedia({ onApps }: { onApps: () => void }) {
                               )}
                               <button
                                 type="button"
-                                className="link danger"
+                                className="ds-btn ds-btn--quiet-danger ds-btn--sm"
                                 onClick={() =>
                                   confirm({
                                     title: `Remove ${STORE_NAME[s.kind]}?`,
@@ -640,7 +665,7 @@ function WorkspaceMedia({ onApps }: { onApps: () => void }) {
                             !s.default && (
                               <button
                                 type="button"
-                                className="link"
+                                className="ds-btn ds-btn--link ds-btn--sm"
                                 onClick={() =>
                                   act(
                                     () => api("settings/media/default-instance", {}),
@@ -664,7 +689,7 @@ function WorkspaceMedia({ onApps }: { onApps: () => void }) {
           {data.offered.includes("drive") && !data.ownGoogleApp && (
             <p className="muted small">
               To use a Google Drive of this workspace's own, first add its own Google app in{" "}
-              <button type="button" className="link inline" onClick={onApps}>
+              <button type="button" className="ds-btn ds-btn--link ds-btn--inline" onClick={onApps}>
                 OAuth apps
               </button>
               .
@@ -711,7 +736,11 @@ function WorkspaceMedia({ onApps }: { onApps: () => void }) {
                 />
               ) : (
                 <div className="actions">
-                  <button type="button" className={own("s3") ? "" : "primary"} onClick={() => setForm(true)}>
+                  <button
+                    type="button"
+                    className={own("s3") ? "ds-btn ds-btn--secondary ds-btn--md" : "ds-btn ds-btn--primary ds-btn--md"}
+                    onClick={() => setForm(true)}
+                  >
                     {own("s3") ? "Change the bucket" : "Add a bucket"}
                   </button>
                 </div>
@@ -732,7 +761,7 @@ function WorkspaceApps() {
   return (
     <>
       {!data.encryptionKeySet && (
-        <p className="notice bad" role="alert">
+        <p className="ds-alert ds-alert--danger" role="alert">
           ENCRYPTION_KEY isn't set on the Worker: app secrets and tokens can't be stored until it is (see{" "}
           <GuideLink doc="deploy-cloudflare">the deploy guide</GuideLink>).
         </p>
@@ -851,7 +880,7 @@ export function SchedulerCard() {
                       )}
                       {r.shared.length > 0 && (
                         <div>
-                          <span className="pill warn">
+                          <span className="ds-badge ds-badge--warn">
                             Shares a minute with {runList(r.shared)}: they share one invocation's CPU and its calls
                           </span>
                         </div>
