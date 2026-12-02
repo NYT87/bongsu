@@ -114,12 +114,3 @@ export async function withinAttempts(db: Db, id: string, nowS: number, max: numb
     .run();
   return true;
 }
-
-/** Passkey options (each saves a challenge row) one client may ask for in CHALLENGE_MIN minutes: a person needs a few. */
-export const CHALLENGE_TRIES = 30;
-export const CHALLENGE_MIN = 10;
-
-/** Counts a request for passkey options from this client, by the address the runtime reports (Cloudflare sets
- *  cf-connecting-ip; the Node server sets it from the socket, so a client can't choose its own). */
-export const withinChallenges = (db: Db, req: Request, nowS: number) =>
-  withinAttempts(db, `challenge:${req.headers.get("cf-connecting-ip") ?? ""}`, nowS, CHALLENGE_TRIES, CHALLENGE_MIN);

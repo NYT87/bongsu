@@ -119,7 +119,7 @@ Set on both Workers with `wrangler secret put` (never in the wrangler files).
 | Secret | Required | What |
 |---|---|---|
 | `COMPOSIO_CONSUMER_KEY` | for Composio connections | Composio consumer key ([instagram-composio.md](instagram-composio.md)) |
-| `MEDIA_SIGNING_KEY` | yes | random string; signs the media links Instagram downloads (`openssl rand -hex 32`) |
+| `MEDIA_SIGNING_KEY` | yes | random string, at least 16 characters; signs the media links Instagram downloads and seals the passkey challenges, so sign-in needs it (`openssl rand -hex 32`) |
 | `ENCRYPTION_KEY` | to connect from the dashboard and to set up a media store | a long random string (`openssl rand -hex 32`) that encrypts the OAuth apps' secrets, the media stores' keys and grants, and the credentials kept in the database |
 | `SETUP_TOKEN` | to sign up (web Worker only) | a long random string; the first person signs up in the dashboard with it, once |
 | YouTube OAuth secrets (any name, e.g. `YT_MAIN_OAUTH`) | no (channels connected without the dashboard) | JSON `{client_id, client_secret, refresh_token, token_uri}`, named by the channel's connection (`secret_name`) |

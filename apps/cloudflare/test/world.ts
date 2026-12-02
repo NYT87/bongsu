@@ -1134,7 +1134,7 @@ async function baseEnv(base: Env, overrides: Partial<Env> & Record<string, unkno
     DRY_RUN: "0",
     PUBLIC_URL: "https://scheduler.test",
     COMPOSIO_CONSUMER_KEY: "ck_test",
-    MEDIA_SIGNING_KEY: "signing-key",
+    MEDIA_SIGNING_KEY: "test-signing-key-0123",
     YT_MAIN_OAUTH: ytOauth("r-main"),
     YT_VLOGS_OAUTH: ytOauth("r-vlogs"),
     IG_TOKEN_DEMO: "ig-token-1",

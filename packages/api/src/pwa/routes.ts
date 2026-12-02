@@ -51,7 +51,7 @@ import {
 } from "@bongsu/core/workspaces";
 import { type Context, Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
-import { type Caller, type Scope, scopesOf, withinChallenges } from "../agent/auth";
+import { type Caller, type Scope, scopesOf } from "../agent/auth";
 import * as ops from "../agent/ops";
 import { serverVersion } from "../version";
 import { resolveItem, type Snapshot, sameSnapshot, snapshot, writeApproval } from "./approve";
@@ -281,7 +281,7 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     // the passkey belongs to the user who made the code
     return c.json(
       await registrationOptions(
-        c.env.DB,
+        c.env,
         c.env.RP_ID,
         nowS(),
         { codeHash, userId: valid.user_id },
@@ -304,7 +304,7 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
         .first());
     };
     const ok = await verifyRegistration(
-      c.env.DB,
+      c.env,
       verifiers,
       c.env.RP_ID,
       origin(c),
@@ -324,17 +324,15 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
   });
 
   app.post(`${P}/login/options`, async (c) => {
-    if (!(await withinChallenges(c.env.DB, c.req.raw, nowS())))
-      return c.json({ error: "too many tries: wait a few minutes" }, 429);
     const n = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM passkeys").first<{ n: number }>();
     if (!n?.n) return c.json({ error: "no passkey yet: set one up first" }, 409);
-    return c.json(await authenticationOptions(c.env.DB, c.env.RP_ID, "login", null, nowS()));
+    return c.json(await authenticationOptions(c.env, c.env.RP_ID, "login", null, nowS()));
   });
 
   app.post(`${P}/login/verify`, async (c) => {
     const b = await body(c);
     const ok = await verifyAuthentication(
-      c.env.DB,
+      c.env,
       verifiers,
       c.env.RP_ID,
       origin(c),
@@ -780,13 +778,13 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
         { error: "it changed since you opened it: check the new version, then approve", changed: true },
         409,
       );
-    return c.json(await authenticationOptions(c.env.DB, c.env.RP_ID, "approve", snap, nowS(), userOf(c)));
+    return c.json(await authenticationOptions(c.env, c.env.RP_ID, "approve", snap, nowS(), userOf(c)));
   });
 
   app.post(`${P}/approve/verify`, async (c) => {
     const b = await body(c);
     const v = await verifyAuthentication(
-      c.env.DB,
+      c.env,
       verifiers,
       c.env.RP_ID,
       origin(c),
@@ -821,12 +819,12 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
   // Resuming can release approved items at once, so it needs a fresh passkey assertion, like approving. The challenge
   // reuses the "approve" purpose, tagged { action: "resume" }; each verify route rejects the other's challenges.
   app.post(`${P}/resume/options`, async (c) =>
-    c.json(await authenticationOptions(c.env.DB, c.env.RP_ID, "approve", { action: "resume" }, nowS(), userOf(c))),
+    c.json(await authenticationOptions(c.env, c.env.RP_ID, "approve", { action: "resume" }, nowS(), userOf(c))),
   );
   app.post(`${P}/resume/verify`, async (c) => {
     const b = await body(c);
     const v = await verifyAuthentication(
-      c.env.DB,
+      c.env,
       verifiers,
       c.env.RP_ID,
       origin(c),
@@ -856,20 +854,13 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
         throw e;
       }
       if (typeof at !== "number") throw new ops.ApiError(400, "give a date and time");
-      return authenticationOptions(
-        c.env.DB,
-        c.env.RP_ID,
-        "approve",
-        { action: "release", video, at },
-        nowS(),
-        userOf(c),
-      );
+      return authenticationOptions(c.env, c.env.RP_ID, "approve", { action: "release", video, at }, nowS(), userOf(c));
     }),
   );
   app.post(`${P}/youtube/release/verify`, async (c) => {
     const b = await body(c);
     const v = await verifyAuthentication(
-      c.env.DB,
+      c.env,
       verifiers,
       c.env.RP_ID,
       origin(c),

@@ -16,7 +16,6 @@ import { schedulesOff } from "@bongsu/core/schedules";
 import { exportData, importData, TransferError } from "@bongsu/schema/transfer";
 import { serve } from "@hono/node-server";
 import { staticAssets } from "./assets";
-import { clientIp } from "./client-ip";
 import { SqliteDb } from "./db";
 import { ConfigError, nodeEnv } from "./env";
 import { registerLocalStore } from "./local-store";
@@ -122,20 +121,8 @@ async function main() {
   await clearLocks(env);
 
   const app = createApp(realFetch);
-  const server = serve(
-    {
-      fetch: (req, b) => {
-        // as Cloudflare sets it: never a value the client sent
-        req.headers.set(
-          "cf-connecting-ip",
-          clientIp(b.incoming.socket.remoteAddress, req.headers.get("x-forwarded-for")),
-        );
-        return app.fetch(req, env);
-      },
-      port: PORT,
-      hostname: HOST,
-    },
-    (a) => console.log(`bongsu: listening on ${HOST}:${a.port} (${env.PUBLIC_URL}), dry run ${env.DRY_RUN !== "0"}`),
+  const server = serve({ fetch: (req) => app.fetch(req, env), port: PORT, hostname: HOST }, (a) =>
+    console.log(`bongsu: listening on ${HOST}:${a.port} (${env.PUBLIC_URL}), dry run ${env.DRY_RUN !== "0"}`),
   );
 
   // The schedules: one every-minute task (core's runDue). Each run is awaited by the shutdown below.

@@ -105,7 +105,7 @@ wrangler. It sets, in `wrangler.toml` and `wrangler.cron.toml`, through `wrangle
 - `SETUP_TOKEN`: lets the first person sign up in the dashboard, once. The command prints it (and only when it
   generated it now, not when it kept one already set): copy it for step 8.
 - `ENCRYPTION_KEY`: as above. `--rotate` replaces it, which makes everything already encrypted unreadable.
-- `MEDIA_SIGNING_KEY`: signs the media links.
+- `MEDIA_SIGNING_KEY`: signs the media links and seals the passkey challenges.
 - `VAPID_PRIVATE_KEY`: the private half of the Web Push key pair.
 
 Names already set in both Workers are kept (`kept SETUP_TOKEN in wrangler.toml`); a name set in only one stops the
