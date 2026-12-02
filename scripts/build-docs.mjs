@@ -63,9 +63,6 @@ const write = (dir, file, name, base) => {
     name,
     nav: navHtml(nav, titles, name, base),
     siteUrl,
-    blobUrl,
-    // the changelog is written by the changesets in .changeset/, not by hand
-    editPath: file === `${CHANGELOG}.md` ? ".changeset/README.md" : `site/docs/${file}`,
     base,
   });
   mkdirSync(dir, { recursive: true });
