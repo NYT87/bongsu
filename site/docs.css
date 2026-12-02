@@ -10,37 +10,49 @@ body,
   background: var(--bg);
   color: var(--fg);
 }
+/* the lockup a step above the design system's 1.5rem, as on the landing page */
+.ds-brand__name img {
+  height: 1.75rem;
+}
+html {
+  /* headings and #anchors land below the sticky header */
+  scroll-padding-top: var(--nav-height);
+}
 .docs-layout {
   display: grid;
   gap: var(--space-5);
-  padding-block: var(--space-6) var(--space-8);
+  padding-top: var(--space-6);
 }
+/* the bottom space sits in the article, so the sticky sidebar runs down to the footer */
 .docs-layout > main {
   min-width: 0;
+  padding-bottom: var(--space-8);
 }
 @media (min-width: 60rem) {
   .docs-layout {
     grid-template-columns: 16rem minmax(0, 1fr);
     gap: var(--space-7);
     align-items: start;
+    padding-top: 0;
   }
+  .docs-layout > main {
+    padding-top: var(--space-6);
+  }
+  /* the top space sits inside the sidebar, so it sticks right where it starts: below the header's bar and border.
+     docs-lib.mjs's script ends it at the footer, so it never slides up under the header */
   .docs-nav {
     position: sticky;
-    top: var(--space-4);
-    max-height: calc(100vh - 2 * var(--space-4));
+    top: calc(var(--nav-height) + 1px);
+    box-sizing: border-box;
+    max-height: calc(100vh - var(--nav-height) - 1px);
     overflow-y: auto;
+    padding-block: var(--space-6) var(--space-4);
+    scrollbar-width: thin;
   }
 }
 .ds-prose :is(h1, h2, h3, h4):target {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   border-radius: 4px;
-}
-.docs-edit {
-  margin-top: var(--space-7);
-  font-size: var(--text-sm);
-}
-.docs-edit a {
-  color: var(--fg-muted);
 }
 .ds-footer {
   margin-top: 0;

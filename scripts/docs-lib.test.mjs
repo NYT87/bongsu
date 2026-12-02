@@ -143,7 +143,7 @@ test("renderPage falls back to the name and caps the description", () => {
   assert.ok(long.description.length <= 160);
 });
 
-test("pageHtml builds the document with the site's header and an edit link", () => {
+test("pageHtml builds the document with the site's header and footer", () => {
   const p = {
     title: "YouTube",
     description: 'Say "hi" <b>',
@@ -151,8 +151,6 @@ test("pageHtml builds the document with the site's header and an edit link", () 
     name: "youtube",
     nav: '<nav class="docs-nav"></nav>',
     siteUrl: "https://example.com",
-    blobUrl: B,
-    editPath: "site/docs/youtube.md",
     base: "../",
   };
   const html = pageHtml(p);
@@ -163,7 +161,6 @@ test("pageHtml builds the document with the site's header and an edit link", () 
   assert.match(html, /content="#131f2a"/);
   assert.match(html, /content="Say &quot;hi&quot; &lt;b&gt;"/);
   assert.match(html, /<article class="ds-prose">/);
-  assert.match(html, /href="https:\/\/x\/blob\/main\/site\/docs\/youtube\.md"/);
   assert.match(html, /MIT License/);
   assert.match(pageHtml({ ...p, base: "" }), /href="\.\.\/docs\.css"/);
 });

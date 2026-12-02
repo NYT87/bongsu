@@ -150,16 +150,20 @@ export function renderPage(markdown, { name, pages, blobUrl, base }) {
   };
 }
 
+/** The GitHub mark for the header's source link, named for screen readers. */
+const GITHUB_ICON =
+  '<svg viewBox="0 0 16 16" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z" /></svg><span class="ds-sr-only">Source on GitHub</span>';
+
 /**
  * The whole document, from @nyt87/ui like the landing page (site/index.html: same header and footer). {{REPO_URL}} and
  * {{BLOB_URL}} stay for build-site.sh's sed, like the landing page's own links.
  */
-export function pageHtml({ title, description, html, nav, blobUrl, editPath, base }) {
+export function pageHtml({ title, description, html, nav, base }) {
   const root = `${base}../`;
   const links = [
     [root, "Home"],
     [base || "./", "Docs"],
-    ["{{REPO_URL}}", "Source"],
+    ["{{REPO_URL}}", GITHUB_ICON],
   ]
     .map(([href, text]) => `<a class="ds-header__link" href="${href}">${text}</a>`)
     .join("\n            ");
@@ -180,7 +184,7 @@ export function pageHtml({ title, description, html, nav, blobUrl, editPath, bas
   </head>
   <body>
     <a class="ds-skip" href="#main">Skip to content</a>
-    <header class="ds-header" data-theme="dark">
+    <header class="ds-header ds-header--sticky" data-theme="dark">
       <div class="ds-container ds-header__bar">
         <a class="ds-brand" href="${root}"><span class="ds-brand__name"><img src="${root}brand/lockup.svg" alt="Bongsu (봉수)" width="170" height="34" /></span></a>
         <nav class="ds-header__nav" aria-label="Main">
@@ -202,7 +206,6 @@ export function pageHtml({ title, description, html, nav, blobUrl, editPath, bas
         <article class="ds-prose">
 ${html}
         </article>
-        <p class="docs-edit"><a href="${blobUrl}/${editPath}" target="_blank" rel="noopener noreferrer">Edit this page</a></p>
       </main>
     </div>
     <footer class="ds-footer">
@@ -219,6 +222,20 @@ ${html}
         </div>
       </div>
     </footer>
+    <script>
+      // The sticky sidebar ends where the footer starts, rather than sliding up under the sticky header
+      const nav = document.querySelector(".docs-nav");
+      const footer = document.querySelector(".ds-footer");
+      const fit = () => {
+        const style = getComputedStyle(nav);
+        if (style.position !== "sticky") return nav.style.removeProperty("max-height");
+        const bottom = Math.min(innerHeight, footer.getBoundingClientRect().top);
+        nav.style.maxHeight = Math.max(0, bottom - parseFloat(style.top)) + "px";
+      };
+      addEventListener("scroll", fit, { passive: true });
+      addEventListener("resize", fit);
+      fit();
+    </script>
   </body>
 </html>
 `;

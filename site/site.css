@@ -9,6 +9,8 @@
 
 html {
   scroll-behavior: smooth;
+  /* in-page links land below the sticky header */
+  scroll-padding-top: var(--nav-height);
 }
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -73,14 +75,32 @@ p {
 .hero {
   overflow: hidden;
 }
-.hero .ds-header {
-  border-bottom: 0;
+/* at the top the header melts into the hero; its border comes in once the page scrolls (browsers without scroll
+   timelines keep the border) */
+@keyframes header-border {
+  from {
+    border-bottom-color: transparent;
+  }
+}
+.ds-header--sticky {
+  animation: header-border linear both;
+  animation-timeline: scroll();
+  animation-range: 0 8px;
+}
+/* the lockup a step above the design system's 1.5rem */
+.ds-brand__name img {
+  height: 1.75rem;
 }
 .hero-body {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
   align-items: center;
   gap: var(--space-7);
+  /* one padding for both columns, so the copy and the phone line up */
+  padding-block: var(--space-6) var(--space-8);
+}
+.hero-body .ds-hero {
+  padding-block: 0;
 }
 @media (max-width: 860px) {
   .hero-body {
@@ -96,28 +116,9 @@ p {
 
 /* The phone: the item page and its approve bar, in the app's dark theme (packages/web/src/tokens.css) */
 .phone-stage {
-  position: relative;
   display: grid;
   place-items: center;
   margin: 0;
-  padding: 24px 0;
-}
-/* the original mark, unaltered, beside the phone with its clear space (a quarter of its height); only where it fits */
-.hero-mark {
-  display: none;
-  position: absolute;
-  top: 24px;
-  left: 332px;
-  width: 120px;
-  height: auto;
-}
-@media (min-width: 1080px) {
-  .phone-stage {
-    justify-items: start;
-  }
-  .hero-mark {
-    display: block;
-  }
 }
 .phone {
   --app-bg: #0f172a;
@@ -359,7 +360,4 @@ p {
 .ds-footer {
   margin-top: 0;
   padding-bottom: env(safe-area-inset-bottom);
-}
-.ds-footer code {
-  font-family: var(--font-mono);
 }

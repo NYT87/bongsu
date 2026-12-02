@@ -40,31 +40,31 @@
       </linearGradient>
     </svg>
 
+    <header class="ds-header ds-header--sticky" data-theme="dark">
+      <div class="ds-container ds-header__bar">
+        <a class="ds-brand" href="./"><span class="ds-brand__name"><img src="brand/lockup.svg" alt="Bongsu (봉수)" width="170" height="34" /></span></a>
+        <nav class="ds-header__nav" aria-label="Main">
+          <a class="ds-header__link" href="#how">How it works</a>
+          <a class="ds-header__link" href="#agents">Agents</a>
+          <a class="ds-header__link" href="docs/">Docs</a>
+          <a class="ds-header__link" href="{{REPO_URL}}"><svg viewBox="0 0 16 16" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z" /></svg><span class="ds-sr-only">Source on GitHub</span></a>
+        </nav>
+        <div class="ds-header__actions">
+          <button class="ds-header__menu" type="button" aria-expanded="false" aria-controls="nav-menu" aria-label="Open navigation menu" data-label-open="Open navigation menu" data-label-close="Close navigation menu"><span class="ds-header__burger" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <nav id="nav-menu" class="ds-header__panel" aria-label="Main (menu)" hidden>
+        <div class="ds-container">
+          <a class="ds-header__link" href="#how">How it works</a>
+          <a class="ds-header__link" href="#agents">Agents</a>
+          <a class="ds-header__link" href="docs/">Docs</a>
+          <a class="ds-header__link" href="{{REPO_URL}}"><svg viewBox="0 0 16 16" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z" /></svg><span class="ds-sr-only">Source on GitHub</span></a>
+        </div>
+      </nav>
+    </header>
+
     <!-- The hero is a brand surface: Icon Navy in both modes -->
     <div class="hero" data-theme="dark">
-      <header class="ds-header">
-        <div class="ds-container ds-header__bar">
-          <a class="ds-brand" href="./"><span class="ds-brand__name"><img src="brand/lockup.svg" alt="Bongsu (봉수)" width="170" height="34" /></span></a>
-          <nav class="ds-header__nav" aria-label="Main">
-            <a class="ds-header__link" href="#how">How it works</a>
-            <a class="ds-header__link" href="#agents">Agents</a>
-            <a class="ds-header__link" href="docs/">Docs</a>
-            <a class="ds-header__link" href="{{REPO_URL}}">Source</a>
-          </nav>
-          <div class="ds-header__actions">
-            <button class="ds-header__menu" type="button" aria-expanded="false" aria-controls="nav-menu" aria-label="Open navigation menu" data-label-open="Open navigation menu" data-label-close="Close navigation menu"><span class="ds-header__burger" aria-hidden="true"></span></button>
-          </div>
-        </div>
-        <nav id="nav-menu" class="ds-header__panel" aria-label="Main (menu)" hidden>
-          <div class="ds-container">
-            <a class="ds-header__link" href="#how">How it works</a>
-            <a class="ds-header__link" href="#agents">Agents</a>
-            <a class="ds-header__link" href="docs/">Docs</a>
-            <a class="ds-header__link" href="{{REPO_URL}}">Source</a>
-          </div>
-        </nav>
-      </header>
-
       <div class="hero-body ds-container">
         <div class="ds-hero">
           <p><span class="ds-badge ds-badge--accent"><span class="ds-badge__dot" aria-hidden="true"></span>Early development · MIT</span></p>
@@ -80,7 +80,6 @@
         </div>
 
         <figure class="phone-stage">
-          <img class="hero-mark" src="brand/mark.svg" alt="" width="120" height="107" />
           <div class="phone" role="img" aria-label="The Bongsu app on a phone: a Reel for @demo_running, shown exactly as it will go out, with the button Approve: publish Today 18:00 GMT+9.">
             <div class="app-bar"><span class="app-back">‹ Today</span><b>Morning run</b><span></span></div>
             <div class="app-body">
@@ -278,12 +277,6 @@ pnpm --filter @bongsu/cloudflare dev</code></pre>
             <a class="ds-footer__link" href="docs/">Docs</a>
             <a class="ds-footer__link" href="{{BLOB_URL}}/LICENSE">MIT License</a>
           </nav>
-        </div>
-        <div class="ds-footer__bottom">
-          <p class="ds-footer__note">
-            This site sets no cookies and collects nothing. Each instance has its own privacy policy and terms, at its
-            <code>/privacy/</code> and <code>/terms/</code> pages, linked from its sign-in screen.
-          </p>
         </div>
       </div>
     </footer>
