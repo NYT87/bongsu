@@ -126,6 +126,7 @@ function NoWorkspace({ onSignOut }: { onSignOut: () => void }) {
       <h2>{t("noWorkspace.title")}</h2>
       <p className="muted">{t("noWorkspace.detail")}</p>
       <button
+        className="ds-btn ds-btn--secondary ds-btn--lg"
         onClick={() =>
           api("logout", {}).then(() => {
             cachePrune(true);
@@ -174,12 +175,14 @@ function SignedIn({ me, hash, onRefresh }: { me: Me; hash: string; onRefresh: ()
   return (
     <ContentProviders me={me} shared={shared}>
       <div className="top">
-        <header>
-          <a href="#/" className="brand" aria-label={t("header.brandToday", { name: BRAND.name })}>
-            {LOGO}
-          </a>
-          <div className="head-title">
-            <h1 className="clip">
+        <header className="ds-titlebar">
+          <div className="ds-titlebar__lead">
+            <a href="#/" className="brand" aria-label={t("header.brandToday", { name: BRAND.name })}>
+              {LOGO}
+            </a>
+          </div>
+          <div className="ds-titlebar__main">
+            <h1 className="ds-titlebar__title clip">
               {title}
               {me.dryRun && <span className="ds-badge ds-badge--warn">{t("header.dryRun")}</span>}
             </h1>
@@ -187,7 +190,7 @@ function SignedIn({ me, hash, onRefresh }: { me: Me; hash: string; onRefresh: ()
               (several ? (
                 <button
                   type="button"
-                  className="ws-name"
+                  className="ds-titlebar__sub ws-name"
                   aria-haspopup="dialog"
                   aria-label={`${t("workspace.switch")}: ${me.workspace.name}`}
                   onClick={() => setPicking(true)}
@@ -197,16 +200,16 @@ function SignedIn({ me, hash, onRefresh }: { me: Me; hash: string; onRefresh: ()
                   {ICON.chevD}
                 </button>
               ) : (
-                <span className="ws-name">
+                <span className="ds-titlebar__sub ws-name">
                   <WsIcon url={me.workspace.iconUrl} />
                   <span className="clip">{me.workspace.name}</span>
                 </span>
               ))}
           </div>
-          <span className="head-icons">
+          <span className="ds-titlebar__trail">
             <a
               href="#/comments"
-              className={`icon${hash.startsWith("#/comments") ? " on" : ""}`}
+              className="ds-btn ds-btn--ghost ds-btn--icon-only ds-btn--lg"
               aria-label={
                 shared.unseen.data?.n ? t("header.commentsNew", { n: shared.unseen.data.n }) : t("header.comments")
               }
@@ -223,7 +226,7 @@ function SignedIn({ me, hash, onRefresh }: { me: Me; hash: string; onRefresh: ()
             </a>
             <a
               href="#/settings"
-              className={`icon${hash.startsWith("#/settings") ? " on" : ""}`}
+              className="ds-btn ds-btn--ghost ds-btn--icon-only ds-btn--lg"
               aria-label={t("header.settings")}
               aria-current={hash.startsWith("#/settings") ? "page" : undefined}
             >
@@ -330,27 +333,29 @@ export function WorkspaceSheet({ me, onClose, onSwitched }: { me: Me; onClose: (
       <div className="ds-modal__panel">
         <h2 className="ds-modal__title">{t("workspace.switch")}</h2>
         <div className="ds-modal__body">
-          <ul className="sheet-list">
+          <ul className="ds-list ds-list--cards sheet-list">
             {(me.workspaces ?? []).map((w) => {
               const here = w.id === me.workspace?.id;
               return (
-                <li key={w.id}>
+                <li key={w.id} className="ds-list__item">
                   <button
                     type="button"
-                    className={here ? "on" : ""}
+                    className="ds-list__link"
                     aria-current={here ? "true" : undefined}
                     disabled={busy !== null}
                     onClick={() => pick(w.id)}
                   >
                     <WsIcon url={w.iconUrl} />
-                    <span className="clip">
-                      {w.name}
+                    <span className="ds-list__main">
+                      <span className="ds-list__title clip">{w.name}</span>
                       {w.shownAs && w.shownAs !== (me.you?.name ?? me.you?.emailName) && (
-                        <span className="muted small ws-as">{t("workspace.shownAs", { name: w.shownAs })}</span>
+                        <span className="ds-list__meta">{t("workspace.shownAs", { name: w.shownAs })}</span>
                       )}
                     </span>
-                    <span className="muted small">{w.role}</span>
-                    {here && <span className="check-mark">{ICON.check}</span>}
+                    <span className="ds-list__trail">
+                      {w.role}
+                      {here && <span className="check-mark">{ICON.check}</span>}
+                    </span>
                   </button>
                 </li>
               );
@@ -539,7 +544,12 @@ function InvitePage({ token, onDone }: { token: string; onDone: () => void }) {
           </button>
           <h3>{t("invite.existing")}</h3>
           <p className="muted small">{t("invite.existingDetail")}</p>
-          <button type="button" disabled={busy} onClick={() => join("existing")}>
+          <button
+            className="ds-btn ds-btn--secondary ds-btn--lg"
+            type="button"
+            disabled={busy}
+            onClick={() => join("existing")}
+          >
             {t("invite.signIn")}
           </button>
         </>

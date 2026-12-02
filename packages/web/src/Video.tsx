@@ -152,6 +152,7 @@ function ReleaseDate({
             )}
             <div className="row actions">
               <button
+                className="ds-btn ds-btn--secondary ds-btn--lg"
                 onClick={() => {
                   setOpen(false);
                   setErr(null);
@@ -166,7 +167,9 @@ function ReleaseDate({
             </div>
           </>
         ) : (
-          <button onClick={() => setOpen(true)}>{t("common.changeDate")}</button>
+          <button className="ds-btn ds-btn--secondary ds-btn--lg" onClick={() => setOpen(true)}>
+            {t("common.changeDate")}
+          </button>
         )}
       </div>
     </div>

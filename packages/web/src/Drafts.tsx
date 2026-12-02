@@ -136,7 +136,7 @@ export function TextsForm({
           </p>
         )}
         <div className="row">
-          <button onClick={onCancel} disabled={busy}>
+          <button className="ds-btn ds-btn--secondary ds-btn--lg" onClick={onCancel} disabled={busy}>
             {t("common.cancel")}
           </button>
           <button
@@ -533,7 +533,7 @@ function NewDraft({
         <div className="row picks">
           {/* No accept list on purpose: with image/video types Android opens its photo picker, whose copies Chrome can't
             read (NotReadableError / TypeError, seen on some Android phones); without, it opens the file browser. */}
-          <label className="button">
+          <label className="ds-btn ds-btn--secondary ds-btn--lg file-pick">
             {t("draft.choose")}
             <input type="file" multiple className="vh" disabled={busy} onChange={(e) => pick(e.target.files)} />
           </label>
@@ -651,7 +651,7 @@ function NewDraft({
         )}
         {err && <p className="error small">{err}</p>}
         <div className="row">
-          <button onClick={onCancel} disabled={busy}>
+          <button className="ds-btn ds-btn--secondary ds-btn--lg" onClick={onCancel} disabled={busy}>
             {t("common.cancel")}
           </button>
           <button
@@ -807,7 +807,9 @@ export function DraftsPage() {
                     onConfirm={() => refuse(d.id)}
                   />
                   {(d.payload.media?.length ?? 0) > 0 && d.kind !== "shorts_comment" && (
-                    <button onClick={() => setOpen(d.id)}>{t("drafts.schedule")}</button>
+                    <button className="ds-btn ds-btn--secondary ds-btn--lg" onClick={() => setOpen(d.id)}>
+                      {t("drafts.schedule")}
+                    </button>
                   )}
                 </div>
               )}

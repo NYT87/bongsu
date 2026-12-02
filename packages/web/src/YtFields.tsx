@@ -247,6 +247,7 @@ export function YtExtras({
             <strong>{langName(c)}</strong>
             {/* not a danger button: nothing is lost until the form is saved, and Cancel brings it back */}
             <button
+              className="ds-btn ds-btn--secondary ds-btn--lg"
               type="button"
               onClick={() => {
                 const { [c]: _gone, ...rest } = translations;
@@ -304,7 +305,12 @@ export function YtExtras({
             }}
           />
         </label>
-        <button type="button" onClick={addLanguage} disabled={!code.trim()}>
+        <button
+          className="ds-btn ds-btn--secondary ds-btn--lg"
+          type="button"
+          onClick={addLanguage}
+          disabled={!code.trim()}
+        >
           {t("yt.addLanguage")}
         </button>
       </div>

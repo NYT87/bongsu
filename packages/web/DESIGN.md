@@ -329,9 +329,9 @@ white 10px tile in both themes so it stays scannable.
 palette, as a shared theme; `<html data-accent="bongsu-app">`); `src/tokens.css` holds only the app's own (channel
 code, media letterbox, QR tile, banner red). Buttons, text fields, badges, notices, cards, the rows
 (`ds-list--cards`, the status as the border), the segmented choices and chips, the tab bar and its counts, the
-action bar, the sheet (`ds-sheet--adaptive`), the disclosures, the switch and the progress bar are `@nyt87/ui`'s. The
-app's own: the top bar, the calendar, the charts, media and QR, the inline confirmation, and the tab bar's side-menu
-layout on wide screens. A part the app needs that the
+action bar, the sheet (`ds-sheet--adaptive`), the disclosures, the switch, the progress bar, the top bar (`ds-titlebar`), the inline
+confirmation (`ds-confirm`) and every button are `@nyt87/ui`'s. The app's own: the calendar, the charts, media and QR,
+the paused banner, and the tab bar's side-menu layout on wide screens. A part the app needs that the
 design system lacks is added there first, then used from the package.
 
 ### Rows (signature)

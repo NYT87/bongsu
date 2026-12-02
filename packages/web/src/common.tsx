@@ -691,11 +691,11 @@ export function ConfirmButton({
       </button>
     );
   return (
-    <div className={`confirm-ask${tone === "go" ? " go" : ""}`} role="alertdialog" aria-label={confirm}>
-      <p className="small">
+    <div className={`ds-confirm${tone === "go" ? " ds-confirm--go" : ""}`} role="alertdialog" aria-label={confirm}>
+      <p className="ds-confirm__text">
         <strong>{confirm}</strong> {detail}
       </p>
-      <div className="row">
+      <div className="ds-confirm__actions">
         <button
           ref={cancel}
           className="ds-btn ds-btn--secondary ds-btn--lg"
