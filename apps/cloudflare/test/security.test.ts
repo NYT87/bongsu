@@ -330,6 +330,22 @@ describe("a passkey confirms only its own user's action", () => {
     ]);
   });
 
+  it("the dashboard's sign-in answers a known and an unknown email alike, listing no passkey", async () => {
+    await setup();
+    const ask = async (email: string) => {
+      const r = await adminRoutes(w.fetch, fake).request(
+        "https://bongsu.test/admin-api/signin/options",
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) },
+        e,
+      );
+      return offered((await r.json()) as Record<string, unknown>);
+    };
+    const set = await env.DB.prepare("UPDATE users SET email = 'owner@example.com' WHERE id = 'owner'").run();
+    expect(set.meta.changes).toBe(1);
+    expect(await ask("owner@example.com")).toEqual([]);
+    expect(await ask("nobody@example.com")).toEqual([]);
+  });
+
   it("refuses another member's passkey for an approval", async () => {
     await shortsAdd(opctx(), { video_id: "vidPUBLIC01", channel: "main", text: "Agent text", label: "s1" });
     const call = await setup();
