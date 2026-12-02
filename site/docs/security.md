@@ -16,6 +16,8 @@
   phone's session doesn't outlive its key. A recovery-code sign-in ends every earlier session the same way.
 - A recovery code (stored hashed) signs in once when every passkey is lost; an email gets five tries in 15 minutes,
   right or wrong, so the codes can't be guessed.
+- Asking to sign in (the passkey options) is limited to 30 times per client address in 10 minutes, so strangers
+  can't fill the database with sign-in challenges.
 
 ## Approvals
 

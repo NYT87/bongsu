@@ -100,15 +100,26 @@ export async function withinRate(db: Db, keyId: string, nowS: number): Promise<b
  *  far too generous. */
 export async function withinAttempts(db: Db, id: string, nowS: number, max: number, minutes: number): Promise<boolean> {
   const window = Math.floor(nowS / 60);
+  const r = await db
+    .prepare('SELECT SUM(n) AS n FROM rate_limits WHERE key_id = ?1 AND "window" > ?2')
+    .bind(id, window - minutes)
+    .first<{ n: number | null }>();
+  // refused before writing: a flood past the limit costs reads only
+  if ((r?.n ?? 0) >= max) return false;
   await db
     .prepare(
       'INSERT INTO rate_limits (key_id, "window", n) VALUES (?1, ?2, 1) ON CONFLICT (key_id, "window") DO UPDATE SET n = rate_limits.n + 1',
     )
     .bind(id, window)
     .run();
-  const r = await db
-    .prepare('SELECT SUM(n) AS n FROM rate_limits WHERE key_id = ?1 AND "window" > ?2')
-    .bind(id, window - minutes)
-    .first<{ n: number | null }>();
-  return (r?.n ?? 0) <= max;
+  return true;
 }
+
+/** Passkey options (each saves a challenge row) one client may ask for in CHALLENGE_MIN minutes: a person needs a few. */
+export const CHALLENGE_TRIES = 30;
+export const CHALLENGE_MIN = 10;
+
+/** Counts a request for passkey options from this client, by the address the runtime reports (Cloudflare sets
+ *  cf-connecting-ip; the Node server sets it from the socket, so a client can't choose its own). */
+export const withinChallenges = (db: Db, req: Request, nowS: number) =>
+  withinAttempts(db, `challenge:${req.headers.get("cf-connecting-ip") ?? ""}`, nowS, CHALLENGE_TRIES, CHALLENGE_MIN);
