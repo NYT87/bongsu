@@ -79,14 +79,14 @@ export async function inviteOptions(env: Env, token: string, name: unknown, nowS
   // a fresh id even when the email has an account (then this ceremony fails at verify): nothing of theirs is listed
   const id = newUserId();
   const register = await registrationOptions(
-    env.DB,
+    env,
     env.RP_ID,
     nowS,
     { invite, userId: id, name: display } satisfies Data,
     { id, email: i.email, name: display },
   );
   // no user: no passkey listed, the browser offers the person's own for this site
-  const signIn = await authenticationOptions(env.DB, env.RP_ID, "login", { invite } satisfies Data, nowS);
+  const signIn = await authenticationOptions(env, env.RP_ID, "login", { invite } satisfies Data, nowS);
   return { register, signIn };
 }
 
@@ -106,7 +106,7 @@ export async function inviteVerify(
   const challengeId = String(b.challengeId ?? "");
   if (b.mode === "existing") {
     const r = await verifyAuthentication(
-      env.DB,
+      env,
       verifiers,
       env.RP_ID,
       origin,
@@ -129,7 +129,7 @@ export async function inviteVerify(
   }
   let joined: { userId: string; workspaceId: string; role: Role } | null = null;
   const ok = await verifyRegistration(
-    env.DB,
+    env,
     verifiers,
     env.RP_ID,
     origin,

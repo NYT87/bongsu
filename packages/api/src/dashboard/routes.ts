@@ -113,7 +113,7 @@ import {
   workspacesOf,
 } from "@bongsu/core/workspaces";
 import { type Context, Hono } from "hono";
-import { scopesOf, withinAttempts, withinChallenges } from "../agent/auth";
+import { scopesOf, withinAttempts } from "../agent/auth";
 import { FILTER, listDrafts } from "../agent/ops";
 import { AcceptError, DASHBOARD_ROLES, inviteOptions, invitePreview, inviteVerify } from "../pwa/invite";
 import {
@@ -474,7 +474,7 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
       // the passkey names its user
       const id = newUserId();
       return registrationOptions(
-        c.env.DB,
+        c.env,
         c.env.RP_ID,
         nowS(),
         { bootstrap: true, userId: id, email, name },
@@ -489,7 +489,7 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
       const b = await body(c);
       let claimed: { userId?: string; email?: string; name?: string | null } = {};
       const ok = await verifyRegistration(
-        c.env.DB,
+        c.env,
         verifiers,
         c.env.RP_ID,
         origin(c),
@@ -531,13 +531,11 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
   app.post(
     "/admin-api/signin/options",
     wrap(async (c) => {
-      if (!(await withinChallenges(c.env.DB, c.req.raw, nowS())))
-        throw new AdminError(429, "too many tries: wait a few minutes");
       const email = String((await body(c)).email ?? "");
       const u = EMAIL.test(email.trim()) ? await userByEmail(c, email) : null;
       // No passkeys listed, known email or not: the device offers its own (discoverable), and the answer doesn't tell
       // who has an account. Verify only takes a passkey of the email's user.
-      return authenticationOptions(c.env.DB, c.env.RP_ID, "login", { dashboard: true, userId: u?.id ?? null }, nowS());
+      return authenticationOptions(c.env, c.env.RP_ID, "login", { dashboard: true, userId: u?.id ?? null }, nowS());
     }),
   );
 
@@ -546,7 +544,7 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
     wrap(async (c) => {
       const b = await body(c);
       const r = await verifyAuthentication(
-        c.env.DB,
+        c.env,
         verifiers,
         c.env.RP_ID,
         origin(c),
@@ -752,7 +750,7 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
     "/admin-api/verify/options",
     wrap(async (c) =>
       authenticationOptions(
-        c.env.DB,
+        c.env,
         c.env.RP_ID,
         "login",
         { verify: c.get("session").userId },
@@ -766,7 +764,7 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
     wrap(async (c) => {
       const b = await body(c);
       const r = await verifyAuthentication(
-        c.env.DB,
+        c.env,
         verifiers,
         c.env.RP_ID,
         origin(c),
@@ -1272,7 +1270,7 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
       const u = await c.env.DB.prepare("SELECT id, email, name FROM users WHERE id = ?1")
         .bind(c.get("session").userId)
         .first<{ id: string; email: string | null; name: string | null }>();
-      return registrationOptions(c.env.DB, c.env.RP_ID, nowS(), { userId: u!.id, addPasskey: true }, u!);
+      return registrationOptions(c.env, c.env.RP_ID, nowS(), { userId: u!.id, addPasskey: true }, u!);
     }),
   );
   app.post(
@@ -1282,7 +1280,7 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
       const b = await body(c);
       const uid = c.get("session").userId;
       const ok = await verifyRegistration(
-        c.env.DB,
+        c.env,
         verifiers,
         c.env.RP_ID,
         origin(c),

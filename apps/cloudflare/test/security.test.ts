@@ -357,18 +357,11 @@ describe("a passkey confirms only its own user's action", () => {
     expect(await env.DB.prepare("SELECT last_used_at FROM passkeys WHERE id = 'cred-bea'").first()).toEqual({
       last_used_at: null,
     });
-    // the challenge is used up; a new one with the owner's own passkey approves
-    const again = await call("/app-api/approve/verify", {
-      challengeId: o.json.challengeId,
-      response: { id: "cred-owner" },
-    });
-    expect(again.status).toBe(401);
-    const o2 = await call("/app-api/approve/options", { key: "comment:vidPUBLIC01" });
-    const ok = await call("/app-api/approve/verify", {
-      challengeId: o2.json.challengeId,
-      response: { id: "cred-owner" },
-    });
-    expect(ok.json).toMatchObject({ approved: true });
+    // a refused answer writes nothing, so the challenge stays open: the owner's own passkey approves with it, once
+    const own = () =>
+      call("/app-api/approve/verify", { challengeId: o.json.challengeId, response: { id: "cred-owner" } });
+    expect((await own()).json).toMatchObject({ approved: true });
+    expect((await own()).status).toBe(401);
   });
 
   it("refuses another member's passkey for resuming", async () => {
@@ -388,42 +381,44 @@ describe("a passkey confirms only its own user's action", () => {
   });
 });
 
-describe("passkey options are limited per client", () => {
+describe("asking for passkey options stores nothing", () => {
   const challenges = async () =>
     (await env.DB.prepare("SELECT COUNT(*) AS n FROM challenges").first<{ n: number }>())!.n;
-  const ask = (path: string, ip: string, body: object = {}) => {
+  const post = async (path: string, body: object = {}) => {
     const app = path.startsWith("/admin-api") ? adminRoutes(w.fetch, fake) : appRoutes(w.fetch, fake);
-    return app.request(
+    const r = await app.request(
       `https://bongsu.test${path}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "cf-connecting-ip": ip },
-        body: JSON.stringify(body),
-      },
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
       e,
     );
+    return { status: r.status, json: (await r.json()) as { challengeId: string } };
   };
-
-  it("stops saving challenges past the limit, for one client only", async () => {
+  beforeEach(async () => {
     await env.DB.batch(
       [
         "DELETE FROM challenges",
-        "DELETE FROM rate_limits",
-        "INSERT INTO passkeys (id, public_key, counter, transports, name, created_at, user_id) VALUES ('cred-rate', 'AQID', 0, NULL, 'phone', 0, 'owner') ON CONFLICT DO NOTHING",
+        "INSERT INTO passkeys (id, public_key, counter, transports, name, created_at, user_id) VALUES ('cred-seal', 'AQID', 0, NULL, 'phone', 0, 'owner') ON CONFLICT DO NOTHING",
       ].map((sql) => env.DB.prepare(sql)),
     );
-    // the app's and the dashboard's sign-in share one budget per client
-    for (let i = 0; i < 15; i++) {
-      expect((await ask("/app-api/login/options", "192.0.2.1")).status).toBe(200);
-      expect((await ask("/admin-api/signin/options", "192.0.2.1", { email: "x@example.com" })).status).toBe(200);
+  });
+
+  it("writes no challenge for any number of sign-in options, in the app or the dashboard", async () => {
+    for (let i = 0; i < 20; i++) {
+      expect((await post("/app-api/login/options")).status).toBe(200);
+      expect((await post("/admin-api/signin/options", { email: "x@example.com" })).status).toBe(200);
     }
-    expect(await challenges()).toBe(30);
-    expect((await ask("/app-api/login/options", "192.0.2.1")).status).toBe(429);
-    expect((await ask("/admin-api/signin/options", "192.0.2.1", { email: "x@example.com" })).status).toBe(429);
-    expect(await challenges()).toBe(30);
-    // another client still gets in
-    expect((await ask("/app-api/login/options", "192.0.2.2")).status).toBe(200);
-    expect(await challenges()).toBe(31);
+    expect(await challenges()).toBe(0);
+  });
+
+  it("takes an answered challenge once, and no forged or other-purpose one", async () => {
+    const { challengeId } = (await post("/app-api/login/options")).json;
+    const answer = (id: string) => post("/app-api/login/verify", { challengeId: id, response: { id: "cred-seal" } });
+    // a forged id, and a sealed one for another ceremony (approve), are refused
+    expect((await answer("v1:AAAA:AAAA")).status).toBe(401);
+    expect((await answer(`${challengeId.slice(0, -4)}AAAA`)).status).toBe(401);
+    expect((await answer(challengeId)).status).toBe(200);
+    expect(await challenges()).toBe(1);
+    expect((await answer(challengeId)).status).toBe(401); // replayed
   });
 });
 

@@ -12,7 +12,7 @@ export default defineConfig(async () => {
           bindings: {
             TEST_MIGRATIONS: migrations,
             COMPOSIO_CONSUMER_KEY: "test",
-            MEDIA_SIGNING_KEY: "test",
+            MEDIA_SIGNING_KEY: "test-media-signing-key",
             YT_MAIN_OAUTH: "{}",
             YT_VLOGS_OAUTH: "{}",
           },

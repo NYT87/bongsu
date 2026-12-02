@@ -42,7 +42,7 @@ const env = nodeEnv(
     RP_ID: "bongsu.test",
     SETUP_TOKEN: "setup-token-123",
     MEDIA_DIR: "/tmp/bongsu-pg-media",
-    MEDIA_SIGNING_KEY: "k",
+    MEDIA_SIGNING_KEY: "test-media-signing-key",
     ENCRYPTION_KEY: "a-long-random-encryption-key-for-tests",
   },
   db,

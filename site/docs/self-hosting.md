@@ -53,8 +53,6 @@ new ones. Check `https://<DOMAIN>/health` (`ok: true`, no missing secrets): Dock
 (`docker compose ps` shows `healthy`).
 
 Without the `https` profile, Bongsu listens on port 8787 (`BONGSU_PORT` to change it), for your own reverse proxy.
-A proxy connecting from a private or loopback address is trusted for the client's address (the last entry it adds to
-`X-Forwarded-For`), which the sign-in limits count by.
 
 Then open `https://<DOMAIN>/dashboard` and sign up with the `SETUP_TOKEN`: you become the instance admin and create the
 first workspace, and from there it's the same as on Cloudflare (Get started, OAuth apps, connections, devices).

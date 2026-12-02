@@ -27,6 +27,8 @@ export default defineConfig({
       DATABASE_PATH: join(DATA, "bongsu.db"),
       MEDIA_DIR: join(DATA, "media"),
       SETUP_TOKEN: "e2e-setup-token",
+      // seals the passkey challenges: at least 16 characters
+      MEDIA_SIGNING_KEY: "e2e-media-signing-key",
       SCHEDULES: "off",
     },
   },
