@@ -18,6 +18,7 @@ import {
   nice,
   platformName,
   project,
+  rowClass,
   SetupNote,
   Stale,
   useLoad,
@@ -87,13 +88,14 @@ export function Row({
   );
   const where = platformName(channel.platform);
   return (
-    <li
-      className={
-        [out ? "has-out" : "", status.tone ? `tone-${status.tone}` : ""].filter(Boolean).join(" ") || undefined
-      }
-      title={status.word}
-    >
-      {href ? <a href={href}>{body}</a> : <div>{body}</div>}
+    <li className={rowClass(status.tone)} title={status.word}>
+      {href ? (
+        <a className="ds-list__link" href={href}>
+          <div className="ds-list__main">{body}</div>
+        </a>
+      ) : (
+        <div className="ds-list__main">{body}</div>
+      )}
       {out && (
         <a
           className="out"
@@ -121,7 +123,7 @@ export function QueueList({
 }) {
   if (!items.length) return <p className="muted">{empty}</p>;
   return (
-    <ul className="list">
+    <ul className="ds-list ds-list--cards">
       {items.map((i) => (
         <Row
           key={i.key}
@@ -239,11 +241,16 @@ export function QueuePage({
     <section>
       {title && <h2>{title}</h2>}
       {filters && (
-        <div className="segmented" role="group" aria-label={t("results.show")}>
-          <button aria-pressed={only !== "needs"} onClick={() => setOnly("")}>
+        <div className="segmented ds-seg ds-seg--block" role="group" aria-label={t("results.show")}>
+          <button type="button" className="ds-seg__item" aria-pressed={only !== "needs"} onClick={() => setOnly("")}>
             {t("queue.all")} <span className="muted">{all.length}</span>
           </button>
-          <button aria-pressed={only === "needs"} onClick={() => setOnly("needs")}>
+          <button
+            type="button"
+            className="ds-seg__item"
+            aria-pressed={only === "needs"}
+            onClick={() => setOnly("needs")}
+          >
             {t("status.notApproved")} <span className="muted">{waiting.length}</span>
           </button>
         </div>

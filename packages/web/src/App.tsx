@@ -212,10 +212,12 @@ function SignedIn({ me, hash, onRefresh }: { me: Me; hash: string; onRefresh: ()
               }
               aria-current={hash.startsWith("#/comments") ? "page" : undefined}
             >
-              <span className="tab-icon">
+              <span className="ds-tabbar__icon tab-icon">
                 {ICON.comment}
                 {(shared.unseen.data?.n ?? 0) > 0 && (
-                  <span className="badge">{shared.unseen.data!.n > 9 ? "9+" : shared.unseen.data!.n}</span>
+                  <span className="ds-count" aria-hidden="true">
+                    {shared.unseen.data!.n > 9 ? "9+" : shared.unseen.data!.n}
+                  </span>
                 )}
               </span>
             </a>
@@ -233,7 +235,7 @@ function SignedIn({ me, hash, onRefresh }: { me: Me; hash: string; onRefresh: ()
       </div>
       <main>{page}</main>
       {picking && <WorkspaceSheet me={me} onClose={() => setPicking(false)} onSwitched={onRefresh} />}
-      <nav aria-label={t("tabs.nav")}>
+      <nav className="ds-tabbar" aria-label={t("tabs.nav")}>
         {TABS.map(([h, key, icon]) => {
           const label = t(key);
           const on = h === "#/" ? hash === "#/" || hash === "" : hash.startsWith(h);
@@ -242,14 +244,14 @@ function SignedIn({ me, hash, onRefresh }: { me: Me; hash: string; onRefresh: ()
             <a
               key={h}
               href={h}
-              className={on ? "on" : ""}
+              className="ds-tabbar__item"
               aria-current={on ? "page" : undefined}
               aria-label={n ? t(h === "#/drafts" ? "tabs.badgeOpen" : "tabs.badgeApproval", { label, n }) : label}
             >
-              <span className="tab-icon">
+              <span className="ds-tabbar__icon tab-icon">
                 {icon}
                 {n > 0 && (
-                  <span className="badge" aria-hidden="true">
+                  <span className="ds-count" aria-hidden="true">
                     {n > 9 ? "9+" : n}
                   </span>
                 )}
@@ -262,7 +264,7 @@ function SignedIn({ me, hash, onRefresh }: { me: Me; hash: string; onRefresh: ()
         })}
         {canDashboard(me) && (
           // the side menu's (wide screens); a phone's bottom tabs stay the five, with the link in Settings
-          <a href="/dashboard/" className="side-only">
+          <a href="/dashboard/" className="ds-tabbar__item side-only">
             <span className="tab-icon">{ICON.dashboard}</span>
             <span className="tab-label">{t("nav.dashboard")}</span>
           </a>
@@ -320,46 +322,56 @@ export function WorkspaceSheet({ me, onClose, onSwitched }: { me: Me; onClose: (
     // biome-ignore lint/a11y/useKeyWithClickEvents: a tap on the scrim closes it; the keyboard has Escape and Cancel
     <dialog
       ref={ref}
-      className="sheet"
+      className="ds-modal ds-sheet ds-sheet--bottom ds-sheet--adaptive"
       aria-label={t("workspace.switch")}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && ref.current?.close()}
     >
-      <h2>{t("workspace.switch")}</h2>
-      <ul className="sheet-list">
-        {(me.workspaces ?? []).map((w) => {
-          const here = w.id === me.workspace?.id;
-          return (
-            <li key={w.id}>
-              <button
-                type="button"
-                className={here ? "on" : ""}
-                aria-current={here ? "true" : undefined}
-                disabled={busy !== null}
-                onClick={() => pick(w.id)}
-              >
-                <WsIcon url={w.iconUrl} />
-                <span className="clip">
-                  {w.name}
-                  {w.shownAs && w.shownAs !== (me.you?.name ?? me.you?.emailName) && (
-                    <span className="muted small ws-as">{t("workspace.shownAs", { name: w.shownAs })}</span>
-                  )}
-                </span>
-                <span className="muted small">{w.role}</span>
-                {here && <span className="check-mark">{ICON.check}</span>}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {err && (
-        <p className="ds-alert ds-alert--danger small" role="alert">
-          <span>{err}</span>
-        </p>
-      )}
-      <button type="button" onClick={() => ref.current?.close()}>
-        {t("common.cancel")}
-      </button>
+      <div className="ds-modal__panel">
+        <h2 className="ds-modal__title">{t("workspace.switch")}</h2>
+        <div className="ds-modal__body">
+          <ul className="sheet-list">
+            {(me.workspaces ?? []).map((w) => {
+              const here = w.id === me.workspace?.id;
+              return (
+                <li key={w.id}>
+                  <button
+                    type="button"
+                    className={here ? "on" : ""}
+                    aria-current={here ? "true" : undefined}
+                    disabled={busy !== null}
+                    onClick={() => pick(w.id)}
+                  >
+                    <WsIcon url={w.iconUrl} />
+                    <span className="clip">
+                      {w.name}
+                      {w.shownAs && w.shownAs !== (me.you?.name ?? me.you?.emailName) && (
+                        <span className="muted small ws-as">{t("workspace.shownAs", { name: w.shownAs })}</span>
+                      )}
+                    </span>
+                    <span className="muted small">{w.role}</span>
+                    {here && <span className="check-mark">{ICON.check}</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {err && (
+            <p className="ds-alert ds-alert--danger small" role="alert">
+              <span>{err}</span>
+            </p>
+          )}
+        </div>
+        <div className="ds-modal__foot">
+          <button
+            type="button"
+            className="ds-btn ds-btn--secondary ds-btn--lg ds-btn--block"
+            onClick={() => ref.current?.close()}
+          >
+            {t("common.cancel")}
+          </button>
+        </div>
+      </div>
     </dialog>
   );
 }
@@ -423,22 +435,24 @@ function SignIn({ me, onDone }: { me: Me; onDone: () => void }) {
           {t("sign.signIn")}
         </button>
       )}
-      <details open={me.setupNeeded || !!linkedCode()}>
+      <details className="ds-disclosure" open={me.setupNeeded || !!linkedCode()}>
         <summary>{me.setupNeeded ? t("sign.setupThis") : t("sign.addThis")}</summary>
-        <p className="muted small">
-          {linkedCode() ? t("sign.codeFilled") : t("sign.scan")} {t("sign.codeStays")}
-        </p>
-        <input
-          className="ds-control"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          placeholder={t("sign.codeLabel")}
-          autoCapitalize="characters"
-          aria-label={t("sign.codeLabel")}
-        />
-        <button disabled={busy || !code} onClick={setup}>
-          {t("sign.create")}
-        </button>
+        <div className="ds-disclosure__body">
+          <p className="muted small">
+            {linkedCode() ? t("sign.codeFilled") : t("sign.scan")} {t("sign.codeStays")}
+          </p>
+          <input
+            className="ds-control"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder={t("sign.codeLabel")}
+            autoCapitalize="characters"
+            aria-label={t("sign.codeLabel")}
+          />
+          <button className="ds-btn ds-btn--secondary ds-btn--lg" disabled={busy || !code} onClick={setup}>
+            {t("sign.create")}
+          </button>
+        </div>
       </details>
       {msg && (
         <p className="error" role="alert">

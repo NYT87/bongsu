@@ -80,76 +80,78 @@ export function TextsForm({
     }
   };
   return (
-    <div className="card form">
-      {children}
-      {noTexts ? (
-        <p className="muted small">{t("texts.storyNone")}</p>
-      ) : (
-        <>
-          {yt && <YtTitle value={yt} onChange={setYt} />}
-          <label>
-            {yt ? t("yt.description") : t("item.caption")}
-            <textarea
-              className="ds-control ds-control--area"
-              rows={6}
-              value={texts.caption}
-              onChange={(e) => setTexts({ ...texts, caption: e.target.value })}
-            />
-          </label>
-          <Counter n={texts.caption.length} max={max} />
-          <label>
-            {t("item.selfComment")} <span className="muted small">{t("texts.commentHint")}</span>
-            <textarea
-              className="ds-control ds-control--area"
-              rows={2}
-              value={texts.comment}
-              onChange={(e) => setTexts({ ...texts, comment: e.target.value })}
-            />
-          </label>
-          <label>
-            {t("item.secondComment")} <span className="muted small">{t("texts.comment2Hint")}</span>
-            <textarea
-              className="ds-control ds-control--area"
-              rows={2}
-              value={texts.comment2}
-              onChange={(e) => setTexts({ ...texts, comment2: e.target.value })}
-            />
-          </label>
-          {alt && !yt && (
+    <div className="ds-card form">
+      <div className="ds-card__body">
+        {children}
+        {noTexts ? (
+          <p className="muted small">{t("texts.storyNone")}</p>
+        ) : (
+          <>
+            {yt && <YtTitle value={yt} onChange={setYt} />}
             <label>
-              {t("item.altTexts")} <span className="muted small">{t("texts.altHint")}</span>
+              {yt ? t("yt.description") : t("item.caption")}
               <textarea
                 className="ds-control ds-control--area"
-                rows={3}
-                value={texts.alt}
-                onChange={(e) => setTexts({ ...texts, alt: e.target.value })}
+                rows={6}
+                value={texts.caption}
+                onChange={(e) => setTexts({ ...texts, caption: e.target.value })}
               />
             </label>
-          )}
-          {yt && youtube && <YtExtras value={yt} onChange={setYt} files={youtube.files} />}
-        </>
-      )}
-      {err && (
-        <p className="ds-alert ds-alert--danger small" role="alert">
-          <span>{err}</span>
-        </p>
-      )}
-      <div className="row">
-        <button onClick={onCancel} disabled={busy}>
-          {t("common.cancel")}
-        </button>
-        <button
-          className="ds-btn ds-btn--primary ds-btn--lg ds-btn--block"
-          onClick={go}
-          disabled={
-            busy ||
-            (!noTexts &&
-              // a YouTube description may be empty; an Instagram caption may not
-              ((!yt && !texts.caption.trim()) || texts.caption.length > max || (!!yt && ytBlocked(yt.texts))))
-          }
-        >
-          {busy ? t("common.saving") : submit}
-        </button>
+            <Counter n={texts.caption.length} max={max} />
+            <label>
+              {t("item.selfComment")} <span className="muted small">{t("texts.commentHint")}</span>
+              <textarea
+                className="ds-control ds-control--area"
+                rows={2}
+                value={texts.comment}
+                onChange={(e) => setTexts({ ...texts, comment: e.target.value })}
+              />
+            </label>
+            <label>
+              {t("item.secondComment")} <span className="muted small">{t("texts.comment2Hint")}</span>
+              <textarea
+                className="ds-control ds-control--area"
+                rows={2}
+                value={texts.comment2}
+                onChange={(e) => setTexts({ ...texts, comment2: e.target.value })}
+              />
+            </label>
+            {alt && !yt && (
+              <label>
+                {t("item.altTexts")} <span className="muted small">{t("texts.altHint")}</span>
+                <textarea
+                  className="ds-control ds-control--area"
+                  rows={3}
+                  value={texts.alt}
+                  onChange={(e) => setTexts({ ...texts, alt: e.target.value })}
+                />
+              </label>
+            )}
+            {yt && youtube && <YtExtras value={yt} onChange={setYt} files={youtube.files} />}
+          </>
+        )}
+        {err && (
+          <p className="ds-alert ds-alert--danger small" role="alert">
+            <span>{err}</span>
+          </p>
+        )}
+        <div className="row">
+          <button onClick={onCancel} disabled={busy}>
+            {t("common.cancel")}
+          </button>
+          <button
+            className="ds-btn ds-btn--primary ds-btn--lg ds-btn--block"
+            onClick={go}
+            disabled={
+              busy ||
+              (!noTexts &&
+                // a YouTube description may be empty; an Instagram caption may not
+                ((!yt && !texts.caption.trim()) || texts.caption.length > max || (!!yt && ytBlocked(yt.texts))))
+            }
+          >
+            {busy ? t("common.saving") : submit}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -164,10 +166,10 @@ export const slotsOf = (e: unknown): Slot[] =>
 export function FreeSlots({ slots, onPick }: { slots: Slot[]; onPick: (s: Slot) => void }) {
   if (!slots.length) return null;
   return (
-    <div className="slots" role="group" aria-label={t("schedule.freeTimes")}>
+    <div className="slots ds-chips" role="group" aria-label={t("schedule.freeTimes")}>
       <span className="small muted">{t("schedule.free")}</span>
       {slots.map((s) => (
-        <button key={`${s.date} ${s.time}`} className="chip" onClick={() => onPick(s)}>
+        <button key={`${s.date} ${s.time}`} type="button" className="ds-chip" onClick={() => onPick(s)}>
           {dayName(s.date)} · {s.time}
         </button>
       ))}
@@ -252,21 +254,22 @@ function ScheduleForm({
       }}
     >
       {single && !tube && (
-        <div className="segmented" role="group" aria-label={t("schedule.publishAs")}>
-          <button aria-pressed={!story} onClick={() => setStory(false)}>
+        <div className="segmented ds-seg ds-seg--block" role="group" aria-label={t("schedule.publishAs")}>
+          <button type="button" className="ds-seg__item" aria-pressed={!story} onClick={() => setStory(false)}>
             {kind === "reel" ? t("schedule.reel") : t("channel.post")}
           </button>
-          <button aria-pressed={story} onClick={() => setStory(true)}>
+          <button type="button" className="ds-seg__item" aria-pressed={story} onClick={() => setStory(true)}>
             {t("item.story")}
           </button>
         </div>
       )}
-      <div className="picks" role="group" aria-label={t("schedule.accounts")}>
+      <div className="picks ds-chips" role="group" aria-label={t("schedule.accounts")}>
         <span className="small muted">{t("schedule.accounts")}</span>
         {accounts.map((a) => (
           <button
             key={a}
             type="button"
+            className="ds-chip"
             aria-pressed={picked.includes(a)}
             onClick={() => setPicked(picked.includes(a) ? picked.filter((x) => x !== a) : [...picked, a])}
           >
@@ -525,140 +528,142 @@ function NewDraft({
   };
   const busy = sent !== null;
   return (
-    <div className="card form">
-      <div className="row picks">
-        {/* No accept list on purpose: with image/video types Android opens its photo picker, whose copies Chrome can't
+    <div className="ds-card form">
+      <div className="ds-card__body">
+        <div className="row picks">
+          {/* No accept list on purpose: with image/video types Android opens its photo picker, whose copies Chrome can't
             read (NotReadableError / TypeError, seen on some Android phones); without, it opens the file browser. */}
-        <label className="button">
-          {t("draft.choose")}
-          <input type="file" multiple className="vh" disabled={busy} onChange={(e) => pick(e.target.files)} />
-        </label>
-      </div>
-      <p className="muted small">{t("draft.pickHelp")}</p>
-      {stores.length > 1 && (
+          <label className="button">
+            {t("draft.choose")}
+            <input type="file" multiple className="vh" disabled={busy} onChange={(e) => pick(e.target.files)} />
+          </label>
+        </div>
+        <p className="muted small">{t("draft.pickHelp")}</p>
+        {stores.length > 1 && (
+          <label>
+            {t("draft.store")}
+            <select
+              className="ds-control ds-control--select"
+              value={store}
+              onChange={(e) => setStore(e.target.value)}
+              disabled={busy}
+            >
+              {stores.map((s) => (
+                <option key={s} value={s}>
+                  {s === "drive" || s === "s3" || s === "local" ? t(`store.${s}`) : s}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {files.length > 0 && (
+          <p className="muted small">
+            {videoWithExtras(files.map((f) => ({ name: f.name, mime: f.type })))
+              ? t("draft.youtubeVideo", {
+                  extras: files
+                    .filter((f) => isSubtitle(f.name) || THUMBNAIL.test(f.name))
+                    .map((f) => f.name)
+                    .join(", "),
+                })
+              : files.length > 1
+                ? t("draft.carouselOf", { n: files.length })
+                : files[0].type.startsWith("video/")
+                  ? t("schedule.reel")
+                  : t("draft.photo")}{" "}
+            · {t("draft.size", { mb: (total / 1024 / 1024).toFixed(1), files: files.map((f) => f.name).join(", ") })}
+          </p>
+        )}
+        <div className="row">
+          <label>
+            {t("queue.project")}
+            <input
+              className="ds-control"
+              list="projects"
+              value={project}
+              onChange={(e) => setProject(e.target.value)}
+              placeholder="20260201_RUN"
+              disabled={busy}
+            />
+          </label>
+          <label>
+            {t("name.name")}
+            <input
+              className="ds-control"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="short3_name"
+              disabled={busy}
+            />
+          </label>
+        </div>
+        <datalist id="projects">
+          {[...new Set((groups.data?.groups ?? []).map((g) => g.group))].map((g) => (
+            <option key={g} value={g} />
+          ))}
+        </datalist>
         <label>
-          {t("draft.store")}
-          <select
-            className="ds-control ds-control--select"
-            value={store}
-            onChange={(e) => setStore(e.target.value)}
-            disabled={busy}
-          >
-            {stores.map((s) => (
-              <option key={s} value={s}>
-                {s === "drive" || s === "s3" || s === "local" ? t(`store.${s}`) : s}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {files.length > 0 && (
-        <p className="muted small">
-          {videoWithExtras(files.map((f) => ({ name: f.name, mime: f.type })))
-            ? t("draft.youtubeVideo", {
-                extras: files
-                  .filter((f) => isSubtitle(f.name) || THUMBNAIL.test(f.name))
-                  .map((f) => f.name)
-                  .join(", "),
-              })
-            : files.length > 1
-              ? t("draft.carouselOf", { n: files.length })
-              : files[0].type.startsWith("video/")
-                ? t("schedule.reel")
-                : t("draft.photo")}{" "}
-          · {t("draft.size", { mb: (total / 1024 / 1024).toFixed(1), files: files.map((f) => f.name).join(", ") })}
-        </p>
-      )}
-      <div className="row">
-        <label>
-          {t("queue.project")}
-          <input
-            className="ds-control"
-            list="projects"
-            value={project}
-            onChange={(e) => setProject(e.target.value)}
-            placeholder="20260201_RUN"
-            disabled={busy}
-          />
-        </label>
-        <label>
-          {t("name.name")}
-          <input
-            className="ds-control"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="short3_name"
-            disabled={busy}
-          />
-        </label>
-      </div>
-      <datalist id="projects">
-        {[...new Set((groups.data?.groups ?? []).map((g) => g.group))].map((g) => (
-          <option key={g} value={g} />
-        ))}
-      </datalist>
-      <label>
-        {t("item.caption")}
-        <textarea
-          className="ds-control ds-control--area"
-          rows={5}
-          value={texts.caption}
-          onChange={(e) => setTexts({ ...texts, caption: e.target.value })}
-          disabled={busy}
-        />
-      </label>
-      <label>
-        {t("item.selfComment")} <span className="muted small">{t("texts.commentHint")}</span>
-        <textarea
-          className="ds-control ds-control--area"
-          rows={2}
-          value={texts.comment}
-          onChange={(e) => setTexts({ ...texts, comment: e.target.value })}
-          disabled={busy}
-        />
-      </label>
-      <label>
-        {t("item.secondComment")} <span className="muted small">{t("texts.comment2Hint")}</span>
-        <textarea
-          className="ds-control ds-control--area"
-          rows={2}
-          value={texts.comment2}
-          onChange={(e) => setTexts({ ...texts, comment2: e.target.value })}
-          disabled={busy}
-        />
-      </label>
-      {images > 0 && files.length > 1 && (
-        <label>
-          {t("item.altTexts")} <span className="muted small">{t("draft.altHint")}</span>
+          {t("item.caption")}
           <textarea
             className="ds-control ds-control--area"
-            rows={3}
-            value={texts.alt}
-            onChange={(e) => setTexts({ ...texts, alt: e.target.value })}
+            rows={5}
+            value={texts.caption}
+            onChange={(e) => setTexts({ ...texts, caption: e.target.value })}
             disabled={busy}
           />
         </label>
-      )}
-      {busy && (
-        <p className="small">
-          {t("draft.uploading", { percent: total ? Math.round((sent! / total) * 100) : 0 })}{" "}
-          <progress max={total} value={sent!} />
-        </p>
-      )}
-      {err && <p className="error small">{err}</p>}
-      <div className="row">
-        <button onClick={onCancel} disabled={busy}>
-          {t("common.cancel")}
-        </button>
-        <button
-          className="ds-btn ds-btn--primary ds-btn--lg ds-btn--block"
-          onClick={go}
-          disabled={busy || !files.length || !project || !name}
-        >
-          {busy ? t("draft.uploadingShort") : t("draft.upload")}
-        </button>
+        <label>
+          {t("item.selfComment")} <span className="muted small">{t("texts.commentHint")}</span>
+          <textarea
+            className="ds-control ds-control--area"
+            rows={2}
+            value={texts.comment}
+            onChange={(e) => setTexts({ ...texts, comment: e.target.value })}
+            disabled={busy}
+          />
+        </label>
+        <label>
+          {t("item.secondComment")} <span className="muted small">{t("texts.comment2Hint")}</span>
+          <textarea
+            className="ds-control ds-control--area"
+            rows={2}
+            value={texts.comment2}
+            onChange={(e) => setTexts({ ...texts, comment2: e.target.value })}
+            disabled={busy}
+          />
+        </label>
+        {images > 0 && files.length > 1 && (
+          <label>
+            {t("item.altTexts")} <span className="muted small">{t("draft.altHint")}</span>
+            <textarea
+              className="ds-control ds-control--area"
+              rows={3}
+              value={texts.alt}
+              onChange={(e) => setTexts({ ...texts, alt: e.target.value })}
+              disabled={busy}
+            />
+          </label>
+        )}
+        {busy && (
+          <p className="small">
+            {t("draft.uploading", { percent: total ? Math.round((sent! / total) * 100) : 0 })}{" "}
+            <progress className="ds-progress" max={total} value={sent!} />
+          </p>
+        )}
+        {err && <p className="error small">{err}</p>}
+        <div className="row">
+          <button onClick={onCancel} disabled={busy}>
+            {t("common.cancel")}
+          </button>
+          <button
+            className="ds-btn ds-btn--primary ds-btn--lg ds-btn--block"
+            onClick={go}
+            disabled={busy || !files.length || !project || !name}
+          >
+            {busy ? t("draft.uploadingShort") : t("draft.upload")}
+          </button>
+        </div>
+        <p className="muted small">{t("draft.uploadNote", { folder: mediaFolder })}</p>
       </div>
-      <p className="muted small">{t("draft.uploadNote", { folder: mediaFolder })}</p>
     </div>
   );
 }
@@ -742,75 +747,79 @@ export function DraftsPage() {
       )}
       {noAccounts && <SetupNote />}
       {data && !data.drafts.length && !noAccounts && <p className="muted">{EMPTY.drafts}</p>}
-      <ul className="list">
+      <ul className="ds-list ds-list--cards">
         {data?.drafts.map((d) => (
-          <li key={d.id}>
-            <div className="row">
-              <strong className="clip">{d.payload.title ?? nice(d.payload.name ?? kindWord(d.kind))}</strong>
-              <span className="muted small">
-                {kindWord(d.kind)} · @{d.account}
-              </span>
-            </div>
-            {d.previews && (
-              <div className={shownPreviews(d.previews).length > 1 ? "media carousel" : "media"}>
-                {shownPreviews(d.previews).map((m) =>
-                  m.mime.startsWith("video/") ? (
-                    <video
-                      key={m.url}
-                      src={`${m.url}#t=0.1`}
-                      controls
-                      playsInline
-                      preload="metadata"
-                      aria-label={t("drafts.video", { name: m.name })}
-                    />
-                  ) : (
-                    <img key={m.url} src={m.url} alt={m.name} loading="lazy" />
-                  ),
-                )}
+          <li key={d.id} className="ds-list__item">
+            <div className="ds-list__main">
+              <div className="row">
+                <strong className="clip">{d.payload.title ?? nice(d.payload.name ?? kindWord(d.kind))}</strong>
+                <span className="muted small">
+                  {kindWord(d.kind)} · @{d.account}
+                </span>
               </div>
-            )}
-            {d.previews?.some((m) => isSubtitle(m.name)) && (
+              {d.previews && (
+                <div className={shownPreviews(d.previews).length > 1 ? "media carousel" : "media"}>
+                  {shownPreviews(d.previews).map((m) =>
+                    m.mime.startsWith("video/") ? (
+                      <video
+                        key={m.url}
+                        src={`${m.url}#t=0.1`}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        aria-label={t("drafts.video", { name: m.name })}
+                      />
+                    ) : (
+                      <img key={m.url} src={m.url} alt={m.name} loading="lazy" />
+                    ),
+                  )}
+                </div>
+              )}
+              {d.previews?.some((m) => isSubtitle(m.name)) && (
+                <p className="muted small">
+                  {t("yt.subtitleFile", {
+                    name: d.previews
+                      .filter((m) => isSubtitle(m.name))
+                      .map((m) => m.name)
+                      .join(", "),
+                  })}
+                </p>
+              )}
+              {d.texts?.title && <p className="small">{t("drafts.ytTitle", { title: d.texts.title })}</p>}
+              {d.payload.caption && <pre className="text small">{d.payload.caption}</pre>}
+              {d.payload.comment && (
+                <p className="muted small">{t("drafts.selfComment", { text: d.payload.comment })}</p>
+              )}
+              {d.payload.comment2 && (
+                <p className="muted small">{t("drafts.secondComment", { text: d.payload.comment2 })}</p>
+              )}
+              {d.payload.note && <p className="small">{d.payload.note}</p>}
               <p className="muted small">
-                {t("yt.subtitleFile", {
-                  name: d.previews
-                    .filter((m) => isSubtitle(m.name))
-                    .map((m) => m.name)
-                    .join(", "),
-                })}
+                {when(d.created_at)}
+                {d.source === "drive" ? ` · ${t("drafts.driveInbox")}` : d.by ? ` · ${d.by}` : ""}
               </p>
-            )}
-            {d.texts?.title && <p className="small">{t("drafts.ytTitle", { title: d.texts.title })}</p>}
-            {d.payload.caption && <pre className="text small">{d.payload.caption}</pre>}
-            {d.payload.comment && <p className="muted small">{t("drafts.selfComment", { text: d.payload.comment })}</p>}
-            {d.payload.comment2 && (
-              <p className="muted small">{t("drafts.secondComment", { text: d.payload.comment2 })}</p>
-            )}
-            {d.payload.note && <p className="small">{d.payload.note}</p>}
-            <p className="muted small">
-              {when(d.created_at)}
-              {d.source === "drive" ? ` · ${t("drafts.driveInbox")}` : d.by ? ` · ${d.by}` : ""}
-            </p>
-            {open !== d.id && (
-              <div className="row actions">
-                <ConfirmButton
-                  label={t("drafts.refuse")}
-                  confirm={t("drafts.refuseConfirm")}
-                  detail={t("drafts.refuseDetail")}
-                  onConfirm={() => refuse(d.id)}
+              {open !== d.id && (
+                <div className="row actions">
+                  <ConfirmButton
+                    label={t("drafts.refuse")}
+                    confirm={t("drafts.refuseConfirm")}
+                    detail={t("drafts.refuseDetail")}
+                    onConfirm={() => refuse(d.id)}
+                  />
+                  {(d.payload.media?.length ?? 0) > 0 && d.kind !== "shorts_comment" && (
+                    <button onClick={() => setOpen(d.id)}>{t("drafts.schedule")}</button>
+                  )}
+                </div>
+              )}
+              {open === d.id && data && (
+                <ScheduleForm
+                  d={d}
+                  accounts={data.accounts}
+                  info={data.accountInfo ?? {}}
+                  onCancel={() => setOpen(null)}
                 />
-                {(d.payload.media?.length ?? 0) > 0 && d.kind !== "shorts_comment" && (
-                  <button onClick={() => setOpen(d.id)}>{t("drafts.schedule")}</button>
-                )}
-              </div>
-            )}
-            {open === d.id && data && (
-              <ScheduleForm
-                d={d}
-                accounts={data.accounts}
-                info={data.accountInfo ?? {}}
-                onCancel={() => setOpen(null)}
-              />
-            )}
+              )}
+            </div>
           </li>
         ))}
       </ul>

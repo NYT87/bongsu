@@ -132,34 +132,36 @@ export function MetricsPanel({
       </>
     );
   return (
-    <div className="card">
-      {stale}
-      <Segmented
-        label={t("results.range")}
-        value={mode}
-        options={[
-          { value: "total", text: t("results.total") },
-          { value: "daily", text: t("results.daily") },
-        ]}
-        onChange={m.setMode}
-      />
-      <Segmented
-        label={t("results.metric")}
-        value={metric}
-        options={metrics.map((x) => ({ value: x, text: names[x] ?? t(`results.${x}`) }))}
-        onChange={m.setMetric}
-        grid={metrics.length > 3}
-      />
-      {m.error ? (
-        <ErrorNote msg={m.error} onRetry={m.reload} />
-      ) : !data ? (
-        <p className="muted">{t("common.loading")}</p>
-      ) : series.length ? (
-        <LineChart series={series} mode={mode} tz={ZONE} />
-      ) : (
-        <p className="muted">{t("results.empty")}</p>
-      )}
-      {trialPosted && data && !data.trial?.samples.length && <p className="muted small">{t("results.trialEmpty")}</p>}
+    <div className="ds-card">
+      <div className="ds-card__body">
+        {stale}
+        <Segmented
+          label={t("results.range")}
+          value={mode}
+          options={[
+            { value: "total", text: t("results.total") },
+            { value: "daily", text: t("results.daily") },
+          ]}
+          onChange={m.setMode}
+        />
+        <Segmented
+          label={t("results.metric")}
+          value={metric}
+          options={metrics.map((x) => ({ value: x, text: names[x] ?? t(`results.${x}`) }))}
+          onChange={m.setMetric}
+          grid={metrics.length > 3}
+        />
+        {m.error ? (
+          <ErrorNote msg={m.error} onRetry={m.reload} />
+        ) : !data ? (
+          <p className="muted">{t("common.loading")}</p>
+        ) : series.length ? (
+          <LineChart series={series} mode={mode} tz={ZONE} />
+        ) : (
+          <p className="muted">{t("results.empty")}</p>
+        )}
+        {trialPosted && data && !data.trial?.samples.length && <p className="muted small">{t("results.trialEmpty")}</p>}
+      </div>
     </div>
   );
 }
@@ -182,10 +184,12 @@ export function ResultsView({ keyId, item }: { keyId: string; item: Item }) {
   return (
     <>
       {(r || tr) && (
-        <div className="card published">
-          {r && <ResultsLine r={r} vs={t("results.vsUsual")} />}
-          {tr && <ResultsLine r={tr} vs={t("results.vsRegular")} label={t("results.trialNumbers")} />}
-          <p className="muted small">{t("results.taken", { when: takenAt((r ?? tr)!.fetched_at) })}</p>
+        <div className="ds-card published">
+          <div className="ds-card__body">
+            {r && <ResultsLine r={r} vs={t("results.vsUsual")} />}
+            {tr && <ResultsLine r={tr} vs={t("results.vsRegular")} label={t("results.trialNumbers")} />}
+            <p className="muted small">{t("results.taken", { when: takenAt((r ?? tr)!.fetched_at) })}</p>
+          </div>
         </div>
       )}
       <MetricsPanel m={m} metrics={IG_METRICS} trialPosted={item.trial?.state === "published"} />

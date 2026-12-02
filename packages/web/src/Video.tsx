@@ -56,7 +56,7 @@ function ShortComment({ video }: { video: string }) {
         </p>
       ))}
       {!c.posted && !c.approved?.matches && !done && (
-        <div className="action-bar">
+        <div className="ds-actionbar action-bar">
           {err && (
             <p className="ds-alert ds-alert--danger small" role="alert">
               <span>{err}</span>
@@ -120,53 +120,55 @@ function ReleaseDate({
     }
   };
   return (
-    <div className="card form">
-      <h2>{t("reschedule.title")}</h2>
-      <p className="small">
-        {t("status.scheduled")}{" "}
-        <strong>{event.time ? when(`${event.date} ${event.time}`) : dayName(event.date)}</strong>.
-      </p>
-      {open ? (
-        <>
-          <div className="row">
-            <label>
-              {t("common.dateIn", { zone: zoneLabel() })}
-              <input
-                className="ds-control"
-                type="date"
-                value={date}
-                min={zoneShift(0)}
-                onChange={(e) => setDate(e.target.value)}
-              />
-            </label>
-            <label>
-              {t("common.time")}
-              <input className="ds-control" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-            </label>
-          </div>
-          {err && (
-            <p className="ds-alert ds-alert--danger small" role="alert">
-              <span>{err}</span>
-            </p>
-          )}
-          <div className="row actions">
-            <button
-              onClick={() => {
-                setOpen(false);
-                setErr(null);
-              }}
-              disabled={busy}
-            >
-              {t("common.cancel")}
-            </button>
-            <button className="ds-btn ds-btn--primary ds-btn--lg" onClick={save} disabled={busy || !date || !time}>
-              {busy ? t("common.saving") : t("common.saveNewDate")}
-            </button>
-          </div>
-        </>
-      ) : (
-        <button onClick={() => setOpen(true)}>{t("common.changeDate")}</button>
-      )}
+    <div className="ds-card form">
+      <div className="ds-card__body">
+        <h2>{t("reschedule.title")}</h2>
+        <p className="small">
+          {t("status.scheduled")}{" "}
+          <strong>{event.time ? when(`${event.date} ${event.time}`) : dayName(event.date)}</strong>.
+        </p>
+        {open ? (
+          <>
+            <div className="row">
+              <label>
+                {t("common.dateIn", { zone: zoneLabel() })}
+                <input
+                  className="ds-control"
+                  type="date"
+                  value={date}
+                  min={zoneShift(0)}
+                  onChange={(e) => setDate(e.target.value)}
+                />
+              </label>
+              <label>
+                {t("common.time")}
+                <input className="ds-control" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+              </label>
+            </div>
+            {err && (
+              <p className="ds-alert ds-alert--danger small" role="alert">
+                <span>{err}</span>
+              </p>
+            )}
+            <div className="row actions">
+              <button
+                onClick={() => {
+                  setOpen(false);
+                  setErr(null);
+                }}
+                disabled={busy}
+              >
+                {t("common.cancel")}
+              </button>
+              <button className="ds-btn ds-btn--primary ds-btn--lg" onClick={save} disabled={busy || !date || !time}>
+                {busy ? t("common.saving") : t("common.saveNewDate")}
+              </button>
+            </div>
+          </>
+        ) : (
+          <button onClick={() => setOpen(true)}>{t("common.changeDate")}</button>
+        )}
+      </div>
     </div>
   );
 }

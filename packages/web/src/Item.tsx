@@ -53,24 +53,26 @@ export function ApprovedText({ approved }: { approved: NonNullable<Item["approve
 export function TrialCopy({ trial }: { trial: NonNullable<Item["trial"]> }) {
   const bad = ["failed", "refused", "held"].includes(trial.state);
   return (
-    <div className="card published">
-      <p className="small">
-        <span className={badge(trial.state === "published" ? "ok" : bad ? "bad" : "")}>{t("results.trial")}</span>{" "}
-        {trial.state === "published"
-          ? t("item.trialShown", { when: trial.at ? when(trial.at) : t("item.published") })
-          : bad || trial.state === "done"
-            ? trial.error
-              ? t("item.trialNotPostedError", { error: trial.error })
-              : t("item.trialNotPosted")
-            : t("item.trialPosting")}
-      </p>
-      {trial.results && <ResultsLine r={trial.results} vs={t("results.vsRegular")} />}
-      {trial.permalink && (
-        <a className="ds-btn ds-btn--secondary ds-btn--lg" href={trial.permalink} target="_blank" rel="noopener">
-          {ICON.external}
-          {t("item.openTrial")}
-        </a>
-      )}
+    <div className="ds-card published">
+      <div className="ds-card__body">
+        <p className="small">
+          <span className={badge(trial.state === "published" ? "ok" : bad ? "bad" : "")}>{t("results.trial")}</span>{" "}
+          {trial.state === "published"
+            ? t("item.trialShown", { when: trial.at ? when(trial.at) : t("item.published") })
+            : bad || trial.state === "done"
+              ? trial.error
+                ? t("item.trialNotPostedError", { error: trial.error })
+                : t("item.trialNotPosted")
+              : t("item.trialPosting")}
+        </p>
+        {trial.results && <ResultsLine r={trial.results} vs={t("results.vsRegular")} />}
+        {trial.permalink && (
+          <a className="ds-btn ds-btn--secondary ds-btn--lg" href={trial.permalink} target="_blank" rel="noopener">
+            {ICON.external}
+            {t("item.openTrial")}
+          </a>
+        )}
+      </div>
     </div>
   );
 }
@@ -234,22 +236,24 @@ export function ItemPage({
     <section className={showBar ? "has-action" : ""}>
       {head}
       {item.published && (
-        <div className="card published">
-          <p className="small">
-            <span className={badge("ok")}>{t("item.published")}</span> {when(item.published.at)}
-          </p>
-          {item.results && <ResultsLine r={item.results} vs={t("results.vsUsual")} />}
-          {item.published.permalink && (
-            <a
-              className="ds-btn ds-btn--secondary ds-btn--lg"
-              href={item.published.permalink}
-              target="_blank"
-              rel="noopener"
-            >
-              {ICON.external}
-              {t("row.openOn", { where: platformName(item.platform) })}
-            </a>
-          )}
+        <div className="ds-card published">
+          <div className="ds-card__body">
+            <p className="small">
+              <span className={badge("ok")}>{t("item.published")}</span> {when(item.published.at)}
+            </p>
+            {item.results && <ResultsLine r={item.results} vs={t("results.vsUsual")} />}
+            {item.published.permalink && (
+              <a
+                className="ds-btn ds-btn--secondary ds-btn--lg"
+                href={item.published.permalink}
+                target="_blank"
+                rel="noopener"
+              >
+                {ICON.external}
+                {t("row.openOn", { where: platformName(item.platform) })}
+              </a>
+            )}
+          </div>
         </div>
       )}
       {!item.published && item.progress && <UploadLine p={item.progress} again={!!item.failed?.again} />}
@@ -407,38 +411,40 @@ export function ItemPage({
       )}
 
       {!item.posted && (item.approved || item.hold) && (
-        <div className="card" id="hold">
-          <h2>{item.hold ? t("status.hold") : t("item.stopOne")}</h2>
-          {item.hold ? (
-            <>
-              <p className="small muted">
-                {t("item.heldNote")}
-                {item.approved?.matches ? ` ${t("item.heldKept")}` : ""}
+        <div className="ds-card" id="hold">
+          <div className="ds-card__body">
+            <h2>{item.hold ? t("status.hold") : t("item.stopOne")}</h2>
+            {item.hold ? (
+              <>
+                <p className="small muted">
+                  {t("item.heldNote")}
+                  {item.approved?.matches ? ` ${t("item.heldKept")}` : ""}
+                </p>
+                <ConfirmButton
+                  tone="go"
+                  label={t("item.release")}
+                  confirm={t("item.releaseConfirm")}
+                  detail={item.approved?.matches ? t("item.goesOut", { when: when(item.due) }) : t("item.stillNeeds")}
+                  onConfirm={() => hold(false)}
+                />
+              </>
+            ) : (
+              <>
+                <p className="small muted">{t("item.holdNote")}</p>
+                <ConfirmButton
+                  label={t("item.hold")}
+                  confirm={t("item.holdConfirm")}
+                  detail={t("item.holdDetail")}
+                  onConfirm={() => hold(true)}
+                />
+              </>
+            )}
+            {holdMsg && (
+              <p className="ds-alert small" role="status">
+                <span>{holdMsg}</span>
               </p>
-              <ConfirmButton
-                tone="go"
-                label={t("item.release")}
-                confirm={t("item.releaseConfirm")}
-                detail={item.approved?.matches ? t("item.goesOut", { when: when(item.due) }) : t("item.stillNeeds")}
-                onConfirm={() => hold(false)}
-              />
-            </>
-          ) : (
-            <>
-              <p className="small muted">{t("item.holdNote")}</p>
-              <ConfirmButton
-                label={t("item.hold")}
-                confirm={t("item.holdConfirm")}
-                detail={t("item.holdDetail")}
-                onConfirm={() => hold(true)}
-              />
-            </>
-          )}
-          {holdMsg && (
-            <p className="ds-alert small" role="status">
-              <span>{holdMsg}</span>
-            </p>
-          )}
+            )}
+          </div>
         </div>
       )}
       {!item.posted && (
@@ -471,13 +477,13 @@ export function ItemPage({
           <span>{moved}</span>
         </p>
       )}
-      <details className="key-details">
-        <summary className="small muted tap">{t("item.key")}</summary>
+      <details className="ds-disclosure key-details">
+        <summary className="small muted">{t("item.key")}</summary>
         <code>{keyId}</code>
       </details>
 
       {showBar && done && (
-        <div className="action-bar done" role="status">
+        <div className="ds-actionbar action-bar done" role="status">
           <div className="confirm-line">
             <span className="check">{ICON.check}</span>
             <div>
@@ -498,7 +504,7 @@ export function ItemPage({
         </div>
       )}
       {showBar && !done && (
-        <div className="action-bar">
+        <div className="ds-actionbar action-bar">
           {err && (
             <p className="ds-alert ds-alert--danger small" role="alert">
               <span>{err}</span>
@@ -588,43 +594,45 @@ function ItemName({
       </div>
     );
   return (
-    <div className="card form">
-      <label>
-        {t("name.name")}
-        <input
-          className="ds-control"
-          value={value}
-          maxLength={80}
-          autoFocus
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") save(value);
-            if (e.key === "Escape") setEditing(false);
-          }}
-        />
-      </label>
-      <p className="muted small">{t("name.note", { file: keyId.split("/").pop() ?? keyId })}</p>
-      {err && (
-        <p className="ds-alert ds-alert--danger small" role="alert">
-          <span>{err}</span>
-        </p>
-      )}
-      <div className="row actions">
-        {title && (
-          <button onClick={() => save(null)} disabled={busy}>
-            {t("name.useFile")}
-          </button>
+    <div className="ds-card form">
+      <div className="ds-card__body">
+        <label>
+          {t("name.name")}
+          <input
+            className="ds-control"
+            value={value}
+            maxLength={80}
+            autoFocus
+            onChange={(e) => setValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") save(value);
+              if (e.key === "Escape") setEditing(false);
+            }}
+          />
+        </label>
+        <p className="muted small">{t("name.note", { file: keyId.split("/").pop() ?? keyId })}</p>
+        {err && (
+          <p className="ds-alert ds-alert--danger small" role="alert">
+            <span>{err}</span>
+          </p>
         )}
-        <button onClick={() => setEditing(false)} disabled={busy}>
-          {t("common.cancel")}
-        </button>
-        <button
-          className="ds-btn ds-btn--primary ds-btn--lg"
-          onClick={() => save(value)}
-          disabled={busy || !value.trim()}
-        >
-          {busy ? t("common.saving") : t("name.save")}
-        </button>
+        <div className="row actions">
+          {title && (
+            <button onClick={() => save(null)} disabled={busy}>
+              {t("name.useFile")}
+            </button>
+          )}
+          <button onClick={() => setEditing(false)} disabled={busy}>
+            {t("common.cancel")}
+          </button>
+          <button
+            className="ds-btn ds-btn--primary ds-btn--lg"
+            onClick={() => save(value)}
+            disabled={busy || !value.trim()}
+          >
+            {busy ? t("common.saving") : t("name.save")}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -654,41 +662,43 @@ function CoverFrame({
     }
   };
   return (
-    <div className="card">
-      <h2>{t("cover.title")}</h2>
-      <p className="small">
-        {ms === null ? (
-          t("cover.default")
-        ) : (
-          <>
-            {t("cover.frameAt")} <strong>{t("cover.seconds", { s: (ms / 1000).toFixed(1) })}</strong>.
-          </>
-        )}
-      </p>
-      <div className="media">
-        <video
-          ref={ref}
-          src={`${url}#t=${((ms ?? 500) / 1000).toFixed(1)}`}
-          controls
-          playsInline
-          preload="metadata"
-          aria-label={t("cover.video")}
-        />
-      </div>
-      <div className="row actions">
-        {ms !== null && <button onClick={() => save(null)}>{t("common.useDefault")}</button>}
-        <button
-          className="ds-btn ds-btn--primary ds-btn--lg"
-          onClick={() => save(Math.round((ref.current?.currentTime ?? 0.5) * 1000))}
-        >
-          {t("cover.use")}
-        </button>
-      </div>
-      {msg && (
-        <p className="ds-alert small" role="status">
-          <span>{msg}</span>
+    <div className="ds-card">
+      <div className="ds-card__body">
+        <h2>{t("cover.title")}</h2>
+        <p className="small">
+          {ms === null ? (
+            t("cover.default")
+          ) : (
+            <>
+              {t("cover.frameAt")} <strong>{t("cover.seconds", { s: (ms / 1000).toFixed(1) })}</strong>.
+            </>
+          )}
         </p>
-      )}
+        <div className="media">
+          <video
+            ref={ref}
+            src={`${url}#t=${((ms ?? 500) / 1000).toFixed(1)}`}
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={t("cover.video")}
+          />
+        </div>
+        <div className="row actions">
+          {ms !== null && <button onClick={() => save(null)}>{t("common.useDefault")}</button>}
+          <button
+            className="ds-btn ds-btn--primary ds-btn--lg"
+            onClick={() => save(Math.round((ref.current?.currentTime ?? 0.5) * 1000))}
+          >
+            {t("cover.use")}
+          </button>
+        </div>
+        {msg && (
+          <p className="ds-alert small" role="status">
+            <span>{msg}</span>
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -711,63 +721,69 @@ function LocationCard({ keyId, location, onSaved }: { keyId: string; location: s
     }
   };
   return (
-    <div className="card form">
-      <h2>{t("location.title")}</h2>
-      <p className="small">
-        {location ? (
+    <div className="ds-card form">
+      <div className="ds-card__body">
+        <h2>{t("location.title")}</h2>
+        <p className="small">
+          {location ? (
+            <>
+              {t("location.tagged")}{" "}
+              <a
+                className="link"
+                href={`https://www.instagram.com/explore/locations/${location}/`}
+                target="_blank"
+                rel="noopener"
+              >
+                {t("location.place", { id: location })}
+              </a>
+            </>
+          ) : (
+            t("location.none")
+          )}
+        </p>
+        {open ? (
           <>
-            {t("location.tagged")}{" "}
-            <a
-              className="link"
-              href={`https://www.instagram.com/explore/locations/${location}/`}
-              target="_blank"
-              rel="noopener"
-            >
-              {t("location.place", { id: location })}
-            </a>
+            <label>
+              {t("location.label")}
+              <input
+                className="ds-control"
+                value={value}
+                autoFocus
+                placeholder="https://www.instagram.com/explore/locations/…"
+                onChange={(e) => setValue(e.target.value)}
+              />
+            </label>
+            <p className="muted small">{t("location.help")}</p>
+            {err && (
+              <p className="ds-alert ds-alert--danger small" role="alert">
+                <span>{err}</span>
+              </p>
+            )}
+            <div className="row actions">
+              <button
+                onClick={() => {
+                  setOpen(false);
+                  setErr(null);
+                }}
+              >
+                {t("common.cancel")}
+              </button>
+              <button
+                className="ds-btn ds-btn--primary ds-btn--lg"
+                onClick={() => save(value)}
+                disabled={!value.trim()}
+              >
+                {t("location.save")}
+              </button>
+            </div>
           </>
         ) : (
-          t("location.none")
-        )}
-      </p>
-      {open ? (
-        <>
-          <label>
-            {t("location.label")}
-            <input
-              className="ds-control"
-              value={value}
-              autoFocus
-              placeholder="https://www.instagram.com/explore/locations/…"
-              onChange={(e) => setValue(e.target.value)}
-            />
-          </label>
-          <p className="muted small">{t("location.help")}</p>
-          {err && (
-            <p className="ds-alert ds-alert--danger small" role="alert">
-              <span>{err}</span>
-            </p>
-          )}
           <div className="row actions">
-            <button
-              onClick={() => {
-                setOpen(false);
-                setErr(null);
-              }}
-            >
-              {t("common.cancel")}
-            </button>
-            <button className="ds-btn ds-btn--primary ds-btn--lg" onClick={() => save(value)} disabled={!value.trim()}>
-              {t("location.save")}
-            </button>
+            {location && <button onClick={() => save("")}>{t("common.remove")}</button>}
+            <button onClick={() => setOpen(true)}>{location ? t("common.change") : t("location.add")}</button>
           </div>
-        </>
-      ) : (
-        <div className="row actions">
-          {location && <button onClick={() => save("")}>{t("common.remove")}</button>}
-          <button onClick={() => setOpen(true)}>{location ? t("common.change") : t("location.add")}</button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
@@ -799,37 +815,39 @@ function TrialCard({
     }
   };
   return (
-    <div className="card form">
-      <h2>{t("results.trial")}</h2>
-      <Switch on={trial.on} disabled={busy} onChange={(on) => save(on)} label={t("trial.also")} />
-      <p className="muted small">{t("trial.note")}</p>
-      <p className="muted small">
-        {trial.explicit ? (
-          <>
-            {t("trial.set")}{" "}
-            <a className="link" href={`#/stats/instagram/${encodeURIComponent(account)}`}>
-              @{account}
-            </a>
-            {t("trial.defaultIs", { state: trial.byDefault ? t("trial.on") : t("trial.off") })}{" "}
-            <button className="ds-btn ds-btn--link ds-btn--inline" disabled={busy} onClick={() => save(null)}>
-              {t("common.useDefault")}
-            </button>
-          </>
-        ) : (
-          <>
-            {t("trial.following")}{" "}
-            <a className="link" href={`#/stats/instagram/${encodeURIComponent(account)}`}>
-              @{account}
-            </a>
-            {t("trial.followingEnd")}
-          </>
-        )}
-      </p>
-      {err && (
-        <p className="ds-alert ds-alert--danger small" role="alert">
-          <span>{err}</span>
+    <div className="ds-card form">
+      <div className="ds-card__body">
+        <h2>{t("results.trial")}</h2>
+        <Switch on={trial.on} disabled={busy} onChange={(on) => save(on)} label={t("trial.also")} />
+        <p className="muted small">{t("trial.note")}</p>
+        <p className="muted small">
+          {trial.explicit ? (
+            <>
+              {t("trial.set")}{" "}
+              <a className="link" href={`#/stats/instagram/${encodeURIComponent(account)}`}>
+                @{account}
+              </a>
+              {t("trial.defaultIs", { state: trial.byDefault ? t("trial.on") : t("trial.off") })}{" "}
+              <button className="ds-btn ds-btn--link ds-btn--inline" disabled={busy} onClick={() => save(null)}>
+                {t("common.useDefault")}
+              </button>
+            </>
+          ) : (
+            <>
+              {t("trial.following")}{" "}
+              <a className="link" href={`#/stats/instagram/${encodeURIComponent(account)}`}>
+                @{account}
+              </a>
+              {t("trial.followingEnd")}
+            </>
+          )}
         </p>
-      )}
+        {err && (
+          <p className="ds-alert ds-alert--danger small" role="alert">
+            <span>{err}</span>
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -863,72 +881,74 @@ function Reschedule({ item, onDone }: { item: Item; onDone: (note: string) => vo
     }
   };
   return (
-    <div className="card form">
-      <h2>{t("reschedule.title")}</h2>
-      <p className="small">
-        {item.due ? (
+    <div className="ds-card form">
+      <div className="ds-card__body">
+        <h2>{t("reschedule.title")}</h2>
+        <p className="small">
+          {item.due ? (
+            <>
+              {t("reschedule.goesOut")} <strong>{when(item.due)}</strong>.
+            </>
+          ) : (
+            t("reschedule.notYet")
+          )}
+        </p>
+        {open ? (
           <>
-            {t("reschedule.goesOut")} <strong>{when(item.due)}</strong>.
+            <div className="row">
+              <label>
+                {t("common.dateIn", { zone: zoneLabel() })}
+                <input
+                  className="ds-control"
+                  type="date"
+                  value={date}
+                  min={zoneShift(0)}
+                  onChange={(e) => setDate(e.target.value)}
+                />
+              </label>
+              <label>
+                {t("common.time")}
+                <input className="ds-control" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+              </label>
+            </div>
+            {item.approved && <p className="muted small">{t("reschedule.needsApproval")}</p>}
+            {err && (
+              <p className="ds-alert ds-alert--danger small" role="alert">
+                <span>{err}</span>
+              </p>
+            )}
+            <FreeSlots
+              slots={slots}
+              onPick={(s) => {
+                setDate(s.date);
+                setTime(s.time);
+                save(s);
+              }}
+            />
+            <div className="row actions">
+              <button
+                onClick={() => {
+                  setOpen(false);
+                  setErr(null);
+                  setSlots([]);
+                }}
+                disabled={busy}
+              >
+                {t("common.cancel")}
+              </button>
+              <button
+                className="ds-btn ds-btn--primary ds-btn--lg"
+                onClick={() => save()}
+                disabled={busy || !date || !time}
+              >
+                {busy ? t("common.saving") : t("common.saveNewDate")}
+              </button>
+            </div>
           </>
         ) : (
-          t("reschedule.notYet")
+          <button onClick={() => setOpen(true)}>{t("common.changeDate")}</button>
         )}
-      </p>
-      {open ? (
-        <>
-          <div className="row">
-            <label>
-              {t("common.dateIn", { zone: zoneLabel() })}
-              <input
-                className="ds-control"
-                type="date"
-                value={date}
-                min={zoneShift(0)}
-                onChange={(e) => setDate(e.target.value)}
-              />
-            </label>
-            <label>
-              {t("common.time")}
-              <input className="ds-control" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-            </label>
-          </div>
-          {item.approved && <p className="muted small">{t("reschedule.needsApproval")}</p>}
-          {err && (
-            <p className="ds-alert ds-alert--danger small" role="alert">
-              <span>{err}</span>
-            </p>
-          )}
-          <FreeSlots
-            slots={slots}
-            onPick={(s) => {
-              setDate(s.date);
-              setTime(s.time);
-              save(s);
-            }}
-          />
-          <div className="row actions">
-            <button
-              onClick={() => {
-                setOpen(false);
-                setErr(null);
-                setSlots([]);
-              }}
-              disabled={busy}
-            >
-              {t("common.cancel")}
-            </button>
-            <button
-              className="ds-btn ds-btn--primary ds-btn--lg"
-              onClick={() => save()}
-              disabled={busy || !date || !time}
-            >
-              {busy ? t("common.saving") : t("common.saveNewDate")}
-            </button>
-          </div>
-        </>
-      ) : (
-        <button onClick={() => setOpen(true)}>{t("common.changeDate")}</button>
-      )}
+      </div>
     </div>
   );
 }
@@ -1010,20 +1030,24 @@ function UploadLine({ p, again }: { p: NonNullable<UploadProgress>; again?: bool
         : t(`upload.${p.phase}`);
   const tone = p.phase === "ready" ? "ok" : p.phase === "locked" ? "bad" : "";
   return (
-    <div className="card published" role="status">
-      <p className="small">
-        <span className={badge(tone)}>{t("upload.progress")}</span> {text}
-      </p>
-      {p.phase === "uploading" && <progress className="upload-bar" max={100} value={p.percent} aria-hidden="true" />}
-      {p.phase === "locked" && (
+    <div className="ds-card published" role="status">
+      <div className="ds-card__body">
         <p className="small">
-          {t("upload.lockedNote")}{" "}
-          <a href="/dashboard/docs/youtube" target="_blank" rel="noopener">
-            {t("upload.guide")}
-          </a>
-          {again ? ` ${t("item.failedAgain")}` : ""}
+          <span className={badge(tone)}>{t("upload.progress")}</span> {text}
         </p>
-      )}
+        {p.phase === "uploading" && (
+          <progress className="ds-progress upload-bar" max={100} value={p.percent} aria-hidden="true" />
+        )}
+        {p.phase === "locked" && (
+          <p className="small">
+            {t("upload.lockedNote")}{" "}
+            <a href="/dashboard/docs/youtube" target="_blank" rel="noopener">
+              {t("upload.guide")}
+            </a>
+            {again ? ` ${t("item.failedAgain")}` : ""}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

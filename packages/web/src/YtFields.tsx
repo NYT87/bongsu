@@ -106,20 +106,22 @@ function YtTags({ tags, onChange }: { tags: string[]; onChange: (tags: string[])
           onBlur={() => draft.trim() && add()}
         />
       </label>
-      <div className="chips">
+      <div className="chips ds-chips">
         {tags.map((tag) => (
-          <button
-            key={tag}
-            type="button"
-            className="chip tag"
-            aria-label={t("yt.removeTag", { tag })}
-            onClick={() => onChange(tags.filter((x) => x !== tag))}
-          >
-            {tag} <span aria-hidden="true">×</span>
-          </button>
+          <span key={tag} className="ds-chip">
+            <span className="ds-chip__label">{tag}</span>
+            <button
+              type="button"
+              className="ds-chip__action"
+              aria-label={t("yt.removeTag", { tag })}
+              onClick={() => onChange(tags.filter((x) => x !== tag))}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </span>
         ))}
         {draft.trim() && (
-          <button type="button" className="chip tag" onClick={() => add()}>
+          <button type="button" className="ds-chip" onClick={() => add()}>
             {t("yt.addTag")}
           </button>
         )}

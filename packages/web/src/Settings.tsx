@@ -33,36 +33,38 @@ export function VersionInfo({ me }: { me: Me }) {
   const v = __APP_VERSION__;
   const behind = live && live.commit !== v.commit && live.built > v.built; // "YYYY-MM-DD HH:MM UTC" sorts as text
   return (
-    <div className="card">
-      <h2>{t("settings.version")}</h2>
-      <p className="small">
-        {t("settings.app")} {v.version} <code>{v.commit}</code>
-        {t("settings.built", { built: v.built })}
-        {live && !behind && <span className="muted"> {t("settings.upToDate")}</span>}
-      </p>
-      {me.server && (
+    <div className="ds-card">
+      <div className="ds-card__body">
+        <h2>{t("settings.version")}</h2>
         <p className="small">
-          {t("settings.server")} {me.server.version} <code>{me.server.commit ?? t("settings.unknownCommit")}</code>
+          {t("settings.app")} {v.version} <code>{v.commit}</code>
+          {t("settings.built", { built: v.built })}
+          {live && !behind && <span className="muted"> {t("settings.upToDate")}</span>}
         </p>
-      )}
-      {behind && (
-        <p className="small warn">
-          {t("settings.newer")}
-          <code>{live.commit}</code>
-          {t("settings.newerEnd", { built: live.built })}{" "}
-          <button
-            onClick={() =>
-              navigator.serviceWorker
-                ?.getRegistration()
-                .then((r) => r?.update())
-                .finally(() => location.reload())
-            }
-          >
-            {t("settings.update")}
-          </button>
-        </p>
-      )}
-      <LegalLinks />
+        {me.server && (
+          <p className="small">
+            {t("settings.server")} {me.server.version} <code>{me.server.commit ?? t("settings.unknownCommit")}</code>
+          </p>
+        )}
+        {behind && (
+          <p className="small warn">
+            {t("settings.newer")}
+            <code>{live.commit}</code>
+            {t("settings.newerEnd", { built: live.built })}{" "}
+            <button
+              onClick={() =>
+                navigator.serviceWorker
+                  ?.getRegistration()
+                  .then((r) => r?.update())
+                  .finally(() => location.reload())
+              }
+            >
+              {t("settings.update")}
+            </button>
+          </p>
+        )}
+        <LegalLinks />
+      </div>
     </div>
   );
 }
@@ -75,23 +77,25 @@ function MediaStoresCard() {
   if (!data) return null;
   const name = (k: string) => (k === "drive" || k === "s3" || k === "local" ? t(`store.${k}`) : k);
   return (
-    <div className="card">
-      <h2>{t("settings.media")}</h2>
-      {data.stores.length === 0 ? (
-        <p className="small warn">{t("settings.mediaNone")}</p>
-      ) : (
-        <ul className="small">
-          {data.stores.map((s) => (
-            <li key={s.id}>
-              {name(s.kind)}
-              {s.where && <code> {s.where}</code>}
-              {s.default && <span className="muted"> ({t("settings.mediaDefault")})</span>}
-              {s.status !== "ok" && <span className="warn"> · {t("settings.mediaBroken")}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="muted small">{t("settings.mediaNote")}</p>
+    <div className="ds-card">
+      <div className="ds-card__body">
+        <h2>{t("settings.media")}</h2>
+        {data.stores.length === 0 ? (
+          <p className="small warn">{t("settings.mediaNone")}</p>
+        ) : (
+          <ul className="small">
+            {data.stores.map((s) => (
+              <li key={s.id}>
+                {name(s.kind)}
+                {s.where && <code> {s.where}</code>}
+                {s.default && <span className="muted"> ({t("settings.mediaDefault")})</span>}
+                {s.status !== "ok" && <span className="warn"> · {t("settings.mediaBroken")}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="muted small">{t("settings.mediaNote")}</p>
+      </div>
     </div>
   );
 }
@@ -135,51 +139,53 @@ function ConnectCard() {
   if (!data) return null;
   const ready = (p: string) => data.providers.some((x) => x.provider === p && x.ready);
   return (
-    <div className="card">
-      <h2>{t("settings.accounts")}</h2>
-      <p className="muted small">{t("settings.accountsNote")}</p>
-      {data.connections.length === 0 ? (
-        <p className="small muted">{t("settings.connectNone")}</p>
-      ) : (
-        <ul className="small">
-          {data.connections.map((c) => (
-            <li key={c.id}>
-              {c.label ?? c.provider}
-              {c.status !== "ok" && <span className="warn"> · {t("settings.connectBroken")}</span>}{" "}
-              {ready(c.provider) && (
-                <button
-                  className="ds-btn ds-btn--link ds-btn--inline"
-                  disabled={busy}
-                  onClick={() => start(c.provider, c.id)}
-                >
-                  {t("settings.reconnect")}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="row">
+    <div className="ds-card">
+      <div className="ds-card__body">
+        <h2>{t("settings.accounts")}</h2>
+        <p className="muted small">{t("settings.accountsNote")}</p>
+        {data.connections.length === 0 ? (
+          <p className="small muted">{t("settings.connectNone")}</p>
+        ) : (
+          <ul className="small">
+            {data.connections.map((c) => (
+              <li key={c.id}>
+                {c.label ?? c.provider}
+                {c.status !== "ok" && <span className="warn"> · {t("settings.connectBroken")}</span>}{" "}
+                {ready(c.provider) && (
+                  <button
+                    className="ds-btn ds-btn--link ds-btn--inline"
+                    disabled={busy}
+                    onClick={() => start(c.provider, c.id)}
+                  >
+                    {t("settings.reconnect")}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="row">
+          {data.providers
+            .filter((p) => p.ready)
+            .map((p) => (
+              <button key={p.provider} disabled={busy} onClick={() => start(p.provider)}>
+                {t("settings.connect", { label: p.label })}
+              </button>
+            ))}
+        </div>
         {data.providers
-          .filter((p) => p.ready)
+          .filter((p) => !p.ready)
           .map((p) => (
-            <button key={p.provider} disabled={busy} onClick={() => start(p.provider)}>
-              {t("settings.connect", { label: p.label })}
-            </button>
+            <p key={p.provider} className="small muted">
+              {t("settings.connectNoApp", { label: p.label })}
+            </p>
           ))}
-      </div>
-      {data.providers
-        .filter((p) => !p.ready)
-        .map((p) => (
-          <p key={p.provider} className="small muted">
-            {t("settings.connectNoApp", { label: p.label })}
+        {msg && (
+          <p className={`ds-alert small ${msg.ok ? "ds-alert--ok" : "ds-alert--danger"}`} role="status">
+            <span>{msg.text}</span>
           </p>
-        ))}
-      {msg && (
-        <p className={`ds-alert small ${msg.ok ? "ds-alert--ok" : "ds-alert--danger"}`} role="status">
-          <span>{msg.text}</span>
-        </p>
-      )}
+        )}
+      </div>
     </div>
   );
 }
@@ -196,24 +202,26 @@ function ThemeCard({ me }: { me: Me }) {
     api("me/theme", { theme: v }).catch((e: Error) => setError(e.message));
   };
   return (
-    <div className="card">
-      <h2>{t("settings.theme")}</h2>
-      <p className="muted small">{t("settings.themeNote")}</p>
-      <select
-        className="ds-control ds-control--select"
-        value={pick}
-        onChange={(e) => choose(e.target.value as ThemeChoice)}
-        aria-label={t("settings.theme")}
-      >
-        <option value="system">{t("settings.themeSystem")}</option>
-        <option value="light">{t("settings.themeLight")}</option>
-        <option value="dark">{t("settings.themeDark")}</option>
-      </select>
-      {error && (
-        <p className="ds-alert small ds-alert--danger" role="alert">
-          <span>{error}</span>
-        </p>
-      )}
+    <div className="ds-card">
+      <div className="ds-card__body">
+        <h2>{t("settings.theme")}</h2>
+        <p className="muted small">{t("settings.themeNote")}</p>
+        <select
+          className="ds-control ds-control--select"
+          value={pick}
+          onChange={(e) => choose(e.target.value as ThemeChoice)}
+          aria-label={t("settings.theme")}
+        >
+          <option value="system">{t("settings.themeSystem")}</option>
+          <option value="light">{t("settings.themeLight")}</option>
+          <option value="dark">{t("settings.themeDark")}</option>
+        </select>
+        {error && (
+          <p className="ds-alert small ds-alert--danger" role="alert">
+            <span>{error}</span>
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -238,46 +246,48 @@ function TimeZoneCard({ me }: { me: Me }) {
       .then(() => location.reload())
       .catch((e: Error) => setError(e.message));
   return (
-    <div className="card">
-      <h2>{t("settings.zone")}</h2>
-      <p className="muted small">
-        {t("settings.zoneShown")} <strong>{current}</strong>
-        {current === ws ? ` ${t("settings.zoneWorkspace")}` : ""}. {t("settings.zoneNote")}
-      </p>
-      <div className="row">
-        <select
-          className="ds-control ds-control--select"
-          value={pick}
-          onChange={(e) => setPick(e.target.value)}
-          aria-label={t("settings.zone")}
-        >
-          {(zones.includes(pick) ? zones : [pick, ...zones]).map((z) => (
-            <option key={z} value={z}>
-              {z}
-            </option>
-          ))}
-        </select>
-        <button type="button" onClick={() => save(pick)} disabled={pick === current}>
-          {t("settings.zoneUse")}
-        </button>
-      </div>
-      <div className="row">
-        {device && device !== current && (
-          <button type="button" onClick={() => save(device)}>
-            {t("settings.zoneDevice", { zone: device })}
-          </button>
-        )}
-        {current !== ws && (
-          <button type="button" onClick={() => save(null)}>
-            {t("settings.zoneBack", { zone: ws })}
-          </button>
-        )}
-      </div>
-      {error && (
-        <p className="ds-alert small ds-alert--danger" role="status">
-          <span>{error}</span>
+    <div className="ds-card">
+      <div className="ds-card__body">
+        <h2>{t("settings.zone")}</h2>
+        <p className="muted small">
+          {t("settings.zoneShown")} <strong>{current}</strong>
+          {current === ws ? ` ${t("settings.zoneWorkspace")}` : ""}. {t("settings.zoneNote")}
         </p>
-      )}
+        <div className="row">
+          <select
+            className="ds-control ds-control--select"
+            value={pick}
+            onChange={(e) => setPick(e.target.value)}
+            aria-label={t("settings.zone")}
+          >
+            {(zones.includes(pick) ? zones : [pick, ...zones]).map((z) => (
+              <option key={z} value={z}>
+                {z}
+              </option>
+            ))}
+          </select>
+          <button type="button" onClick={() => save(pick)} disabled={pick === current}>
+            {t("settings.zoneUse")}
+          </button>
+        </div>
+        <div className="row">
+          {device && device !== current && (
+            <button type="button" onClick={() => save(device)}>
+              {t("settings.zoneDevice", { zone: device })}
+            </button>
+          )}
+          {current !== ws && (
+            <button type="button" onClick={() => save(null)}>
+              {t("settings.zoneBack", { zone: ws })}
+            </button>
+          )}
+        </div>
+        {error && (
+          <p className="ds-alert small ds-alert--danger" role="status">
+            <span>{error}</span>
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -392,16 +402,18 @@ export function YouCard({ me, onRefresh }: { me: Me; onRefresh: () => void }) {
     </div>
   );
   return (
-    <div className="card">
-      <h2>{t("you.title")}</h2>
-      {field("name", t("you.name"), name, setName, "")}
-      {field(
-        "display-name",
-        t("you.shownIn", { workspace: me.workspace?.name ?? "" }),
-        shown,
-        setShown,
-        you.name ?? you.emailName ?? "",
-      )}
+    <div className="ds-card">
+      <div className="ds-card__body">
+        <h2>{t("you.title")}</h2>
+        {field("name", t("you.name"), name, setName, "")}
+        {field(
+          "display-name",
+          t("you.shownIn", { workspace: me.workspace?.name ?? "" }),
+          shown,
+          setShown,
+          you.name ?? you.emailName ?? "",
+        )}
+      </div>
     </div>
   );
 }
@@ -412,28 +424,30 @@ export function LeaveCard({ me, onLeft }: { me: Me; onLeft: () => void }) {
   if (!me.workspace) return null;
   const name = me.workspace.name;
   return (
-    <div className="card">
-      <ConfirmButton
-        full
-        label={t("settings.leaveLabel", { name })}
-        confirm={t("settings.leaveConfirm", { name })}
-        detail={t("settings.leaveDetail")}
-        onConfirm={() =>
-          api("session/leave", {})
-            .then(() => {
-              // the next workspace (or none) starts on Today, its cache gone
-              cachePrune(true);
-              location.hash = "#/";
-              onLeft();
-            })
-            .catch((e: Error) => setErr(e.message))
-        }
-      />
-      {err && (
-        <p className="ds-alert small ds-alert--danger" role="status">
-          <span>{err}</span>
-        </p>
-      )}
+    <div className="ds-card">
+      <div className="ds-card__body">
+        <ConfirmButton
+          full
+          label={t("settings.leaveLabel", { name })}
+          confirm={t("settings.leaveConfirm", { name })}
+          detail={t("settings.leaveDetail")}
+          onConfirm={() =>
+            api("session/leave", {})
+              .then(() => {
+                // the next workspace (or none) starts on Today, its cache gone
+                cachePrune(true);
+                location.hash = "#/";
+                onLeft();
+              })
+              .catch((e: Error) => setErr(e.message))
+          }
+        />
+        {err && (
+          <p className="ds-alert small ds-alert--danger" role="status">
+            <span>{err}</span>
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -442,11 +456,13 @@ export function LeaveCard({ me, onLeft }: { me: Me; onLeft: () => void }) {
 function DashboardLink({ me }: { me: Me }) {
   if (!canDashboard(me)) return null;
   return (
-    <div className="card">
-      <h2>{t("settings.dashboard")}</h2>
-      <a className="link" href="/dashboard/">
-        {t("nav.dashboard")}
-      </a>
+    <div className="ds-card">
+      <div className="ds-card__body">
+        <h2>{t("settings.dashboard")}</h2>
+        <a className="link" href="/dashboard/">
+          {t("nav.dashboard")}
+        </a>
+      </div>
     </div>
   );
 }
@@ -509,58 +525,62 @@ export function SettingsPage({ me, onSignOut }: { me: Me; onSignOut: () => void 
   return (
     <section>
       <YouCard me={me} onRefresh={onSignOut} />
-      <div className="card">
-        <h2>{t("settings.publishing")}</h2>
-        {status.data?.paused ? (
-          <>
-            <p className="small">{t("settings.pausedNote")}</p>
-            <button
-              className="ds-btn ds-btn--primary ds-btn--lg ds-btn--block"
-              onClick={() =>
-                say(
-                  "pub",
-                  (async () => {
-                    const o = await api<{ options: never; challengeId: string }>("resume/options", {});
-                    const response = await startAuthentication({ optionsJSON: o.options });
-                    await api("resume/verify", { challengeId: o.challengeId, response });
-                  })(),
-                  t("settings.resumed"),
-                )
-              }
-            >
-              {t("settings.resumeWithPasskey")}
-            </button>
-          </>
-        ) : (
-          <>
-            <p className="small muted">{t("settings.pauseNote")}</p>
-            <ConfirmButton
-              full
-              label={t("settings.pauseLabel")}
-              confirm={t("settings.pauseConfirm")}
-              detail={t("settings.pauseDetail")}
-              onConfirm={() => say("pub", api("pause", { reason: "paused from the app" }), t("settings.pausedNote"))}
-            />
-          </>
-        )}
-        {note("pub")}
-      </div>
-      <div className="card">
-        <div className="row">
-          <h2>{t("settings.notifications")}</h2>
-          {pushOn !== null && (
-            <span className={badge(pushOn ? "ok" : "")}>{pushOn ? t("settings.pushOn") : t("settings.pushOff")}</span>
+      <div className="ds-card">
+        <div className="ds-card__body">
+          <h2>{t("settings.publishing")}</h2>
+          {status.data?.paused ? (
+            <>
+              <p className="small">{t("settings.pausedNote")}</p>
+              <button
+                className="ds-btn ds-btn--primary ds-btn--lg ds-btn--block"
+                onClick={() =>
+                  say(
+                    "pub",
+                    (async () => {
+                      const o = await api<{ options: never; challengeId: string }>("resume/options", {});
+                      const response = await startAuthentication({ optionsJSON: o.options });
+                      await api("resume/verify", { challengeId: o.challengeId, response });
+                    })(),
+                    t("settings.resumed"),
+                  )
+                }
+              >
+                {t("settings.resumeWithPasskey")}
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="small muted">{t("settings.pauseNote")}</p>
+              <ConfirmButton
+                full
+                label={t("settings.pauseLabel")}
+                confirm={t("settings.pauseConfirm")}
+                detail={t("settings.pauseDetail")}
+                onConfirm={() => say("pub", api("pause", { reason: "paused from the app" }), t("settings.pausedNote"))}
+              />
+            </>
           )}
+          {note("pub")}
         </div>
-        <p className="muted small">{t("settings.pushNote")}</p>
-        <div className="row">
-          {!pushOn && <button onClick={enablePush}>{t("settings.pushEnable")}</button>}
-          <button onClick={() => say("push", api("push/test", {}), t("settings.pushTestSent"))}>
-            {t("settings.pushTest")}
-          </button>
+      </div>
+      <div className="ds-card">
+        <div className="ds-card__body">
+          <div className="row">
+            <h2>{t("settings.notifications")}</h2>
+            {pushOn !== null && (
+              <span className={badge(pushOn ? "ok" : "")}>{pushOn ? t("settings.pushOn") : t("settings.pushOff")}</span>
+            )}
+          </div>
+          <p className="muted small">{t("settings.pushNote")}</p>
+          <div className="row">
+            {!pushOn && <button onClick={enablePush}>{t("settings.pushEnable")}</button>}
+            <button onClick={() => say("push", api("push/test", {}), t("settings.pushTestSent"))}>
+              {t("settings.pushTest")}
+            </button>
+          </div>
+          {note("push")}
+          <NotifyGroups me={me} />
         </div>
-        {note("push")}
-        <NotifyGroups me={me} />
       </div>
       {me.connects && <ConnectCard />}
       <DashboardLink me={me} />
@@ -569,18 +589,20 @@ export function SettingsPage({ me, onSignOut }: { me: Me; onSignOut: () => void 
       <MediaStoresCard />
       <VersionInfo me={me} />
       <LeaveCard me={me} onLeft={onSignOut} />
-      <div className="card">
-        <h2>{t("settings.thisDevice")}</h2>
-        <button
-          onClick={() =>
-            api("logout", {}).then(() => {
-              cachePrune(true);
-              onSignOut();
-            })
-          }
-        >
-          {t("settings.signOut")}
-        </button>
+      <div className="ds-card">
+        <div className="ds-card__body">
+          <h2>{t("settings.thisDevice")}</h2>
+          <button
+            onClick={() =>
+              api("logout", {}).then(() => {
+                cachePrune(true);
+                onSignOut();
+              })
+            }
+          >
+            {t("settings.signOut")}
+          </button>
+        </div>
       </div>
     </section>
   );

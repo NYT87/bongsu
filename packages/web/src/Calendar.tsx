@@ -84,7 +84,7 @@ export function EventList({ events, empty }: { events: CalEvent[]; empty?: strin
   if (!events.length) return <p className="muted">{empty ?? t("calendar.nothingThatDay")}</p>;
   const sorted = [...events].sort((a, b) => (a.time ?? "").localeCompare(b.time ?? "")); // no time known: first
   return (
-    <ul className="list">
+    <ul className="ds-list ds-list--cards">
       {sorted.map((e, k) => {
         const time = e.posted_at
           ? t("calendar.posted", {

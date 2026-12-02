@@ -64,19 +64,19 @@ export function TodayPage() {
         </>
       )}
 
-      <details className="activity">
-        <summary className="tap">
+      <details className="ds-disclosure activity">
+        <summary>
           {t("today.activity")}
           {notes.data?.notifications.length ? (
             <span className="muted"> ({notes.data.notifications.length})</span>
           ) : null}
         </summary>
         {notes.data?.notifications.length ? (
-          <ul className="list compact">
+          <ul className="ds-list ds-list--cards compact">
             {notes.data.notifications.map((n, k) => (
-              <li key={k}>
+              <li key={k} className="ds-list__item">
                 {n.target && /^(reel|post):/.test(n.target) ? (
-                  <a href={`#/item/${encodeURIComponent(n.target)}`}>
+                  <a className="ds-list__link" href={`#/item/${encodeURIComponent(n.target)}`}>
                     <Note n={n} />
                   </a>
                 ) : (
@@ -175,7 +175,7 @@ function TodaySection() {
 }
 
 const Note = ({ n }: { n: { at: string; title: string; text: string } }) => (
-  <div>
+  <div className="ds-list__main">
     <div className="row">
       <strong className="small">{noteText(n.title)}</strong>
       <span className="muted small">{dueDate(n.at) ? `${dayName(dueDate(n.at)!)} ${dueTime(n.at) ?? ""}` : n.at}</span>

@@ -52,10 +52,10 @@ export function StatsPage() {
       {stale && <Stale msg={stale} at={at} onRetry={reload} />}
       <h2>{t("stats.audience")}</h2>
       {data.accounts.length ? (
-        <ul className="list">
+        <ul className="ds-list ds-list--cards">
           {data.accounts.map((a) => (
-            <li key={a.id}>
-              <a className="aud" href={`#/stats/${a.platform}/${encodeURIComponent(a.id)}`}>
+            <li key={a.id} className="ds-list__item">
+              <a className="ds-list__link aud" href={`#/stats/${a.platform}/${encodeURIComponent(a.id)}`}>
                 <div className="clip">
                   <strong className="small">{a.title}</strong>
                   <div className="muted small">
@@ -82,21 +82,23 @@ export function StatsPage() {
       )}
       <h2>{t("stats.recent", { n: data.days })}</h2>
       {data.recent.length ? (
-        <ul className="list">
+        <ul className="ds-list ds-list--cards">
           {data.recent.map((r) => (
-            <li key={r.key}>
-              <a href={r.href}>
-                <div className="row">
-                  <strong className="small clip">{r.title}</strong>
-                  <span className="small num">{count(r.views, "stats.views")}</span>
-                </div>
-                <div className="muted small">
-                  {r.label ?? (r.platform === "youtube" ? t("results.video") : t("channel.post"))}
-                  {r.published_at ? ` · ${shortDay(r.published_at)}` : ""}
-                  {r.source === "bongsu" ? ` · ${t("video.bongsu")}` : ""}
-                </div>
-                <div className="muted small num">
-                  {count(r.likes, "stats.likes")} · {count(r.comments, "stats.comments")}
+            <li key={r.key} className="ds-list__item">
+              <a className="ds-list__link" href={r.href}>
+                <div className="ds-list__main">
+                  <div className="row">
+                    <strong className="small clip">{r.title}</strong>
+                    <span className="small num">{count(r.views, "stats.views")}</span>
+                  </div>
+                  <div className="muted small">
+                    {r.label ?? (r.platform === "youtube" ? t("results.video") : t("channel.post"))}
+                    {r.published_at ? ` · ${shortDay(r.published_at)}` : ""}
+                    {r.source === "bongsu" ? ` · ${t("video.bongsu")}` : ""}
+                  </div>
+                  <div className="muted small num">
+                    {count(r.likes, "stats.likes")} · {count(r.comments, "stats.comments")}
+                  </div>
                 </div>
               </a>
             </li>
@@ -161,18 +163,20 @@ export function ChannelPage({ route }: { route: string }) {
       {stale && <Stale msg={stale} at={at} onRetry={reload} />}
       <h2>{a.title || `@${a.id}`}</h2>
       <p className="muted small">{yt ? t("stats.ytChannel") : `Instagram · @${a.id}`}</p>
-      <div className="card">
-        <p className="stat-big num">{a.followers == null ? "–" : a.followers.toLocaleString("en")}</p>
-        <p className="small">
-          {yt ? t("results.subscribersWord") : t("results.followersWord")}
-          {a.change ? (
-            <span className={a.change > 0 ? " ok-text" : " bad-text"}>
-              {" "}
-              · {a.change > 0 ? "+" : ""}
-              {a.change} {a.since ? t("channel.since", { when: shortDay(a.since) }) : ""}
-            </span>
-          ) : null}
-        </p>
+      <div className="ds-card">
+        <div className="ds-card__body">
+          <p className="stat-big num">{a.followers == null ? "–" : a.followers.toLocaleString("en")}</p>
+          <p className="small">
+            {yt ? t("results.subscribersWord") : t("results.followersWord")}
+            {a.change ? (
+              <span className={a.change > 0 ? " ok-text" : " bad-text"}>
+                {" "}
+                · {a.change > 0 ? "+" : ""}
+                {a.change} {a.since ? t("channel.since", { when: shortDay(a.since) }) : ""}
+              </span>
+            ) : null}
+          </p>
+        </div>
       </div>
       <Segmented
         label={t("channel.period")}
@@ -184,39 +188,43 @@ export function ChannelPage({ route }: { route: string }) {
         ]}
         onChange={setDays}
       />
-      <div className="card">
-        <h3>{word}</h3>
-        <Segmented
-          label={t("results.range")}
-          value={mode}
-          options={[
-            { value: "total", text: t("results.total") },
-            { value: "daily", text: t("results.daily") },
-          ]}
-          onChange={setMode}
-        />
-        {followers[0]?.points.length ? (
-          <LineChart series={followers} mode={mode} tz={ZONE} />
-        ) : (
-          <p className="muted">{t("channel.noSamples")}</p>
-        )}
+      <div className="ds-card">
+        <div className="ds-card__body">
+          <h3>{word}</h3>
+          <Segmented
+            label={t("results.range")}
+            value={mode}
+            options={[
+              { value: "total", text: t("results.total") },
+              { value: "daily", text: t("results.daily") },
+            ]}
+            onChange={setMode}
+          />
+          {followers[0]?.points.length ? (
+            <LineChart series={followers} mode={mode} tz={ZONE} />
+          ) : (
+            <p className="muted">{t("channel.noSamples")}</p>
+          )}
+        </div>
       </div>
-      <div className="card">
-        <h3>{t("channel.viewsPerDay")}</h3>
-        {data.views.some((p) => p.value !== null) ? (
-          <LineChart series={views} mode="daily" tz={ZONE} />
-        ) : (
-          <p className="muted">{t("channel.noViews")}</p>
-        )}
+      <div className="ds-card">
+        <div className="ds-card__body">
+          <h3>{t("channel.viewsPerDay")}</h3>
+          {data.views.some((p) => p.value !== null) ? (
+            <LineChart series={views} mode="daily" tz={ZONE} />
+          ) : (
+            <p className="muted">{t("channel.noViews")}</p>
+          )}
+        </div>
       </div>
       <h3>{t("channel.brought")}</h3>
       {yt && data.analytics === false ? (
         <p className="muted small">{t("channel.analyticsMissing")}</p>
       ) : data.brought.length ? (
-        <ul className="list">
+        <ul className="ds-list ds-list--cards">
           {data.brought.map((b) => (
-            <li key={b.key}>
-              <a className="aud" href={b.href}>
+            <li key={b.key} className="ds-list__item">
+              <a className="ds-list__link aud" href={b.href}>
                 <div className="clip">
                   <strong className="small">{b.title}</strong>
                   {b.source === "bongsu" && <span className="muted small"> · {t("video.bongsu")}</span>}

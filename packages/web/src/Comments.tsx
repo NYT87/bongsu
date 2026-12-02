@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "./api";
-import { ErrorNote, ICON, nice, useLoad, useShared, utcToZone } from "./common";
+import { ErrorNote, ICON, nice, rowClass, useLoad, useShared, utcToZone } from "./common";
 import { t } from "./i18n";
 
 // ---------------------------------------------------------------- comments
@@ -92,10 +92,10 @@ export function CommentsPage() {
               )}
             </h2>
             <p className="muted small">{yt ? `YouTube · ${c0.account}` : `Instagram · @${c0.account}`}</p>
-            <ul className="list">
+            <ul className="ds-list ds-list--cards">
               {cs.map((c) => (
-                <li key={c.id} className={c.seen ? undefined : "tone-warn"}>
-                  <div>
+                <li key={c.id} className={rowClass(c.seen ? "" : "warn")}>
+                  <div className="ds-list__main">
                     <div className="row">
                       <strong className="small clip">{yt ? c.author : `@${c.author}`}</strong>
                       <span className="muted small">{utcToZone(new Date(c.at * 1000).toISOString())}</span>

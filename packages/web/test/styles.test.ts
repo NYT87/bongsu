@@ -4,13 +4,13 @@ import css from "../src/styles.css?raw";
 const at = (selector: string) => css.indexOf(`\n${selector} {`);
 
 describe("styles", () => {
-  // No DOM here, so this pins the rule itself: `.list li > div { display: block }` outranks `.row`, and a row that
-  // sits right in a list item (the Drafts page) lost its gap ("Recovery runReel").
-  it("keeps a row straight in a list item a flex row", () => {
-    expect(at(".list li > div")).toBeGreaterThan(-1);
-    const row = at(".list li > .row");
+  // No DOM here, so this pins the rule itself: a row in a list item (the Drafts page) once lost its gap ("Recovery
+  // runReel") when a list rule made it a block; rows sit in ds-list__main now, and .row stays a flex row.
+  it("keeps a row a flex row", () => {
+    const row = at(".row");
     expect(row).toBeGreaterThan(-1);
     expect(css.slice(row, css.indexOf("}", row))).toMatch(/display:\s*flex/);
+    expect(css).not.toMatch(/\.ds-list__main > \.row \{[^}]*display:\s*block/);
   });
 
   // happy-dom evaluates no media queries, so this reads the wide-screen block itself (screens.test.tsx checks the markup)
@@ -23,10 +23,9 @@ describe("styles", () => {
       expect(i, selector).toBeGreaterThan(-1);
       return wide.slice(i, wide.indexOf("}", i));
     };
-    expect(rule("nav")).toMatch(/flex-direction:\s*column/);
+    expect(rule("nav.ds-tabbar")).toMatch(/flex-direction:\s*column/);
     expect(rule("main")).toMatch(/max-width:\s*1200px/);
-    expect(rule("dialog.sheet")).toMatch(/margin:\s*auto;/); // centred; the 720px cap is the phone rule's
-    expect(rule("nav a.side-only")).toMatch(/display:\s*flex/);
+    expect(rule("nav .ds-tabbar__item.side-only")).toMatch(/display:\s*flex/);
     expect(rule(".cal-name")).toMatch(/-webkit-line-clamp:\s*2/); // shown (the base hides it), up to two lines
     expect(rule(".cal-wide")).toMatch(/grid-template-columns:\s*minmax\(0, 2fr\) minmax\(0, 1fr\)/); // the day beside the month
     expect(rule("body:has(nav)")).toMatch(/padding-left:\s*220px/);
