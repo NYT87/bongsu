@@ -1,5 +1,17 @@
 # @bongsu/web
 
+## 0.11.0
+
+### Minor Changes
+
+- 400ef7f: More of the app comes from the shared design system: the rows, cards, filters and choice chips, the tab bar and its counts, the Approve bar, the workspace sheet (a centred dialog on wide screens), the disclosures, the switches and the upload progress.
+- 6c7ca4d: The app's buttons, text fields, status badges and notices are now the shared design system's (`@nyt87/ui` with the `bongsu-app` theme): the same colours, with notices marked by a coloured edge.
+
+### Patch Changes
+
+- d962b03: The app's top bar, its inline confirmations, the workspace picker's list and its remaining buttons now come from the shared design system too.
+- @bongsu/core@0.11.0
+
 ## 0.10.0
 
 ### Minor Changes

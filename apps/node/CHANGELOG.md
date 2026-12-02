@@ -1,5 +1,13 @@
 # @bongsu/node
 
+## 0.6.3
+
+### Patch Changes
+
+- @bongsu/api@0.11.0
+  - @bongsu/core@0.11.0
+  - @bongsu/schema@0.5.5
+
 ## 0.6.2
 
 ### Patch Changes
