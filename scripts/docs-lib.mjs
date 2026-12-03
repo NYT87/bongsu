@@ -162,7 +162,7 @@ export function pageHtml({ title, description, html, nav, base }) {
   const root = `${base}../`;
   const links = [
     [root, "Home"],
-    [base || "./", "Docs"],
+    [base || "./", "Documentation"],
     ["{{REPO_URL}}", GITHUB_ICON],
   ]
     .map(([href, text]) => `<a class="ds-header__link" href="${href}">${text}</a>`)
@@ -210,14 +210,11 @@ ${html}
     </div>
     <footer class="ds-footer">
       <div class="ds-container">
-        <div class="ds-footer__top">
-          <div class="ds-footer__brand">
-            <a class="ds-brand" href="${root}"><span class="ds-brand__mark" aria-hidden="true"><img src="${root}brand/mark-small.svg" alt="" width="24" height="24" /></span><span class="ds-brand__name">Bongsu</span></a>
-          </div>
-          <nav class="ds-footer__row" aria-label="Footer links">
-            <a class="ds-footer__link" href="{{REPO_URL}}">Source</a>
-            <a class="ds-footer__link" href="${base || "./"}">Docs</a>
+        <div class="ds-footer__bar">
+          <a class="ds-brand" href="${root}" aria-label="Bongsu home"><span class="ds-brand__mark" aria-hidden="true"><img src="${root}brand/mark-small.svg" alt="" width="24" height="24" /></span></a>
+          <nav class="ds-footer__row" aria-label="Legal">
             <a class="ds-footer__link" href="{{BLOB_URL}}/LICENSE">MIT License</a>
+            <p class="ds-footer__credit">&copy; 2026 Bongsu from <a class="ds-footer__link ds-footer__link--inline" href="https://nyt87.github.io/" target="_blank" rel="noopener noreferrer">nyt87</a></p>
           </nav>
         </div>
       </div>

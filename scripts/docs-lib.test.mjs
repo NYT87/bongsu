@@ -162,6 +162,8 @@ test("pageHtml builds the document with the site's header and footer", () => {
   assert.match(html, /content="Say &quot;hi&quot; &lt;b&gt;"/);
   assert.match(html, /<article class="ds-prose">/);
   assert.match(html, /MIT License/);
+  assert.match(html, /<div class="ds-footer__bar">/);
+  assert.match(html, /&copy; 2026 Bongsu from <a [^>]*href="https:\/\/nyt87\.github\.io\/"[^>]*>nyt87<\/a>/);
   assert.match(pageHtml({ ...p, base: "" }), /href="\.\.\/docs\.css"/);
 });
 
