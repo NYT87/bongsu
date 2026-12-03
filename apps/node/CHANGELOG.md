@@ -1,5 +1,19 @@
 # @bongsu/node
 
+## 0.6.4
+
+### Patch Changes
+
+- 6c12523: Sign-in passkey options (the app's and the dashboard's) are limited to 30 requests per client in 10 minutes, so a flood of requests can't fill the database with challenges. On Node, the client's address comes from the connection, or from `X-Forwarded-For` when a local reverse proxy (such as the compose file's Caddy) forwards it.
+- 8ef8708: Asking to sign in no longer writes anything: the passkey challenge goes to the browser sealed with `MEDIA_SIGNING_KEY` and is recorded only once a passkey has answered it, so requests from any number of addresses can't fill the database. This replaces the per-address limit on the sign-in options. `MEDIA_SIGNING_KEY` must now be at least 16 characters, or passkeys refuse to work. Instances set up with `bongsu deploy-secrets` or `openssl rand -hex 32` already have a long enough one.
+- Updated dependencies [6c12523]
+- Updated dependencies [6c12523]
+- Updated dependencies [6c12523]
+- Updated dependencies [8ef8708]
+  - @bongsu/core@0.11.1
+  - @bongsu/api@0.11.1
+  - @bongsu/schema@0.5.6
+
 ## 0.6.3
 
 ### Patch Changes
