@@ -30,8 +30,8 @@ importers:
         specifier: 0.1.5
         version: 0.1.5
       '@nyt87/ui':
-        specifier: 0.3.3
-        version: 0.3.3
+        specifier: 0.3.4
+        version: 0.3.4
       lefthook:
         specifier: 2.2.4
         version: 2.2.4
@@ -197,8 +197,8 @@ importers:
         specifier: 0.1.5
         version: 0.1.5
       '@nyt87/ui':
-        specifier: 0.3.3
-        version: 0.3.3
+        specifier: 0.3.4
+        version: 0.3.4
       '@testing-library/dom':
         specifier: 10.4.2
         version: 10.4.2
@@ -277,8 +277,8 @@ importers:
         specifier: 0.1.5
         version: 0.1.5
       '@nyt87/ui':
-        specifier: 0.3.3
-        version: 0.3.3
+        specifier: 0.3.4
+        version: 0.3.4
       '@testing-library/dom':
         specifier: 10.4.2
         version: 10.4.2
@@ -1228,8 +1228,8 @@ packages:
   '@nyt87/tokens@0.1.5':
     resolution: {integrity: sha512-uegaHtkHlT1x9O6X00uL89JTSBxP1gdYoK+JDxEvrLZhcLVIS+u3RZNjIQKKy0Zh1XYS2B2ZQzx4tCM7XDO0CQ==}
 
-  '@nyt87/ui@0.3.3':
-    resolution: {integrity: sha512-4IAQYvDiVC9s73hd8b/ID74b/7dxCOOP43EFaKy8lZHEWb+tm5tVxNnuIO2RmktJ0EGRRdGkfh/3DoSspda+FA==}
+  '@nyt87/ui@0.3.4':
+    resolution: {integrity: sha512-CclNrnNL+IaG2hYD/sxUIDF1vo1fMS9v7QdIqU008BgjZP8tywMM+wDs+eoQXBT/pfVoSsl+o/sroWIcwB5A/A==}
 
   '@oxc-project/types@0.160.0':
     resolution: {integrity: sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA==}
@@ -3350,7 +3350,7 @@ snapshots:
 
   '@nyt87/tokens@0.1.5': {}
 
-  '@nyt87/ui@0.3.3':
+  '@nyt87/ui@0.3.4':
     dependencies:
       '@nyt87/tokens': 0.1.5
 

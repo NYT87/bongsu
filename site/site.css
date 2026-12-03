@@ -361,3 +361,14 @@ p {
   margin-top: 0;
   padding-bottom: env(safe-area-inset-bottom);
 }
+/* The link columns sit together on the right of the footer, not spread across it. */
+.ds-footer__links {
+  grid-template-columns: repeat(auto-fit, minmax(9rem, max-content));
+  justify-content: end;
+  column-gap: var(--space-7);
+}
+@media (max-width: 40rem) {
+  .ds-footer__links {
+    justify-content: start;
+  }
+}
