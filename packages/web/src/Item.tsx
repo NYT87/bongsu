@@ -34,6 +34,7 @@ import {
   zoneToday,
 } from "./common";
 import { FreeSlots, type Slot, slotsOf, TextsForm } from "./Drafts";
+import { guideUrl } from "./guides";
 import { t } from "./i18n";
 import { ResultsLine, ResultsView } from "./Metrics";
 import { YtSummary, ytTexts } from "./YtFields";
@@ -1060,7 +1061,7 @@ function UploadLine({ p, again }: { p: NonNullable<UploadProgress>; again?: bool
         {p.phase === "locked" && (
           <p className="small">
             {t("upload.lockedNote")}{" "}
-            <a href="/dashboard/docs/youtube" target="_blank" rel="noopener">
+            <a href={guideUrl("youtube")} target="_blank" rel="noopener noreferrer">
               {t("upload.guide")}
             </a>
             {again ? ` ${t("item.failedAgain")}` : ""}

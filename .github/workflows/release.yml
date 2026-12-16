@@ -2,8 +2,8 @@
 # - with pending changesets, opens or updates the "Version Packages" pull request (versions + each CHANGELOG.md);
 # - once that is merged, tags the new versions, creates their GitHub releases, publishes the packages that aren't
 #   private (the CLI, `bongsu`, on npm with provenance) and, when the product's version moved, pushes the Docker image
-#   to GHCR and, where the repository turns it on (vars.CLOUDFLARE_DEPLOY), deploys the Cloudflare Workers
-#   (site/docs/deploy-cloudflare.md, "Deploy every release with GitHub Actions").
+#   to GHCR, publishes the project site (pages.yml) and, where the repository turns it on (vars.CLOUDFLARE_DEPLOY),
+#   deploys the Cloudflare Workers (site/docs/deploy-cloudflare.md, "Deploy every release with GitHub Actions").
 name: Release
 
 on:
@@ -112,11 +112,24 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: BONGSU_COMMIT=${{ github.sha }}
+          build-args: |
+            BONGSU_COMMIT=${{ github.sha }}
+            SITE_URL=${{ vars.SITE_URL }}
           provenance: mode=max
           sbom: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # The landing page and the guides, at the released commit. Called, not `on: release`: what GITHUB_TOKEN creates
+  # doesn't start other workflows.
+  pages:
+    needs: release
+    if: needs.release.outputs.product == 'true'
+    uses: ./.github/workflows/pages.yml # checks out this run's commit, the release
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
 
   # The instance's Cloudflare Workers at the released commit, where the repository turns it on (the variable
   # CLOUDFLARE_DEPLOY = true) and its `production` environment holds the values: secrets, so a public repository's logs
@@ -144,6 +157,8 @@ jobs:
           node-version: 22
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+        env:
+          SITE_URL: ${{ vars.SITE_URL }} # a fork's own site; empty, the project's
       # the templates' placeholders replaced in both configs; one left over (a secret not set) stops the deploy
       - name: Write the wrangler configs
         working-directory: apps/cloudflare

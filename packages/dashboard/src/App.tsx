@@ -6,7 +6,7 @@ import { takeWorkspaceParam } from "@bongsu/web/workspace-link";
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { type FormEvent, type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
 import { APP_ONLY, ApiError, api, manages, NAVIGATED, STATE_STALE, switchWorkspace } from "./api";
-import { Guide, GuideLink } from "./docs";
+import { GuideLink, GuideMoved } from "./docs";
 import { Accounts } from "./pages/Accounts";
 import { AdminAudit, Audit } from "./pages/Audit";
 import { Connections } from "./pages/Connections";
@@ -175,8 +175,7 @@ export function App() {
     focusHeading();
   };
 
-  // The guides read the same signed in or not (the first visit's setup token points at one).
-  if (section === "docs") return <Guide name={location.pathname.split("/")[3] || "README"} />;
+  if (section === "docs") return <GuideMoved name={location.pathname.split("/")[3]} />;
   // An invite link, signed in or not: joining signs in as the person invited, in the workspace they join.
   if (section === "invite")
     return (

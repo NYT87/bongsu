@@ -828,6 +828,49 @@ describe("Videos: search, filters and order", () => {
   });
 });
 
+describe("the guides, on the project's site", () => {
+  const site = "https://nyt87.github.io/bongsu/docs/";
+  afterEach(() => vi.restoreAllMocks());
+
+  it("a guide's link opens its public page in a new tab", async () => {
+    fakeApi({
+      "GET state": () => ({ body: state() }),
+      "GET connections": {
+        body: {
+          connections: [],
+          appsReady: ["google"],
+          kinds: [
+            {
+              provider: "youtube",
+              kind: "oauth2",
+              label: "YouTube",
+              platform: "youtube",
+              app: "google",
+              docs: "site/docs/youtube.md",
+            },
+          ],
+        },
+      },
+    });
+    open("connections");
+    const link = await screen.findByRole("link", { name: "Setup guide" });
+    expect([link.getAttribute("href"), link.getAttribute("target")]).toEqual([`${site}youtube/`, "_blank"]);
+  });
+
+  it.each([
+    ["docs/youtube#quota", `${site}youtube/#quota`],
+    ["docs/README", site],
+    ["docs", site],
+    ["docs/%2F%2Fexample.com", site],
+  ])("an old link, /dashboard/%s, goes on to the public page", async (path, to) => {
+    fakeApi({ "GET state": () => ({ body: state() }) });
+    const replace = vi.spyOn(location, "replace").mockImplementation(() => {});
+    open(path);
+    expect((await screen.findByRole("link", { name: to })).getAttribute("href")).toBe(to);
+    expect(replace).toHaveBeenCalledWith(to);
+  });
+});
+
 describe("a link from the app (?w=)", () => {
   // the server's session: where the dashboard was last, until the switch moves it
   let current: string;

@@ -97,7 +97,7 @@ notifies, nothing is published.
 ## Docs
 
 The guides are at **[nyt87.github.io/bongsu/docs](https://nyt87.github.io/bongsu/docs/)** (and in
-[`site/docs/`](site/docs/)), and inside your own dashboard. A few to start with:
+[`site/docs/`](site/docs/)). A few to start with:
 
 - [What is Bongsu](site/docs/what-is-bongsu.md) and [how it works](site/docs/how-it-works.md)
 - Accounts: [Instagram](site/docs/instagram-graph.md) (or [through Composio](site/docs/instagram-composio.md)),

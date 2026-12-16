@@ -8,8 +8,6 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY packages packages
 COPY apps apps
-# the dashboard shows the guides, bundled from site/docs/*.md
-COPY site site
 RUN pnpm install --frozen-lockfile --ignore-scripts --filter "@bongsu/node..." --filter "@bongsu/web" --filter "@bongsu/dashboard" \
  && pnpm rebuild better-sqlite3 esbuild
 # The app's name and theme colour, and who runs the instance, are build inputs (site/docs/configuration.md, Branding).
@@ -17,6 +15,8 @@ ARG BONGSU_APP_NAME
 ARG BONGSU_THEME_COLOR
 ARG BONGSU_OPERATOR_NAME
 ARG BONGSU_OPERATOR_CONTACT
+# Where the app's links to the guides go: a fork's own site (empty: the project's).
+ARG SITE_URL
 # The commit the image is built from (no .git in the context): shown in Settings, for the app and the server.
 ARG BONGSU_COMMIT
 RUN pnpm --filter @bongsu/web build \

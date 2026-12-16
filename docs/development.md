@@ -130,6 +130,14 @@ landing page and the docs into `public/` (one `index.html` per page under `publi
 renderer in `scripts/docs-lib.mjs`. There is no build step beyond Node: preview with `npx serve public` or any static
 server.
 
+The site describes the released version and names it in its footer: `release.yml` publishes it when the product's version
+moves. To publish a correction before the next release, run the **Pages** workflow by hand from `main` with
+**Publish main as it is now** ticked; without it, the workflow publishes the latest release again.
+
+The app and the dashboard carry no copy of the guides, only links (`guideUrl` in `packages/web/src/guides.ts`,
+`GuideLink` in the dashboard), to the project's site or to `SITE_URL` at build time. `scripts/guide-links.test.mjs` checks that each has a
+page; `/dashboard/docs/<name>`, where they used to be, redirects there.
+
 ## Screenshots
 
 The screenshots in the public guides and the README come from a demo instance, not from a real account.
@@ -176,7 +184,8 @@ The repository releases with `.github/workflows/release.yml` (Changesets' GitHub
    itself, through trusted publishing (GitHub's OIDC token, no npm token stored; set on npmjs.com for `release.yml`)
    and with provenance; then `changeset git-tag` tags each new version and the action creates a GitHub release per
    tag. When the product's version moved (`@bongsu/core` and its fixed group), the Docker image from the
-   `Dockerfile` goes to `ghcr.io/<owner>/<repo>` as `<version>`, `<major>.<minor>` and `latest` (amd64 and arm64).
+   `Dockerfile` goes to `ghcr.io/<owner>/<repo>` as `<version>`, `<major>.<minor>` and `latest` (amd64 and arm64), and
+   the project site is published (`pages.yml`).
 
 Pull requests opened with `GITHUB_TOKEN` don't trigger other workflows, so CI doesn't run on the Version Packages pull
 request by itself: close and reopen it, or push to its branch. Each job has its own concurrency group: a Cloudflare deploy waiting for its
@@ -190,7 +199,7 @@ weekly updates for npm, the workflows' actions and the Docker base image.
 `pnpm build` and commitlint over the commits of every pull request and push, and the smoke test (`e2e`, its own job
 since it needs a browser); `pr-title.yml` lints the pull request
 title (again when it's edited) as the squashed commit's message, with its ` (#123)`; `release.yml` (above); `pages.yml`
-(the site on GitHub Pages); `mirror.yml` (main and the tags to the private GitLab backup, with the
+(the site on GitHub Pages, called by `release.yml` or run by hand); `mirror.yml` (main and the tags to the private GitLab backup, with the
 `GITLAB_DEPLOY_KEY` secret: an SSH deploy key with write access on the GitLab project). None of them deploys an instance.
 
 GitHub is the only source: `main` takes squash merges of pull requests, with the `check` and `commitlint` checks

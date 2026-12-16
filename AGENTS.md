@@ -16,10 +16,10 @@ videos and Shorts comments, posted on time after the owner approves them with a 
 | `apps/node` | The same app on Node (`src/main.ts`): the better-sqlite3 `Db` adapter, migrations, the every-minute timer, static files, the `local` media store and `smtp` mailer; bundled with esbuild for the `Dockerfile` |
 | `packages/schema` | The neutral schema (`src/migrations/`): every table once, with the SQL for each database generated from it (`pnpm --filter @bongsu/schema generate`); `docs/schema.md` is the readable version |
 | `migrations/` | Generated and historical SQL per database: `sqlite/` (D1 and Node; 0001–0009 hand-written, later ones generated), `postgres/` (generated) |
-| `site/docs/` | The public guides, built into the site and the dashboard (`nav.json` orders them) |
+| `site/docs/` | The public guides, built into the site (`nav.json` orders them); the app and the dashboard link to them there (`packages/web/src/guides.ts`) |
 | `docs/` | Internal documentation. Keep it current when behaviour changes |
 | `.trail/learnings/` | What earlier coding sessions worked out about this code (decisions, what was ruled out, what to watch out for), one Markdown file each, from [Trail-code](https://github.com/trailhq/Trail-Code). Read the ones about the code you're changing before exploring it. `trail` also answers "where is X and what calls it" (see Trail below) |
-| `site/` | The project's landing page: static HTML and CSS, no build step and no API calls. `scripts/build-site.sh` (`pnpm site`) assembles it with the brand files into `public/`; `.github/workflows/pages.yml` publishes it on GitHub Pages from `main` |
+| `site/` | The project's landing page: static HTML and CSS, no build step and no API calls. `scripts/build-site.sh` (`pnpm site`) assembles it with the brand files into `public/`; `.github/workflows/pages.yml` publishes it on GitHub Pages with each release |
 
 Dependencies point one way: `apps/*` → `api` → `core`. Packages import each other by path (`@bongsu/core/tick`).
 
