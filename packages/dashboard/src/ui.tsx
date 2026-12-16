@@ -162,19 +162,27 @@ export function Field({
   );
 }
 
-/** A secret shown once (an agent key, recovery codes): copy it, then Done; closing without copying asks first. */
+/** A secret shown once (an agent key, recovery codes): copy it, then Done; closing without copying asks first.
+ *  `popup` shows it in a dialog over the page. */
 export function SecretOnce({
   title,
   value,
   lines,
+  popup,
   onDone,
 }: {
   title: string;
   value?: string;
   lines?: string[];
+  popup?: boolean;
   onDone: () => void;
 }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
   const text = value ?? (lines ?? []).join("\n");
   const copy = async () => {
     await navigator.clipboard.writeText(text);
@@ -184,9 +192,8 @@ export function SecretOnce({
     if (!copied && !window.confirm("You haven't copied it. It won't be shown again: close anyway?")) return;
     onDone();
   };
-  return (
-    <div className="secret" role="region" aria-label={title}>
-      <h2>{title}</h2>
+  const secret = (
+    <>
       <p className="muted small">This won't be shown again: keep it somewhere safe.</p>
       {value && <code className="mono">{value}</code>}
       {lines && (
@@ -196,27 +203,63 @@ export function SecretOnce({
           ))}
         </div>
       )}
-      <div className="row">
-        <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={copy}>
-          {copied ? "Copied" : "Copy"}
-        </button>
-        {lines && (
-          <a
-            className="ds-btn ds-btn--secondary ds-btn--md"
-            download="bongsu-recovery-codes.txt"
-            href={`data:text/plain;charset=utf-8,${encodeURIComponent(text)}`}
-            onClick={() => setCopied(true)}
-          >
-            Download
-          </a>
-        )}
-        <button type="button" className="ds-btn ds-btn--primary ds-btn--md" onClick={done}>
-          Done
-        </button>
-        <span className="ds-sr-only" aria-live="polite">
-          {copied ? "Copied to the clipboard" : ""}
-        </span>
-      </div>
+    </>
+  );
+  const buttons = (
+    <>
+      <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={copy}>
+        {copied ? "Copied" : "Copy"}
+      </button>
+      {lines && (
+        <a
+          className="ds-btn ds-btn--secondary ds-btn--md"
+          download="bongsu-recovery-codes.txt"
+          href={`data:text/plain;charset=utf-8,${encodeURIComponent(text)}`}
+          onClick={() => setCopied(true)}
+        >
+          Download
+        </a>
+      )}
+      <button type="button" className="ds-btn ds-btn--primary ds-btn--md" onClick={done}>
+        Done
+      </button>
+      <span className="ds-sr-only" aria-live="polite">
+        {copied ? "Copied to the clipboard" : ""}
+      </span>
+    </>
+  );
+  if (popup)
+    return (
+      <dialog
+        ref={ref}
+        className="ds-modal ds-modal--sm"
+        aria-labelledby={titleId}
+        // Escape asks like Done. Stopped at the key: browsers let a second Escape past a cancelled `cancel` event.
+        onKeyDown={(e) => {
+          if (e.key !== "Escape") return;
+          e.preventDefault();
+          done();
+        }}
+        onCancel={(e) => {
+          e.preventDefault();
+          done();
+        }}
+        onClose={onDone}
+      >
+        <div className="ds-modal__panel">
+          <h2 className="ds-modal__title" id={titleId}>
+            {title}
+          </h2>
+          <div className="ds-modal__body secret-popup">{secret}</div>
+          <div className="ds-modal__foot">{buttons}</div>
+        </div>
+      </dialog>
+    );
+  return (
+    <div className="secret" role="region" aria-label={title}>
+      <h2>{title}</h2>
+      {secret}
+      <div className="row">{buttons}</div>
     </div>
   );
 }

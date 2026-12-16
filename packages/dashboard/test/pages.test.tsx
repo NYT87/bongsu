@@ -1723,3 +1723,37 @@ describe("Sign in", () => {
     expect(screen.getByRole("link", { name: "Terms" }).getAttribute("href")).toBe("/terms/");
   });
 });
+
+describe("Keys & tokens: the new secret opens in a popup", () => {
+  it.each([
+    ["Create a token", "Create the token", "CLI token for laptop", "demo-token"],
+    ["Create a key", "Create the key", "Key for laptop", "demo-key"],
+  ])("%s: shows it in a dialog that asks before closing uncopied", async (start, submit, title, secret) => {
+    fakeApi({
+      "GET state": () => ({ body: state() }),
+      "GET keys": { body: { scopes: ["read"], keys: [] } },
+      "GET tokens": { body: { rights: [], days: [90], tokens: [] } },
+      "POST tokens": { body: { token: "demo-token", name: "laptop" } },
+      "POST keys": { body: { key: "demo-key", name: "laptop" } },
+    });
+    const ask = vi.fn(() => false);
+    vi.stubGlobal("confirm", ask);
+    open("keys");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: start }));
+    await user.type(await screen.findByLabelText("Name"), "laptop");
+    await user.click(screen.getByRole("button", { name: submit }));
+    const dialog = await screen.findByRole("dialog", { name: title });
+    expect(within(dialog).getByText(secret)).toBeTruthy();
+    // neither Done nor Escape loses it before it's copied
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
+    await user.keyboard("{Escape}");
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(secret)).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Copy" }));
+    expect(await navigator.clipboard.readText()).toBe(secret);
+    await user.click(await within(dialog).findByRole("button", { name: "Done" }));
+    expect(ask).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(screen.queryByText(secret)).toBeNull());
+  });
+});

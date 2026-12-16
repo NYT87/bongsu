@@ -424,6 +424,11 @@ tr.muted td {
   display: block;
   margin-bottom: 12px;
 }
+/* the same in a dialog: the key on its own lines, whole */
+.secret-popup .mono {
+  display: block;
+  overflow-wrap: anywhere;
+}
 .codes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -71,16 +71,11 @@ function AgentKeys() {
       title="Keys & tokens"
       intro="Agent keys let agents and scripts plan with Bongsu (the agent API and MCP); they can't approve or resume. Your CLI tokens act as you."
     >
-      {made && (
-        <Card>
-          <SecretOnce title={`Key for ${made.name}`} value={made.key} onDone={() => setMade(null)} />
-        </Card>
-      )}
+      {made && <SecretOnce popup title={`Key for ${made.name}`} value={made.key} onDone={() => setMade(null)} />}
       <Card
         title="Agent keys"
         actions={
-          !creating &&
-          !made && (
+          !creating && (
             <button type="button" className="ds-btn ds-btn--primary ds-btn--md" onClick={() => setCreating(true)}>
               Create a key
             </button>
@@ -244,15 +239,12 @@ function CliTokens() {
   return (
     <>
       {made && (
-        <Card>
-          <SecretOnce title={`CLI token for ${made.name}`} value={made.token} onDone={() => setMade(null)} />
-        </Card>
+        <SecretOnce popup title={`CLI token for ${made.name}`} value={made.token} onDone={() => setMade(null)} />
       )}
       <Card
         title="Your CLI tokens"
         actions={
-          !creating &&
-          !made && (
+          !creating && (
             <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={() => setCreating(true)}>
               Create a token
             </button>
