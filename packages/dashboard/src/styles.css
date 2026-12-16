@@ -334,9 +334,6 @@ button.ws-token[aria-expanded="true"] {
   align-items: flex-end;
   margin-bottom: var(--space-5);
 }
-.videos-bar .ds-field {
-  margin: 0;
-}
 /* a stacked table hides its head from sight: its sort button can't take the focus there */
 @media (max-width: 640px) {
   .ds-table--stack .ds-table__sort {
@@ -356,6 +353,11 @@ button.ws-token[aria-expanded="true"] {
 .ds-field + .ds-choice,
 .ds-choice + .ds-field {
   margin-top: var(--space-4);
+}
+/* side by side, not stacked: they line up */
+.row > .ds-field,
+.ds-toolbar > .ds-field {
+  margin-top: 0;
 }
 .ds-choice {
   margin: var(--space-2) 0;
