@@ -88,6 +88,9 @@ In development mode, only Instagram accounts with a role on the app can be conne
 
    ![The Instagram app ID and app secret](assets/meta/9-app-id-secret.png)
 
+   If Instagram answers "Invalid platform app" when you connect, the Facebook app's id was saved: it's the one in the
+   Meta page's address and in the app list. Replace both the id and the secret with the Instagram ones.
+
 6. Dashboard → **Connections** → Instagram (Instagram Login) → **Connect**. Instagram asks you to log in with the
    account and allow the permissions, then sends you back to the dashboard with the account connected.
 
