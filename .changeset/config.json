@@ -4,6 +4,7 @@
   "access": "restricted",
   "changelog": "@changesets/cli/changelog",
   "commit": false,
+  "format": false,
   "fixed": [["@bongsu/core", "@bongsu/api", "@bongsu/web", "@bongsu/cloudflare", "@bongsu/dashboard"]],
   "linked": [],
   "ignore": [],
