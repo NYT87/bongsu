@@ -25,23 +25,22 @@ Both do the same things: Reels, photos, carousels, Stories, Trial Reels, comment
 1. Go to [developers.facebook.com/apps](https://developers.facebook.com/apps) and sign in. The first time, it asks you
    to register as a developer (accept the terms, confirm a phone or email).
 
-   <!-- screenshot: developers.facebook.com/apps, signed in: the My Apps list with the Create app button; blur the account name and photo and any other apps' names
-   ![Meta for Developers: the apps list with Create app](assets/meta/1-apps.png) -->
+   ![Meta for Developers: the apps list with Create app](assets/meta/1-apps.png)
 
 2. **Create app**.
    - **App details:** a name (e.g. "Bongsu for <you>"; it can't contain "Instagram" or "IG"), your contact email.
-   - **Use cases:** pick **Manage messaging & content on Instagram**.
+   - **Use cases:** under **Content management**, pick **Manage messaging & content on Instagram** (it isn't in
+     the **Featured** list the page opens on).
    - **Business:** "I don't want to connect a business portfolio yet" is fine.
    - Finish and open the app's dashboard.
 
-   <!-- screenshot: the Create app flow on the Use cases step with Manage messaging & content on Instagram selected; blur the contact email
-   ![Create app: the use case Manage messaging & content on Instagram](assets/meta/2-create-app.png) -->
+   ![Create app: the use case Manage messaging & content on Instagram](assets/meta/2-create-app.png)
 
-3. The app stays in **Development** mode. That's all Bongsu needs for accounts you own or manage: App Review and
+3. The app stays in **Development** mode: the app list says "In development", and the menu shows **Unpublished** next to
+   **Publish**. Leave it so. That's all Bongsu needs for accounts you own or manage: App Review and
    "Live" mode are only for apps other people log in to.
 
-   <!-- screenshot: the new app's dashboard with the Development mode switch at the top; blur the app id and the app name if it's personal
-   ![The app's dashboard in Development mode](assets/meta/3-development-mode.png) -->
+   ![The app's dashboard: Unpublished, so in development mode](assets/meta/3-development-mode.png)
 
 ## 2. Give the Instagram account a role on the app
 
@@ -49,47 +48,48 @@ In development mode, only Instagram accounts with a role on the app can be conne
 
 1. App dashboard → **App roles** → **Roles** → **Add people** → **Instagram Tester**, and enter the Instagram username.
 
-   <!-- screenshot: App roles → Roles → Add people dialog with Instagram Tester chosen and demo_travel typed as the username; blur the other people listed
-   ![App roles: adding an Instagram Tester](assets/meta/4-instagram-tester.png) -->
+   ![App roles: adding an Instagram Tester](assets/meta/4-instagram-tester.png)
 
 2. Accept it from Instagram: on the web, [instagram.com/accounts/manage_access](https://www.instagram.com/accounts/manage_access/)
-   → **Tester invites** → Accept (in the app: Settings → Website permissions → Apps and websites → Tester invites).
+   → **Tester invites** → Accept (in the app: Settings → Website permissions → Apps and websites → Tester invites). The **Tester invites** tab
+   is missing on an account that was never invited: check that you're signed in with the one you added.
 
-   <!-- screenshot: instagram.com/accounts/manage_access, Tester invites tab, with the app's invite and its Accept button; blur the Instagram username and photo
-   ![Instagram: accepting the tester invite](assets/meta/5-tester-invite.png) -->
+   ![Instagram: accepting the tester invite](assets/meta/5-tester-invite.png)
 
 (Some dashboards skip this and let you add the account directly in the next step; if "Add account" works, go on.)
 
 ## 3. Connect from the dashboard
 
 1. App dashboard → **Use cases** → **Manage messaging & content on Instagram** → **Customize** → **API setup with
-   Instagram login** (not "with Facebook login").
+   Instagram login**. The page opens on "API setup with Unified login", which needs a business portfolio; don't use that
+   one or "with Facebook login". Meta calls the Instagram login setup legacy (new features go to Unified login), but it
+   still works, and it's the one Bongsu uses.
 
-   <!-- screenshot: Use cases → Manage messaging & content on Instagram → Customize, the API setup with Instagram login page showing its numbered steps; blur the app id
-   ![Use cases: API setup with Instagram login](assets/meta/6-api-setup.png) -->
+   ![Use cases: API setup with Instagram login](assets/meta/6-api-setup.png)
 
 2. Check that the permissions include **instagram_business_basic**, **instagram_business_content_publish**,
    **instagram_business_manage_comments** and **instagram_business_manage_insights** (add any that's missing under
-   Permissions).
+   **Permissions and features**; the page's own **Add all required permissions** leaves out two of them and adds one for
+   messages that Bongsu doesn't use).
 
-   <!-- screenshot: the Permissions list of the same use case with the four instagram_business_* permissions marked Ready for testing; nothing to blur
-   ![The four instagram_business permissions](assets/meta/7-permissions.png) -->
+   ![The four instagram_business permissions](assets/meta/7-permissions.png)
 
 3. In Bongsu's admin dashboard, open **OAuth apps**: the Meta app card shows the redirect URL to register,
    `<PUBLIC_URL>/admin-api/connect/instagram/callback`. Copy it.
-4. Back on the Meta page, **Set up Instagram business login** (step 3 of that page) → **Business login settings** →
+4. Back on the Meta page, **Set up Instagram business login** (step 4 of that page; **See more** opens it) → **Business login settings** →
    **OAuth redirect URIs**: paste the URL, **Save**. It must match exactly (`https`, no trailing slash).
 
-   <!-- screenshot: Set up Instagram business login → Business login settings dialog with https://bongsu.example.com/admin-api/connect/instagram/callback in OAuth redirect URIs (type that demo URL in, not your own)
-   ![Business login settings: the OAuth redirect URI](assets/meta/8-redirect-uri.png) -->
+   ![Business login settings: the OAuth redirect URI](assets/meta/8-redirect-uri.png)
 
 5. The same page shows the **Instagram app ID** and **Instagram app secret** (not the Facebook app's id and secret on
    Settings → Basic). Paste both into the Meta app card in the dashboard and **Save**: the secret is stored encrypted
-   (the Worker needs `ENCRYPTION_KEY`: any long random string, `openssl rand -base64 32`, set once per instance with
-   `pnpm exec wrangler secret put ENCRYPTION_KEY`).
+   with the instance's `ENCRYPTION_KEY`, set when you deployed ([Configuration](configuration.md#secrets)). Don't set it
+   again: a new key makes everything already encrypted unreadable.
 
-   <!-- screenshot: the API setup page's Instagram app ID and Instagram app secret fields, the secret hidden; blur the app id
-   ![The Instagram app ID and app secret](assets/meta/9-app-id-secret.png) -->
+   ![The Instagram app ID and app secret](assets/meta/9-app-id-secret.png)
+
+   If Instagram answers "Invalid platform app" when you connect, the Facebook app's id was saved: it's the one in the
+   Meta page's address and in the app list. Replace both the id and the secret with the Instagram ones.
 
 6. Dashboard → **Connections** → Instagram (Instagram Login) → **Connect**. Instagram asks you to log in with the
    account and allow the permissions, then sends you back to the dashboard with the account connected.
@@ -104,11 +104,10 @@ makes a new one if it's ever refused.
 
 When the redirect can't be set up (a local instance without a tunnel, say), generate a token on the Meta page instead:
 
-1. **Generate access tokens** → **Add account** → log in.
+1. **Generate access tokens** (step 2 of that page; **See more** opens it) → **Add account** → log in.
 2. **Generate token** next to the account (a long-lived token, valid 60 days).
 
-   <!-- screenshot: API setup with Instagram login → Generate access tokens, one account added with its Generate token button; blur the username, photo and user id, and never capture a token
-   ![Generate access tokens: an added account with Generate token](assets/meta/10-generate-token.png) -->
+   ![Generate access tokens: an added account with Generate token](assets/meta/10-generate-token.png)
 
 3. Dashboard → Connections → Instagram (Instagram Login) → **Paste a token**.
 
