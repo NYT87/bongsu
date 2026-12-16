@@ -1,5 +1,16 @@
 # @bongsu/api
 
+## 0.11.2
+
+### Patch Changes
+
+- c8b5e26: The app's Accounts card shows each connection with its platform's icon, and connects a new account from one icon per platform. Platforms the instance hasn't set up are no longer mentioned there.
+- 9d545c0: Accounts are removed in one place, the dashboard's Accounts page, and their connection goes with them (and Bongsu's access) unless another account uses it. Connections only shows what is connected, with a link to each account, and an account without a connection reads **Not connected** and leaves the app's Stats when it has no history.
+- 33c75f4: YouTube videos older than a channel's 50 latest are no longer missing: the calendar reads an older month when you open it, the dashboard's Videos page has **Load older**, and the stats follow every video for its 90 days.
+- Updated dependencies [9d545c0]
+- Updated dependencies [33c75f4]
+  - @bongsu/core@0.11.2
+
 ## 0.11.1
 
 ### Patch Changes

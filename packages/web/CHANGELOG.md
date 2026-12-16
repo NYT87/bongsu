@@ -1,5 +1,22 @@
 # @bongsu/web
 
+## 0.11.2
+
+### Patch Changes
+
+- c8b5e26: The app's Accounts card shows each connection with its platform's icon, and connects a new account from one icon per platform. Platforms the instance hasn't set up are no longer mentioned there.
+- 69412f7: Hovering over a chart with a mouse shows the point's date and values beside it. A chart's Total view fits its
+  values instead of starting from zero, so small changes show.
+- c8b5e26: Going from the app to the dashboard keeps the workspace you have open, instead of the one the dashboard was last in.
+- 21ba7a2: The guides are only on the public site (https://nyt87.github.io/bongsu/docs/), published with each release: the app and the dashboard link there instead of carrying their own copy, so reading them needs internet access. Links to `/dashboard/docs/…` redirect to the same page. A fork with its own site sets `SITE_URL` when it builds.
+- 9d545c0: Accounts are removed in one place, the dashboard's Accounts page, and their connection goes with them (and Bongsu's access) unless another account uses it. Connections only shows what is connected, with a link to each account, and an account without a connection reads **Not connected** and leaves the app's Stats when it has no history.
+- c8b5e26: The app's Settings no longer has the Workspace dashboard card: on a wide screen the link is in the side menu.
+- c8b5e26: The app's workspace picker marks the current workspace with its green border only, without a check icon, and its focus ring is no longer cut off at the corners.
+- c8b5e26: In the app's Settings, the save buttons of the You card are icons to the right of their fields.
+- Updated dependencies [9d545c0]
+- Updated dependencies [33c75f4]
+  - @bongsu/core@0.11.2
+
 ## 0.11.1
 
 ### Patch Changes

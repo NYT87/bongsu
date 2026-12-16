@@ -1,5 +1,12 @@
 # @bongsu/core
 
+## 0.11.2
+
+### Patch Changes
+
+- 9d545c0: Accounts are removed in one place, the dashboard's Accounts page, and their connection goes with them (and Bongsu's access) unless another account uses it. Connections only shows what is connected, with a link to each account, and an account without a connection reads **Not connected** and leaves the app's Stats when it has no history.
+- 33c75f4: YouTube videos older than a channel's 50 latest are no longer missing: the calendar reads an older month when you open it, the dashboard's Videos page has **Load older**, and the stats follow every video for its 90 days.
+
 ## 0.11.1
 
 ### Patch Changes
