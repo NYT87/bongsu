@@ -13,8 +13,8 @@
   },
   "dependencies": {
     "@bongsu/core": "workspace:*",
-    "@simplewebauthn/server": "14.1.0",
-    "hono": "4.13.23"
+    "@simplewebauthn/server": "14.2.0",
+    "hono": "4.13.24"
   },
   "devDependencies": {
     "typescript": "7.0.2"
