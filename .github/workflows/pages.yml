@@ -1,20 +1,17 @@
 # The project site (site/: the landing page and the guides) on GitHub Pages: static files, separate from the Workers;
 # nothing on it calls the API. It describes the released version, so release.yml calls this when the product's version
-# moves. Run by hand, it publishes the latest release again, or the ref given (main, for a correction that can't wait).
+# moves. Run by hand, it publishes the latest release again, or main as it is (a correction that can't wait). Never
+# another ref: the build runs its code with access to main's cache.
 name: Pages
 
 on:
   workflow_call:
-    inputs:
-      ref:
-        type: string
-        required: true
   workflow_dispatch:
     inputs:
-      ref:
-        description: The branch, tag or commit to publish (empty, the latest release)
-        type: string
-        default: ""
+      unreleased:
+        description: Publish main as it is now, not the latest release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,9 +26,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           fetch-depth: 0 # the whole history: the changelog page is built from the release commits
-      - if: inputs.ref == ''
+      - if: github.event_name == 'workflow_dispatch' && !inputs.unreleased
         run: git checkout --detach "$(git tag -l '@bongsu/core@*' --sort=-v:refname | head -n 1)"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:

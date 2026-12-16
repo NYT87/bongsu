@@ -30,5 +30,5 @@ In the code: `packages/web/src/guides.ts`, `SITE_URL` at build time, `.github/wo
 Publishing on GitHub's "release" event: releases made with the workflow's own token don't start other workflows.
 
 ## Watch out
-- A guide corrected on main is public only after the next release, or after running the Pages workflow by hand with `main` as the ref.
+- A guide corrected on main is public only after the next release, or after running the Pages workflow by hand with "Publish main as it is now" ticked. It takes no free ref: CodeQL flags building any ref with access to main's cache.
 - A link to a guide that doesn't exist no longer fails the build: `scripts/guide-links.test.mjs` is what catches it.

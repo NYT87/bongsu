@@ -125,9 +125,7 @@ jobs:
   pages:
     needs: release
     if: needs.release.outputs.product == 'true'
-    uses: ./.github/workflows/pages.yml
-    with:
-      ref: ${{ github.sha }}
+    uses: ./.github/workflows/pages.yml # checks out this run's commit, the release
     permissions:
       contents: read
       pages: write

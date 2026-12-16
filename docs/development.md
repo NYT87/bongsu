@@ -131,8 +131,8 @@ renderer in `scripts/docs-lib.mjs`. There is no build step beyond Node: preview 
 server.
 
 The site describes the released version and names it in its footer: `release.yml` publishes it when the product's version
-moves. To publish a correction before the next release, run the **Pages** workflow by hand with `main` as the ref; run
-without a ref, it publishes the latest release again.
+moves. To publish a correction before the next release, run the **Pages** workflow by hand from `main` with
+**Publish main as it is now** ticked; without it, the workflow publishes the latest release again.
 
 The app and the dashboard carry no copy of the guides, only links (`guideUrl` in `packages/web/src/guides.ts`,
 `GuideLink` in the dashboard), to the project's site or to `SITE_URL` at build time. `scripts/guide-links.test.mjs` checks that each has a
