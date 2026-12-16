@@ -13,6 +13,7 @@ services:
         BONGSU_THEME_COLOR: ${BONGSU_THEME_COLOR:-}
         BONGSU_OPERATOR_NAME: ${BONGSU_OPERATOR_NAME:-}
         BONGSU_OPERATOR_CONTACT: ${BONGSU_OPERATOR_CONTACT:-}
+        SITE_URL: ${SITE_URL:-}
         BONGSU_COMMIT: ${BONGSU_COMMIT:-}
     # bongsu:local is built from this checkout; BONGSU_IMAGE=ghcr.io/nyt87/bongsu:<version> uses a published release
     # instead (`docker compose pull bongsu`, then `up -d` without --build)

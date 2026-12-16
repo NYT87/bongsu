@@ -177,9 +177,6 @@ importers:
       '@simplewebauthn/browser':
         specifier: 14.2.0
         version: 14.2.0
-      marked:
-        specifier: 18.4.1
-        version: 18.4.1
       qrcode-generator:
         specifier: 2.0.4
         version: 2.0.4

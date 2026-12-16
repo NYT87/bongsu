@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { brand, htmlFor, manifestFor } from "./brand";
 import { iconProblems } from "./icons";
+import { siteUrl } from "./site-url";
 import { version } from "./version";
 
 // dist/version.json: the deployed version, which an installed PWA compares with its own (version.ts)
@@ -51,7 +52,11 @@ const iconCheck: Plugin = {
 const api = process.env.BONGSU_API ?? "http://localhost:8787";
 export default defineConfig({
   plugins: [react(), versionFile, brandFiles, iconCheck],
-  define: { __APP_VERSION__: JSON.stringify(version), __APP_BRAND__: JSON.stringify(appBrand) },
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+    __APP_BRAND__: JSON.stringify(appBrand),
+    __SITE_URL__: JSON.stringify(siteUrl(process.env)),
+  },
   // privacy/index.html and terms/index.html: the instance's privacy policy and terms of service (<PUBLIC_URL>/privacy/,
   // /terms/: the links Google's consent screen asks for), built beside the app so they take its name and colour too
   build: {

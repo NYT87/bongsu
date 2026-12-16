@@ -4,8 +4,7 @@
 **/data
 .git
 .changeset
-site/*
-!site/docs
+site
 public
 scripts
 .env

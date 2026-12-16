@@ -1,11 +1,20 @@
-# The project site (site/) on GitHub Pages from main: static files, separate from the Workers; nothing on it calls
-# the API.
+# The project site (site/: the landing page and the guides) on GitHub Pages: static files, separate from the Workers;
+# nothing on it calls the API. It describes the released version, so release.yml calls this when the product's version
+# moves. Run by hand, it publishes the latest release again, or the ref given (main, for a correction that can't wait).
 name: Pages
 
 on:
-  push:
-    branches: [main]
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
   workflow_dispatch:
+    inputs:
+      ref:
+        description: The branch, tag or commit to publish (empty, the latest release)
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -20,7 +29,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           fetch-depth: 0 # the whole history: the changelog page is built from the release commits
+      - if: inputs.ref == ''
+        run: git checkout --detach "$(git tag -l '@bongsu/core@*' --sort=-v:refname | head -n 1)"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           cache: true
@@ -29,6 +41,8 @@ jobs:
           node-version: 22
       - run: pnpm install --frozen-lockfile
       - run: sh scripts/build-site.sh public
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "isolatedModules": true
   },
-  "include": ["src", "test", "brand.ts", "icons.ts"]
+  "include": ["src", "test", "brand.ts", "icons.ts", "site-url.ts"]
 }

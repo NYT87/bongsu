@@ -36,6 +36,7 @@
   "exports": {
     "./tokens.css": "./src/tokens.css",
     "./theme": "./src/theme.ts",
+    "./guides": "./src/guides.ts",
     "./workspace-link": "./src/workspace-link.ts",
     "./yt-categories": "./src/yt-categories.ts"
   }

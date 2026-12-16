@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 import { api, HttpError, type QueueItem, type YouTubeSettings, type YouTubeTexts } from "./api";
+import { guideUrl } from "./guides";
 import { dateLocale, t } from "./i18n";
 
 export type Me = {
@@ -427,11 +428,11 @@ export function SetupNote() {
         </p>
         <p className="small">
           <a href={dashboardHref(me, "start")}>{t("setup.start")}</a> · {t("setup.guides")}{" "}
-          <a href="/dashboard/docs/instagram-graph" target="_blank" rel="noopener">
+          <a href={guideUrl("instagram-graph")} target="_blank" rel="noopener noreferrer">
             Instagram
           </a>
           ,{" "}
-          <a href="/dashboard/docs/youtube" target="_blank" rel="noopener">
+          <a href={guideUrl("youtube")} target="_blank" rel="noopener noreferrer">
             YouTube
           </a>
         </p>

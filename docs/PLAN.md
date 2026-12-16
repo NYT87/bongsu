@@ -74,7 +74,7 @@ bongsu/
     node/          @hono/node-server, SQLite adapter (better-sqlite3), node-cron, Dockerfile, docker-compose.yml
   schema/          the neutral schema (tables.ts) and its migration steps: the one source for every database (2.9)
   migrations/      generated SQL per dialect: sqlite/ (D1, SQLite, Turso) and postgres/; never edited by hand
-  site/docs/       the public guides (built into the site and the dashboard)
+  site/docs/       the public guides (built into the site)
   docs/            the internal documentation (the README stays short and links here)
   examples/        example config, a sample repo importer script (copying texts from a content repository)
 ```
