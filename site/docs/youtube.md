@@ -196,7 +196,10 @@ one a week until day 90, then none, and videos due in the same run share a call:
 uploads adds a few dozen units a day at most. To know which videos to sample, the series also refreshes each
 channel's list of uploads once it is an hour old: 3 units a refresh (the channel, its uploads playlist, the videos'
 details), at most two channels per cron run. That is roughly 72 units a day per channel in the worst case, plus the
-statistics calls.
+statistics calls. Only the 50 latest videos are read each time; older ones are kept from
+earlier reads. Going further back, to the 90 days the series needs or to an older month you open in the calendar, costs
+2 units per 50 videos, once. The calendar reads the details of older videos again at most once a day, when you look at
+them: 1 unit per 50.
 
 The subscribers a video brought come from the **YouTube Analytics API**, which has its own quota, separate from the
 Data API's: one `reports.query` per channel per cron run for the videos due a sample (one more for every 50 beyond

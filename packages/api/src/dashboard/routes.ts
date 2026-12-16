@@ -13,7 +13,6 @@ import {
   youtubeAccounts,
 } from "@bongsu/core/accounts";
 import { auditDetail, noEmail } from "@bongsu/core/audit-safe";
-import { channelUploads } from "@bongsu/core/calendar";
 import { ReleaseError } from "@bongsu/core/clients/youtube";
 import {
   type ConnectBack,
@@ -95,6 +94,7 @@ import { connectSpecs, providerRegistration } from "@bongsu/core/providers/index
 import { moveRelease, releaseStatus } from "@bongsu/core/release";
 import { isInstanceAdmin, isRole } from "@bongsu/core/roles";
 import { type RunName, type Schedule, schedulesOff, upkeepDue, upkeepSharesWith } from "@bongsu/core/schedules";
+import { channelUploads, extendUploads, hasOlder } from "@bongsu/core/uploads";
 import {
   callerZone,
   checkName,
@@ -1577,7 +1577,8 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
       }
     }),
   );
-  // ---- YouTube videos: each channel's uploads, and moving a scheduled one's release date
+  // ---- YouTube videos: each channel's uploads (?older=<account> reads 100 older ones of that channel first), and
+  // moving a scheduled one's release date
   app.get(
     "/admin-api/videos",
     wrap(async (c) => {
@@ -1588,7 +1589,15 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
       for (const ch of await youtubeAccounts(c.env.DB, ws(c))) {
         const name = ch.displayName ?? ch.handle;
         try {
-          const videos = (await channelUploads(c.env, fetcher, ch, refresh)).map((u) => {
+          let uploads = await channelUploads(c.env, fetcher, ch, refresh);
+          if (c.req.query("older") === ch.id) {
+            try {
+              uploads = (await extendUploads(c.env, fetcher, ch, { pages: 2, calls: 24 })).items;
+            } catch (e) {
+              warnings.push(`YouTube ${name}: older videos weren't read: ${(e as Error).message}`);
+            }
+          }
+          const videos = uploads.map((u) => {
             const at = u.when ? Math.floor(Date.parse(u.when) / 1000) : null;
             return {
               id: u.id,
@@ -1602,9 +1611,9 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
             };
           });
           videos.sort((a, b) => (b.when_at ?? "").localeCompare(a.when_at ?? ""));
-          channels.push({ id: ch.id, name, videos });
+          channels.push({ id: ch.id, name, videos, older: await hasOlder(c.env, ch) });
         } catch (e) {
-          channels.push({ id: ch.id, name, videos: [] });
+          channels.push({ id: ch.id, name, videos: [], older: false });
           warnings.push(`YouTube ${name}: ${(e as Error).message}`);
         }
       }

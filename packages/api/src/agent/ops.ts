@@ -4,7 +4,6 @@
 
 import { findAccount, listAccounts, trialCapable, trialDefaultOn, youtubeAccounts } from "@bongsu/core/accounts";
 import { auditDetail, noEmail } from "@bongsu/core/audit-safe";
-import { channelUploads } from "@bongsu/core/calendar";
 import { ReleaseError } from "@bongsu/core/clients/youtube";
 import { METRICS_DENSE_S, METRICS_MAX_POINTS } from "@bongsu/core/constants";
 import {
@@ -53,6 +52,7 @@ import {
 import { youtubeAnalytics } from "@bongsu/core/providers/youtube";
 import { moveRelease, releaseStatus } from "@bongsu/core/release";
 import { jsonList } from "@bongsu/core/sql";
+import { channelUploads } from "@bongsu/core/uploads";
 import { callerZone, memberName, memberNames, workspaceSettings } from "@bongsu/core/workspaces";
 import { bongsuVideos } from "@bongsu/core/youtube-videos";
 import type { Caller } from "./auth";
@@ -1586,7 +1586,7 @@ type IngestTarget = { account: string; platform: string; mediaId: string };
 
 /** Where each post key's samples go: plan keys that went out and their trial: copies in one query each (any number
  *  of keys: one JSON parameter), video: ids from the workspace channels' upload lists, each channel refreshed at most
- *  once however many ids are unknown (only a channel's 50 latest uploads are listed). */
+ *  once however many ids are unknown (only the uploads read so far: at least a channel's 50 latest). */
 async function ingestTargets(c: OpCtx, keys: string[]): Promise<Map<string, IngestTarget>> {
   const ws = c.caller.workspaceId;
   const out = new Map<string, IngestTarget>();
@@ -1628,7 +1628,7 @@ async function ingestTargets(c: OpCtx, keys: string[]): Promise<Map<string, Inge
 
 /**
  * ingest_metrics: samples collected outside Bongsu, into the same series the sampler fills. Posts by key (a plan key
- * of the workspace that went out, its trial: copy, or video:<id> of a workspace channel's 50 latest uploads),
+ * of the workspace that went out, its trial: copy, or video:<id> of a workspace channel's uploads read so far),
  * accounts by id; `at` ISO 8601 with a zone and at least an hour ago. Every row is checked first: one bad row answers
  * 400 naming each problem and writes nothing. A sample already there (same key or account and time) is skipped, so an
  * upload can be sent again. Any number of keys costs a fixed number of queries (JSON list parameters, multi-row

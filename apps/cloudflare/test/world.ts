@@ -136,7 +136,7 @@ export class World {
   ytPrivacy = new Map<string, string>();
   /** Times each media id's Graph insights (and each video's statistics) were read: the counts grow per read. */
   insightReads = new Map<string, number>();
-  /** `playlistItems.list` calls: one per refresh of a channel's uploads list. */
+  /** `playlistItems.list` calls: one per refresh of a channel's uploads list, and one per page of older ones. */
   ytListCalls = 0;
   /** `videos.list?part=statistics` calls, each with the ids asked. */
   ytStatCalls: string[][] = [];
@@ -649,20 +649,31 @@ export class World {
     }
     if (url.hostname === "www.googleapis.com" && url.pathname === "/youtube/v3/playlistItems") {
       this.ytListCalls++;
-      return json({ items: this.ytUploads.map((u) => ({ contentDetails: { videoId: u.id } })) });
+      // the token is a position in the list, as YouTube's are: an upload made meanwhile shifts what it points at
+      const from = Number(url.searchParams.get("pageToken") ?? 0);
+      if (Number.isNaN(from)) return json({ error: { message: "invalidPageToken" } }, 400);
+      const to = from + Number(url.searchParams.get("maxResults") ?? 5);
+      return json({
+        items: this.ytUploads.slice(from, to).map((u) => ({ contentDetails: { videoId: u.id } })),
+        ...(to < this.ytUploads.length ? { nextPageToken: String(to) } : {}),
+      });
     }
     if (
       url.hostname === "www.googleapis.com" &&
       url.pathname === "/youtube/v3/videos" &&
       (url.searchParams.get("part") ?? "").includes("snippet")
     ) {
+      const ids = (url.searchParams.get("id") ?? "").split(",");
+      if (ids.length > 50) return json({ error: { message: "invalidFilters" } }, 400);
       return json({
-        items: this.ytUploads.map((u) => ({
-          id: u.id,
-          snippet: { title: u.title, publishedAt: u.publishedAt },
-          status: { privacyStatus: u.privacy, ...(u.publishAt ? { publishAt: u.publishAt } : {}) },
-          contentDetails: { duration: u.duration },
-        })),
+        items: this.ytUploads
+          .filter((u) => ids.includes(u.id))
+          .map((u) => ({
+            id: u.id,
+            snippet: { title: u.title, publishedAt: u.publishedAt },
+            status: { privacyStatus: u.privacy, ...(u.publishAt ? { publishAt: u.publishAt } : {}) },
+            contentDetails: { duration: u.duration },
+          })),
       });
     }
     if (
