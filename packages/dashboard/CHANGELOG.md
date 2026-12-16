@@ -1,5 +1,21 @@
 # @bongsu/dashboard
 
+## 0.11.2
+
+### Patch Changes
+
+- c8b5e26: The Accounts page shows a card per account instead of a cramped table: what it publishes, its connection, and only the settings its platform has (Trial Reels and caption checks for Instagram, the new videos' defaults for YouTube).
+- c8b5e26: Going from the app to the dashboard keeps the workspace you have open, instead of the one the dashboard was last in.
+- c8b5e26: The Members page says when a workspace has no members yet, next to the Invite someone button, instead of showing an empty table.
+- a772426: A new CLI token, agent key or invite link opens in a popup with a Copy button, and stays until you close it.
+- 21ba7a2: The guides are only on the public site (https://nyt87.github.io/bongsu/docs/), published with each release: the app and the dashboard link there instead of carrying their own copy, so reading them needs internet access. Links to `/dashboard/docs/…` redirect to the same page. A fork with its own site sets `SITE_URL` when it builds.
+- 9d545c0: Accounts are removed in one place, the dashboard's Accounts page, and their connection goes with them (and Bongsu's access) unless another account uses it. Connections only shows what is connected, with a link to each account, and an account without a connection reads **Not connected** and leaves the app's Stats when it has no history.
+- c8b5e26: The Content page's Show, Account and Platform selectors line up.
+- c8b5e26: The Videos page can be searched by title, filtered by kind and state, and sorted by its date, now called Published. Check YouTube now no longer touches the list under it.
+- c8b5e26: The sidebar's workspace menu opens over the page instead of being cut off at the sidebar's edge, and no longer adds a horizontal scrollbar there.
+- c8b5e26: A YouTube channel's default category is picked by name on the Accounts page (People & Blogs, Travel & Events…), as in the app, instead of typed as YouTube's number.
+- 33c75f4: YouTube videos older than a channel's 50 latest are no longer missing: the calendar reads an older month when you open it, the dashboard's Videos page has **Load older**, and the stats follow every video for its 90 days.
+
 ## 0.11.1
 
 No changes in this release.
