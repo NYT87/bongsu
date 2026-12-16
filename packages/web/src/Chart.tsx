@@ -51,10 +51,11 @@ export function dayTicks(from: number, to: number, tz: string, max = 6): number[
 }
 
 /** A step of 1, 2 or 5 × 10ⁿ (at least 1: these are counts) that splits [min, max] into about three parts, and the
- *  ticks it gives, from zero or below. */
-export function valueTicks(min: number, max: number): number[] {
-  const lo = Math.min(0, min);
-  const hi = Math.max(max, lo + 1);
+ *  ticks it gives: from zero or below, or (`fit`) from just under the lowest value, so a big count's small changes
+ *  show. A flat line gets room on both sides. */
+export function valueTicks(min: number, max: number, fit = false): number[] {
+  const lo = !fit ? Math.min(0, min) : min === max ? Math.max(0, min - 1) : min;
+  const hi = Math.max(max, min === max && fit ? max + 1 : lo + 1);
   const rough = (hi - lo) / 3;
   const pow = 10 ** Math.floor(Math.log10(rough));
   const step = Math.max(1, ([1, 2, 5, 10].find((m) => m * pow >= rough) ?? 10) * pow);
@@ -67,6 +68,12 @@ export function axisNumber(v: number): string {
   return Math.abs(v) >= 10000
     ? new Intl.NumberFormat(dateLocale(), { notation: "compact", maximumFractionDigits: 1 }).format(v)
     : new Intl.NumberFormat(dateLocale()).format(v);
+}
+
+/** The labels of an axis' ticks: compact, or in full when two would read the same ("12.3K" for 12,320 and 12,340). */
+export function axisLabels(ticks: number[]): string[] {
+  const short = ticks.map(axisNumber);
+  return new Set(short).size === ticks.length ? short : ticks.map((v) => new Intl.NumberFormat(dateLocale()).format(v));
 }
 
 /** The runs of non-null points: a null breaks the line. */
@@ -173,12 +180,14 @@ export function LineChart({
   const [width, setWidth] = useState(340);
   const [chosen, setChosen] = useState<number | null>(null); // index into `times`; null = the latest
   const [spoken, setSpoken] = useState<number | null>(null); // the pick last chosen by key or tap: what is announced
+  const [hover, setHover] = useState<number | null>(null); // the point under the mouse: shown while it's there
   // A new series (another metric, Total or Daily) starts again from the latest point.
   const [shown, setShown] = useState(series);
   if (shown !== series) {
     setShown(series);
     setChosen(null);
     setSpoken(null);
+    setHover(null);
   }
 
   const empty = !series.some((s) => s.points.length);
@@ -201,14 +210,21 @@ export function LineChart({
     const values = series.flatMap((s) => s.points.flatMap((p) => (p.value === null ? [] : [p.value])));
     const x0 = times[0] ?? 0;
     const x1 = times.length > 1 ? times[times.length - 1] : x0 + 86400;
-    const yt = valueTicks(values.length ? Math.min(...values) : 0, values.length ? Math.max(...values) : 0);
-    return { times, x0, x1, yt, runs: series.map((s) => runs(s.points)) };
-  }, [series]);
-  const { times, x0, x1, yt } = data;
+    // a day's change is read against zero; a running total against its own range
+    const yt = valueTicks(
+      values.length ? Math.min(...values) : 0,
+      values.length ? Math.max(...values) : 0,
+      mode === "total",
+    );
+    const yLabels = axisLabels(yt);
+    const left = Math.max(PAD.left, Math.max(...yLabels.map((l) => l.length)) * 7 + 8); // a digit is about 7px wide
+    return { times, x0, x1, yt, yLabels, left, runs: series.map((s) => runs(s.points)) };
+  }, [series, mode]);
+  const { times, x0, x1, yt, yLabels, left } = data;
   const [y0, y1] = [yt[0], yt[yt.length - 1]];
-  const plotW = width - PAD.left - PAD.right;
+  const plotW = width - left - PAD.right;
   const plotH = height - PAD.top - PAD.bottom;
-  const sx = (at: number) => PAD.left + ((at - x0) / (x1 - x0)) * plotW;
+  const sx = (at: number) => left + ((at - x0) / (x1 - x0)) * plotW;
   const sy = (v: number) => PAD.top + plotH - ((v - y0) / (y1 - y0)) * plotH;
   const dense = plotW / Math.max(1, times.length - 1) < MIN_GAP;
 
@@ -283,7 +299,7 @@ export function LineChart({
   const xt = dayTicks(x0, x1, tz, Math.max(2, Math.min(6, Math.floor(plotW / 72)))); // a label is about 50px wide
   const xLabels = xt.length ? xt : [x0];
   const pick = chosen === null ? times.length - 1 : Math.min(chosen, times.length - 1);
-  const pickAt = times[pick];
+  const pickAt = times[hover === null ? pick : Math.min(hover, times.length - 1)];
 
   const latest = (s: ChartSeries) => [...s.points].reverse().find((p) => p.value !== null)?.value;
   const summary = series
@@ -304,7 +320,7 @@ export function LineChart({
 
   const pointAt = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    return nearest(times, x0 + (((e.clientX - r.left) * (width / r.width) - PAD.left) / plotW) * (x1 - x0));
+    return nearest(times, x0 + (((e.clientX - r.left) * (width / r.width) - left) / plotW) * (x1 - x0));
   };
   // A tap, a click or the end of a drag moves the pick and announces it.
   const press = (e: PointerEvent<HTMLDivElement>) => {
@@ -312,10 +328,12 @@ export function LineChart({
     setChosen(i);
     setSpoken(i);
   };
-  // A drag (or a held mouse button) moves the pick on screen only; hovering doesn't move it at all.
-  const drag = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === "mouse" && e.buttons === 0) return;
-    setChosen(pointAt(e));
+  // A drag (or a held mouse button) moves the pick on screen only; a mouse over the plot shows its point's values
+  // beside it and leaves the pick where it was.
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    const i = pointAt(e);
+    if (e.pointerType === "mouse") setHover(i);
+    if (e.pointerType !== "mouse" || e.buttons !== 0) setChosen(i);
   };
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
     const next =
@@ -331,6 +349,7 @@ export function LineChart({
     if (next === null) return;
     e.preventDefault();
     const i = Math.max(0, Math.min(times.length - 1, next));
+    setHover(null);
     setChosen(i);
     setSpoken(i);
   };
@@ -345,17 +364,18 @@ export function LineChart({
         // biome-ignore lint/a11y/noNoninteractiveTabindex: focus lets left/right move the readout for keyboard users
         tabIndex={0}
         onPointerDown={press}
-        onPointerMove={drag}
+        onPointerMove={move}
+        onPointerLeave={() => setHover(null)}
         onPointerUp={press}
         onKeyDown={keys}
       >
         <svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} aria-hidden="true">
           <g className="chart-axis">
-            {yt.map((v) => (
+            {yt.map((v, i) => (
               <g key={v}>
-                <line x1={PAD.left} x2={width - PAD.right} y1={sy(v)} y2={sy(v)} />
-                <text x={PAD.left - 6} y={sy(v)} dy="0.35em" textAnchor="end">
-                  {axisNumber(v)}
+                <line x1={left} x2={width - PAD.right} y1={sy(v)} y2={sy(v)} />
+                <text x={left - 6} y={sy(v)} dy="0.35em" textAnchor="end">
+                  {yLabels[i]}
                 </text>
               </g>
             ))}
@@ -377,6 +397,21 @@ export function LineChart({
               );
             })}
         </svg>
+        {hover !== null && (
+          <div
+            className="chart-tip small"
+            aria-hidden="true"
+            // on the guide's roomier side, so it never covers the point
+            style={sx(pickAt) < width / 2 ? { left: sx(pickAt) + 10 } : { right: width - sx(pickAt) + 10 }}
+          >
+            <div className="muted">{when.format(pickAt * 1000)}</div>
+            {series.map((s) => (
+              <div key={s.label}>
+                {s.label} <strong>{valueText(valueAt(s.points, pickAt, mode, tz))}</strong>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
       <ul className="legend small chart-legend" aria-hidden="true">
         {series.map((s) => (

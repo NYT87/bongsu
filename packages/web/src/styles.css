@@ -520,6 +520,7 @@ pre.text {
   margin: 8px 0;
 }
 .chart-plot {
+  position: relative;
   touch-action: pan-y; /* a sideways drag moves the readout, an upward one still scrolls the page */
   cursor: crosshair;
 }
@@ -538,6 +539,18 @@ pre.text {
 .chart-guide {
   stroke: var(--fg-muted);
   stroke-dasharray: 3 3;
+}
+/* the hovered point's values, beside the guide */
+.chart-tip {
+  position: absolute;
+  top: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 .chart .s1 {
   --series: var(--series-1);
