@@ -25,7 +25,7 @@ Dependencies point one way: `apps/*` → `api` → `core`. Packages import each 
 
 ## Commands
 
-Node 22, pnpm (`corepack enable`). From the root:
+Node 22 (22.19 or later, for wrangler), pnpm (`corepack enable`). From the root:
 
 ```sh
 pnpm install          # also installs the git hooks
