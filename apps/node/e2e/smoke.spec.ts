@@ -64,6 +64,30 @@ test("a first run: the dashboard and the app load, route and serve their files",
     await expect(page.getByRole("link", { name: "Keys & tokens" })).toHaveAttribute("aria-current", "page");
   });
 
+  await test.step("the workspace menu opens over the content, without a scroll in the sidebar", async () => {
+    // a second workspace, only in the answer: with one there is no menu
+    await page.route("**/admin-api/state", async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      json.workspaces.push({ ...json.workspaces[0], id: "demo-running", name: "Demo running" });
+      await route.fulfill({ response, json });
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /^Workspace:/ }).click();
+    await expect(page.getByRole("menu", { name: "Workspaces" })).toBeVisible();
+    const menu = await page.locator(".ws-menu").evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const sidebar = document.getElementById("sidebar") as HTMLElement;
+      return {
+        wider: box.right > sidebar.getBoundingClientRect().right,
+        onTop: el.contains(document.elementFromPoint(box.right - 8, box.top + box.height / 2)),
+        scroll: sidebar.scrollWidth - sidebar.clientWidth,
+      };
+    });
+    expect(menu).toEqual({ wider: true, onTop: true, scroll: 0 });
+    await page.unroute("**/admin-api/state");
+  });
+
   await test.step("the app: sign in with the same passkey, then its tabs", async () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Sign in with passkey" }).click();

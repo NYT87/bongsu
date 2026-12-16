@@ -187,11 +187,15 @@ h1[tabindex="-1"]:focus {
   font-size: 20px;
 }
 
+/* above the content, so the switcher's menu is too (the drawer under 860px has its own z-index) */
+@media (min-width: 860.02px) {
+  .ds-app__sidebar {
+    z-index: 30;
+  }
+}
+
 /* ---- the workspace token (Switcher.tsx): its image, its name cut short, the person's role; with several workspaces
    a button that opens their menu */
-.ws-switcher {
-  position: relative;
-}
 .ws-token {
   display: flex;
   align-items: center;
@@ -244,12 +248,12 @@ button.ws-token[aria-expanded="true"] {
   flex: none;
   color: var(--fg-muted);
 }
+/* fixed, without offsets: it stays under the token, but the sidebar's overflow neither clips it nor scrolls for it */
 .ws-menu {
-  position: absolute;
+  position: fixed;
   z-index: 20;
-  top: calc(100% + 4px);
-  left: 0;
-  width: max(100%, 280px);
+  margin-top: 4px;
+  width: 280px;
   max-height: 60vh;
   overflow: auto;
   padding: 6px;
