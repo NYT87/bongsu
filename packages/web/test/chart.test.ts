@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { axisNumber, dayStart, dayTicks, labelAnchor, nearest, runs, valueAt, valueTicks } from "../src/Chart";
+import {
+  axisLabels,
+  axisNumber,
+  dayStart,
+  dayTicks,
+  labelAnchor,
+  nearest,
+  runs,
+  valueAt,
+  valueTicks,
+} from "../src/Chart";
 
 const at = (iso: string) => Date.parse(iso) / 1000;
 
@@ -25,6 +35,19 @@ describe("the chart's helpers", () => {
     expect(valueTicks(0, 9)).toEqual([0, 5, 10]);
     expect(valueTicks(0, 0)).toEqual([0, 1]);
     expect(valueTicks(-40, 100)).toEqual([-50, 0, 50, 100]);
+  });
+
+  it("fits the y ticks to a total's range, with room for a flat line", () => {
+    expect(valueTicks(645, 708, true)).toEqual([600, 650, 700, 750]);
+    expect(valueTicks(12341, 12346, true)).toEqual([12340, 12342, 12344, 12346]);
+    expect(valueTicks(700, 700, true)).toEqual([699, 700, 701]);
+    expect(valueTicks(0, 1234, true)).toEqual([0, 500, 1000, 1500]);
+    expect(valueTicks(0, 0, true)).toEqual([0, 1]);
+  });
+
+  it("writes axis labels in full when the compact ones would repeat", () => {
+    expect(axisLabels([10000, 12000, 14000])).toEqual(["10K", "12K", "14K"]);
+    expect(axisLabels([12340, 12342, 12344])).toEqual(["12,340", "12,342", "12,344"]);
   });
 
   it("writes axis numbers grouped below 10,000 and compact above", () => {

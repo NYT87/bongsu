@@ -399,7 +399,8 @@ Post, Main, Vlogs, Needs approval) sits above the grid.
 ### Charts
 `LineChart` (`src/Chart.tsx`): a time series drawn as inline SVG, no library, on a card.
 - **Axes:** dates on the workspace's clock along the bottom ("Oct 30"), one tick per day boundary, at most six and
-  fewer on a narrow screen; three or four round values up the side, tabular, compact from 10,000 ("12K"). Gridlines
+  fewer on a narrow screen; three to five round values up the side, tabular, compact from 10,000 ("12K") unless
+  two would read the same. Total fits its values (645 to 708 gives 600 to 750); Daily always includes zero. Gridlines
   are hairlines, axis text is 12px Slate Muted.
 - **Lines:** 2px, one series hue each; a missing sample breaks the line (a gap, never a zero). Daily shows what a
   sampled day added since the previous sample; days without a sample are gaps (in the weekly band one point a week). Every point carries
@@ -408,10 +409,13 @@ Post, Main, Vlogs, Needs approval) sits above the grid.
 - **Legend:** under the chart, each label after its line-and-marker swatch, in 13px muted text.
 - **Readout:** a line under the legend for the chosen point ("Oct 30 · Views 1,234 · Trial Reel 980"), the latest one
   until the owner taps, drags or, with the chart focused, uses the arrow keys (Home and End too); a dashed muted guide
-  marks it in the plot. Hovering a mouse doesn't move it. A new metric or Total | Daily starts again from the latest.
+  marks it in the plot. A new metric or Total | Daily starts again from the latest.
   Every series is read at the chosen time: in Total, its last sample at or before it (series sampled in different
   runs still read together; "no data" only before a series' first sample), and the chosen markers sit on those
   samples; in Daily, its value for the same day on the workspace's clock. The hidden table reads the same way.
+- **Hover:** a mouse over the plot shows the nearest point's date and values in a small raised box beside the guide, on
+  its roomier side so it never covers the point; the guide and the readout follow. Leaving the plot goes back to the
+  chosen point.
 - **Screen readers:** the plot is an image whose name sums each series up ("Views, 12 points, from Oct 20 to Oct 30,
   latest 1,234"); the visually hidden table of every value is what they read. A tap, the end of a drag or a key press
   also announces the chosen point in a polite live region; a drag in progress and hovering never do, so a mouse

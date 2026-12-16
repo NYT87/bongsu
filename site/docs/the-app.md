@@ -192,7 +192,7 @@ taken). **Total | Daily** switches between the running totals and what each day 
 the previous sample, with a gap for a day without one (from day 30, one point a week). The metric picker
 chooses **Views** (the default), **Reach**, **Likes**, **Comments**, **Saves**, **Shares**, **Followers** or
 **Profile visits**. The Trial Reel copy is a second line, with its own marker. The line under the legend reads out one point: the latest at first, then the one
-you tap or drag to, or pick with the arrow keys. Before the first sample the view says "No results yet: the 24 h
+you tap or drag to, or pick with the arrow keys. With a mouse, hover over the chart to see a point's values beside it. Before the first sample the view says "No results yet: the 24 h
 numbers arrive a day after publishing."
 
 A public YouTube upload's page gets **Results | Video** the same way once it has samples, with views, likes and
