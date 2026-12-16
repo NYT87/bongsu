@@ -422,7 +422,8 @@ describe("Workspaces: a new workspace's admin", () => {
     await user.selectOptions(screen.getByLabelText("Its admin"), "new");
     await user.type(screen.getByLabelText("Their email"), " New@Example.com ");
     await user.click(screen.getByRole("button", { name: "Create the workspace" }));
-    expect(await screen.findByText("Invite link for new@example.com")).toBeTruthy();
+    const shown = await screen.findByRole("dialog", { name: "Invite link for new@example.com" });
+    expect(shown.textContent).toContain("They join as an admin with it");
     expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ admin: "new@example.com" });
   });
 });
@@ -1145,11 +1146,28 @@ describe("Members: a pending invite's link", () => {
     const once = screen.getByText("once@example.com").closest("tr") as HTMLElement;
     expect(within(once).queryByRole("button", { name: "Copy link" })).toBeNull();
     await user.click(within(later).getByRole("button", { name: "Copy link" }));
-    const shown = await screen.findByRole("region", { name: "Invite link for later@example.com" });
+    const shown = await screen.findByRole("dialog", { name: "Invite link for later@example.com" });
     expect(within(shown).getByText("https://bongsu.example.com/dashboard/invite/tok")).toBeTruthy();
     // not a new invite: nothing said about email
     expect(screen.queryByText(/emailed to them/)).toBeNull();
     expect(calls.find((c) => c.method === "POST")?.path).toBe("invites/aaaa/link");
+  });
+
+  it.each([true, false])("shows a new invite's link in a popup (emailed too: %s)", async (mailed) => {
+    fakeApi({
+      "GET state": () => ({ body: state() }),
+      "GET members": () => ({ body: { members: people, invites: [] } }),
+      "POST invites": { body: { url: "https://bongsu.example.com/dashboard/invite/new", mailed } },
+    });
+    open("members");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Invite someone" }));
+    await user.type(screen.getByLabelText("Their email"), "new@example.com");
+    await user.click(screen.getByRole("button", { name: "Make the invite link" }));
+    const shown = await screen.findByRole("dialog", { name: "Invite link for new@example.com" });
+    expect(within(shown).getByText("https://bongsu.example.com/dashboard/invite/new")).toBeTruthy();
+    expect(!!within(shown).queryByText("It was emailed to them too.")).toBe(mailed);
+    expect(screen.queryByText(/email isn't set up/)).toBeNull();
   });
 });
 
@@ -1721,5 +1739,39 @@ describe("Sign in", () => {
     await screen.findByRole("heading", { name: "Sign in" });
     expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe("/privacy/");
     expect(screen.getByRole("link", { name: "Terms" }).getAttribute("href")).toBe("/terms/");
+  });
+});
+
+describe("Keys & tokens: the new secret opens in a popup", () => {
+  it.each([
+    ["Create a token", "Create the token", "CLI token for laptop", "demo-token"],
+    ["Create a key", "Create the key", "Key for laptop", "demo-key"],
+  ])("%s: shows it in a dialog that asks before closing uncopied", async (start, submit, title, secret) => {
+    fakeApi({
+      "GET state": () => ({ body: state() }),
+      "GET keys": { body: { scopes: ["read"], keys: [] } },
+      "GET tokens": { body: { rights: [], days: [90], tokens: [] } },
+      "POST tokens": { body: { token: "demo-token", name: "laptop" } },
+      "POST keys": { body: { key: "demo-key", name: "laptop" } },
+    });
+    const ask = vi.fn(() => false);
+    vi.stubGlobal("confirm", ask);
+    open("keys");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: start }));
+    await user.type(await screen.findByLabelText("Name"), "laptop");
+    await user.click(screen.getByRole("button", { name: submit }));
+    const dialog = await screen.findByRole("dialog", { name: title });
+    expect(within(dialog).getByText(secret)).toBeTruthy();
+    // neither Done nor Escape loses it before it's copied
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
+    await user.keyboard("{Escape}");
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(secret)).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Copy" }));
+    expect(await navigator.clipboard.readText()).toBe(secret);
+    await user.click(await within(dialog).findByRole("button", { name: "Done" }));
+    expect(ask).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(screen.queryByText(secret)).toBeNull());
   });
 });

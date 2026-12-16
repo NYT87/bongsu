@@ -38,7 +38,7 @@ export function Members({ state }: Props) {
   const [role, setRole] = useState<string>("editor");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // a link to copy: a new invite's (mailed: whether it was emailed too), or a pending one's again (mailed undefined)
+  // a link to copy: a new invite's (mailed: it was emailed too), or a pending one's again
   const [made, setMade] = useState<{ url: string; email: string; mailed?: boolean } | null>(null);
   const { confirm, dialog } = useConfirm();
   const invite = async (e: FormEvent) => {
@@ -90,14 +90,13 @@ export function Members({ state }: Props) {
       intro="The people who work in this workspace, and their roles. An invite is a link that works once, for 7 days; Copy link shows a pending one's again."
     >
       {made && (
-        <Card>
-          <SecretOnce title={`Invite link for ${made.email}`} value={made.url} onDone={() => setMade(null)} />
-          {made.mailed !== undefined && (
-            <p className="muted small">
-              {made.mailed ? "It was emailed to them too." : "Send it to them yourself: email isn't set up here."}
-            </p>
-          )}
-        </Card>
+        <SecretOnce
+          popup
+          title={`Invite link for ${made.email}`}
+          value={made.url}
+          note={made.mailed ? "It was emailed to them too." : undefined}
+          onDone={() => setMade(null)}
+        />
       )}
       {err && (
         <p className="error" role="alert">
@@ -107,8 +106,7 @@ export function Members({ state }: Props) {
       <Card
         title="People"
         actions={
-          !inviting &&
-          !made && (
+          !inviting && (
             <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={() => setInviting(true)}>
               Invite someone
             </button>

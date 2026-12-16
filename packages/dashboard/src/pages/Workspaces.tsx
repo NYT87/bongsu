@@ -222,10 +222,13 @@ function useWorkspaceActions(state: Props["state"], after: () => void) {
   const notices = (
     <>
       {made && (
-        <Card>
-          <SecretOnce title={`Invite link for ${made.email}`} value={made.url} onDone={() => setMade(null)} />
-          <p className="muted small">They join as an admin with it: it works once, for 7 days.</p>
-        </Card>
+        <SecretOnce
+          popup
+          title={`Invite link for ${made.email}`}
+          value={made.url}
+          note="They join as an admin with it: it works once, for 7 days."
+          onDone={() => setMade(null)}
+        />
       )}
       {err && !form && (
         <p className="error" role="alert">
@@ -293,7 +296,7 @@ function useWorkspaceActions(state: Props["state"], after: () => void) {
       )}
     </>
   );
-  return { show, formOpen: !!form, made: !!made, formEl, notices, buttons };
+  return { show, formOpen: !!form, formEl, notices, buttons };
 }
 
 /** Every workspace of the instance: create, rename, add an admin, archive or restore, and open one to work in it; its
@@ -310,8 +313,7 @@ function WorkspaceList({ state, onOpen }: Props & { onOpen: (id: string) => void
       <Card
         title="All workspaces"
         actions={
-          !a.formOpen &&
-          !a.made && (
+          !a.formOpen && (
             <button
               className="ds-btn ds-btn--secondary ds-btn--md"
               type="button"
@@ -428,9 +430,7 @@ function WorkspaceDetail({ state, id, back }: Props & { id: string; back: () => 
       </p>
       {a.notices}
       {link && (
-        <Card>
-          <SecretOnce title={`Invite link for ${link.email}`} value={link.url} onDone={() => setLink(null)} />
-        </Card>
+        <SecretOnce popup title={`Invite link for ${link.email}`} value={link.url} onDone={() => setLink(null)} />
       )}
       {!data || !w ? (
         <Loading error={error} retry={reload} />

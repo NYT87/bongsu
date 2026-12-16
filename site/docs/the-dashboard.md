@@ -184,12 +184,13 @@ every workspace and the instance at once; the notice still shows in the dashboar
 **Agent keys** let an agent or script use Bongsu's API and MCP. **Create a key** asks for a name and what it can do:
 `read` (the plan, jobs and notifications), `draft`, `plan` (add, reschedule, hold and remove items), `pause`, and
 `reschedule` (move a YouTube release date; not given by default) and `metrics` (upload metrics samples collected
-elsewhere; not given by default). Start with `read`, `draft` and `plan`. The key is
-shown once; copy it then. A key can't approve or resume, whatever its scopes, and **Revoke** stops it at once. See
+elsewhere; not given by default). Start with `read`, `draft` and `plan`. The key opens
+in a popup and is shown once; copy it then. A key can't approve or resume, whatever its scopes, and **Revoke** stops it at once. See
 [Security](security.md).
 
 **Your CLI tokens** are for the `bongsu` command on your computer. A token acts as you, so keep it like a password:
-**Create a token**, name the computer and choose how many days it lasts, and **Revoke** it when the computer goes.
+**Create a token**, name the computer and choose how many days it lasts, copy it from the popup (it's shown once), and
+**Revoke** it when the computer goes.
 
 ## Members
 
