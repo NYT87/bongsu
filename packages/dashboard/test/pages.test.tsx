@@ -422,7 +422,8 @@ describe("Workspaces: a new workspace's admin", () => {
     await user.selectOptions(screen.getByLabelText("Its admin"), "new");
     await user.type(screen.getByLabelText("Their email"), " New@Example.com ");
     await user.click(screen.getByRole("button", { name: "Create the workspace" }));
-    expect(await screen.findByText("Invite link for new@example.com")).toBeTruthy();
+    const shown = await screen.findByRole("dialog", { name: "Invite link for new@example.com" });
+    expect(shown.textContent).toContain("They join as an admin with it");
     expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ admin: "new@example.com" });
   });
 });
@@ -1145,11 +1146,28 @@ describe("Members: a pending invite's link", () => {
     const once = screen.getByText("once@example.com").closest("tr") as HTMLElement;
     expect(within(once).queryByRole("button", { name: "Copy link" })).toBeNull();
     await user.click(within(later).getByRole("button", { name: "Copy link" }));
-    const shown = await screen.findByRole("region", { name: "Invite link for later@example.com" });
+    const shown = await screen.findByRole("dialog", { name: "Invite link for later@example.com" });
     expect(within(shown).getByText("https://bongsu.example.com/dashboard/invite/tok")).toBeTruthy();
     // not a new invite: nothing said about email
     expect(screen.queryByText(/emailed to them/)).toBeNull();
     expect(calls.find((c) => c.method === "POST")?.path).toBe("invites/aaaa/link");
+  });
+
+  it.each([true, false])("shows a new invite's link in a popup (emailed too: %s)", async (mailed) => {
+    fakeApi({
+      "GET state": () => ({ body: state() }),
+      "GET members": () => ({ body: { members: people, invites: [] } }),
+      "POST invites": { body: { url: "https://bongsu.example.com/dashboard/invite/new", mailed } },
+    });
+    open("members");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Invite someone" }));
+    await user.type(screen.getByLabelText("Their email"), "new@example.com");
+    await user.click(screen.getByRole("button", { name: "Make the invite link" }));
+    const shown = await screen.findByRole("dialog", { name: "Invite link for new@example.com" });
+    expect(within(shown).getByText("https://bongsu.example.com/dashboard/invite/new")).toBeTruthy();
+    expect(!!within(shown).queryByText("It was emailed to them too.")).toBe(mailed);
+    expect(screen.queryByText(/email isn't set up/)).toBeNull();
   });
 });
 

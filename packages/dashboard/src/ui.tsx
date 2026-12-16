@@ -163,18 +163,20 @@ export function Field({
 }
 
 /** A secret shown once (an agent key, recovery codes): copy it, then Done; closing without copying asks first.
- *  `popup` shows it in a dialog over the page. */
+ *  `popup` shows it in a dialog over the page, `note` a line under it there. */
 export function SecretOnce({
   title,
   value,
   lines,
   popup,
+  note,
   onDone,
 }: {
   title: string;
   value?: string;
   lines?: string[];
   popup?: boolean;
+  note?: string;
   onDone: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -250,7 +252,10 @@ export function SecretOnce({
           <h2 className="ds-modal__title" id={titleId}>
             {title}
           </h2>
-          <div className="ds-modal__body secret-popup">{secret}</div>
+          <div className="ds-modal__body secret-popup">
+            {secret}
+            {note && <p className="muted small">{note}</p>}
+          </div>
           <div className="ds-modal__foot">{buttons}</div>
         </div>
       </dialog>
