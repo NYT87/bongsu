@@ -683,6 +683,73 @@ describe("Accounts: a card per account, with its platform's settings", () => {
     ]);
   });
 
+  it("says whether the connection goes with the account, and where to connect one that has none", async () => {
+    const shared = { id: "c-shared", provider: "instagram", label: "Shared", status: "ok" };
+    const off = { status: "disabled" };
+    fakeApi({
+      ...routes,
+      "GET accounts": {
+        body: {
+          platforms: [],
+          accounts: [
+            account("demo_travel", "instagram", { ...off, connection: shared }),
+            account("demo_cycling", "instagram", { ...off, connection: shared }),
+            account("demo_vlogs", "youtube", off),
+            account("demo_running", "instagram", { ...off, connection: null }),
+          ],
+        },
+      },
+      "GET connections": { body: { connections: [], appsReady: [], kinds: [] } },
+    });
+    open("accounts");
+    const user = userEvent.setup();
+    const asked = async (name: string) => {
+      await user.click(within(await card(name)).getByRole("button", { name: "Remove" }));
+      const text = screen.getByRole("dialog").textContent ?? "";
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+      return text;
+    };
+    expect(await asked("demo_travel")).toContain("Its connection stays");
+    expect(await asked("demo_vlogs")).toContain("Its connection goes too");
+    expect(await asked("demo_running")).not.toContain("connection");
+    const none = within(await card("demo_running"));
+    expect(none.getByText("Not connected.")).toBeTruthy();
+    await user.click(none.getByRole("button", { name: "Connections" }));
+    expect(location.pathname).toBe("/dashboard/connections");
+  });
+
+  it("Connections links each account to its card, and removes only a connection without accounts", async () => {
+    const connection = (id: string, accounts: string[]) => ({
+      id,
+      provider: "instagram",
+      label: id,
+      status: "ok",
+      expires_at: null,
+      last_error: null,
+      last_checked_at: null,
+      accounts,
+    });
+    fakeApi({
+      ...routes,
+      "GET connections": {
+        body: {
+          connections: [connection("used", ["demo_travel", "demo_running"]), connection("left", [])],
+          appsReady: [],
+          kinds: [],
+        },
+      },
+    });
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+    open("connections");
+    const row = async (name: string) => within((await screen.findByText(name)).closest("tr") as HTMLElement);
+    expect((await row("used")).queryByRole("button", { name: "Remove" })).toBeNull();
+    expect((await row("left")).getByRole("button", { name: "Remove" })).toBeTruthy();
+    await userEvent.setup().click((await row("used")).getByRole("button", { name: "demo_running" }));
+    const target = await card("demo_running");
+    expect(location.pathname + location.hash).toBe("/dashboard/accounts#account-demo_running");
+    await waitFor(() => expect(scrolled.mock.contexts).toContain(target));
+  });
+
   it("keeps a category that isn't in the list, by its number", async () => {
     const vlogs = account("demo_vlogs", "youtube", { youtube: { madeForKids: null, category: "43" } });
     fakeApi({ ...routes, "GET accounts": { body: { platforms: [], accounts: [vlogs] } } });

@@ -595,7 +595,20 @@ describe("signed in", () => {
     const left = await call("/admin-api/accounts/demo_running/remove", {});
     expect([left.status, left.json.error]).toEqual([409, expect.stringMatching(/1 item/)]); // reel:run/a, not the posted one
     await env.DB.prepare("DELETE FROM plan_items WHERE item_key = 'reel:run/a'").run();
-    expect((await call("/admin-api/accounts/demo_running/remove", {})).status).toBe(200);
+    // a disabled account sharing the connection keeps it
+    await env.DB.prepare("UPDATE accounts SET connection_id = 'c_demo_running' WHERE id = 'demo_cycling'").run();
+    const connection = () => env.DB.prepare("SELECT 1 FROM connections WHERE id = 'c_demo_running'").first();
+    expect((await call("/admin-api/accounts/demo_running/remove", {})).json).toMatchObject({
+      removed: true,
+      connectionRemoved: false,
+    });
+    expect(await connection()).not.toBeNull();
+    // the one demo_cycling left reaches no account: the only kind Connections removes
+    expect((await call("/admin-api/connections/c_demo_running/remove", {})).status).toBe(400);
+    expect((await call("/admin-api/connections/c_demo_cycling/remove", {})).json).toMatchObject({ removed: true });
+    await call("/admin-api/accounts/demo_cycling", { status: "disabled" });
+    expect((await call("/admin-api/accounts/demo_cycling/remove", {})).json).toMatchObject({ connectionRemoved: true });
+    expect(await connection()).toBeNull();
     const ids = ((await call("/admin-api/accounts")).json.accounts as { id: string }[]).map((x) => x.id);
     expect(ids).not.toContain("demo_running");
     expect(await env.DB.prepare("SELECT 1 FROM posted WHERE item_key = 'reel:run/b'").first()).not.toBeNull();

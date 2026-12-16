@@ -176,8 +176,8 @@ Each move is audited (`release_move`) and you get a "Release moved" notification
 Every week the upkeep run checks each channel's refresh token with Google. If Google refuses it (access removed in
 the Google account, the password changed, or the app left in Testing), the channel turns `broken`, you get one
 notification, and no comment is posted for it until it's reconnected: **Reconnect** on the dashboard's Connections
-page. **Remove** there also revokes Bongsu's access at Google; the account stays (with its Shorts comments) until it's
-connected again.
+page. To stop for good, disable and remove the channel on the **Accounts** page: that also revokes Bongsu's access at
+Google, unless another account uses the same connection.
 
 ## Quota
 

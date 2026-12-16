@@ -33,9 +33,19 @@ export function Page({ title, intro, children }: { title: string; intro?: ReactN
   );
 }
 
-export function Card({ title, actions, children }: { title?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+export function Card({
+  id,
+  title,
+  actions,
+  children,
+}: {
+  id?: string;
+  title?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <section className="ds-card">
+    <section className="ds-card" id={id}>
       {(title || actions) && (
         <div className="ds-card__head">
           {title && <h2 className="ds-card__title">{title}</h2>}

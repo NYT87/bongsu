@@ -997,6 +997,15 @@ describe("the owner's apps follow the signed-in user's workspace (Phase 4b)", ()
     expect((await start()).status).toBe(200);
   });
 
+  it("removing an account or a connection never reaches another workspace's", async () => {
+    expect((await send("bea", "dashboard", "/admin-api/accounts/demo_travel/remove")).status).toBe(404);
+    const r = await send("bea", "dashboard", "/admin-api/connections/c_demo_travel/remove");
+    expect([r.status, r.json.error]).toEqual([400, "no such connection"]);
+    expect(await env.DB.prepare("SELECT connection_id FROM accounts WHERE id = 'demo_travel'").first()).toEqual({
+      connection_id: "c_demo_travel",
+    });
+  });
+
   it("the audit log: a workspace's people read only its rows, the instance's rows only an instance admin", async () => {
     await env.DB.batch(
       [

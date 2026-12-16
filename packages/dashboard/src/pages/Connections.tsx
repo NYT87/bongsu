@@ -1,9 +1,10 @@
 // Connections: the platforms' accounts, connected by OAuth or by pasting a token.
 
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, Fragment, useEffect, useState } from "react";
 import { api, when, withFreshCheck } from "../api";
 import { GuideLink } from "../docs";
 import { Card, Field, Loading, Page, Pill, useConfirm, useLoad, useToast } from "../ui";
+import { cardId } from "./Accounts";
 import { count, errorText, type Props } from "./common";
 
 // ---- Connections
@@ -130,7 +131,22 @@ export function Connections({ state, go }: Props) {
                             <Pill status={c.status} />
                           </td>
                           <td data-label="Accounts" className="small">
-                            {c.accounts.join(", ") || <span className="muted">none</span>}
+                            {c.accounts.length === 0 && <span className="muted">none</span>}
+                            {c.accounts.map((id, i) => (
+                              <Fragment key={id}>
+                                {i > 0 && ", "}
+                                <button
+                                  type="button"
+                                  className="ds-btn ds-btn--link ds-btn--inline"
+                                  onClick={() => {
+                                    go("accounts");
+                                    history.replaceState(null, "", `#${encodeURIComponent(cardId(id))}`);
+                                  }}
+                                >
+                                  {id}
+                                </button>
+                              </Fragment>
+                            ))}
                           </td>
                           <td data-label="Expires" className="small nowrap">
                             {c.expires_at ? when(c.expires_at) : "—"}
@@ -153,30 +169,33 @@ export function Connections({ state, go }: Props) {
                                 Reconnect
                               </button>
                             )}
-                            <button
-                              type="button"
-                              className="ds-btn ds-btn--quiet-danger ds-btn--sm"
-                              onClick={() =>
-                                confirm({
-                                  title: `Remove ${c.label ?? c.id}?`,
-                                  detail:
-                                    "Its accounts stay, with their plans, but nothing is published to them until they're connected again. Bongsu's access is revoked where the provider allows it.",
-                                  verb: "Remove",
-                                  run: async () => {
-                                    await withFreshCheck(() =>
-                                      api(`connections/${encodeURIComponent(c.id)}/remove`, {}),
-                                    );
-                                    toast({
-                                      ok: true,
-                                      text: `Removed ${c.label ?? c.id}: its accounts keep their plans.`,
-                                    });
-                                    reload();
-                                  },
-                                })
-                              }
-                            >
-                              Remove
-                            </button>
+                            {/* the others go with their last account, removed on the Accounts page */}
+                            {c.accounts.length === 0 && (
+                              <button
+                                type="button"
+                                className="ds-btn ds-btn--quiet-danger ds-btn--sm"
+                                onClick={() =>
+                                  confirm({
+                                    title: `Remove ${c.label ?? c.id}?`,
+                                    detail:
+                                      "No account uses it. Bongsu's access is revoked where the platform allows it.",
+                                    verb: "Remove",
+                                    run: async () => {
+                                      await withFreshCheck(() =>
+                                        api(`connections/${encodeURIComponent(c.id)}/remove`, {}),
+                                      );
+                                      toast({
+                                        ok: true,
+                                        text: `Removed ${c.label ?? c.id}.`,
+                                      });
+                                      reload();
+                                    },
+                                  })
+                                }
+                              >
+                                Remove
+                              </button>
+                            )}
                           </td>
                         </tr>
                       );

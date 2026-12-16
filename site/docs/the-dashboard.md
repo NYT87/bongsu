@@ -65,8 +65,8 @@ view can be bookmarked. The list shows 50 rows at a time; **Show more** loads th
 
 A connection is how Bongsu reaches a platform: a login or a token. One connection can reach several accounts. **Connected**
 lists each with its **Status** (Connected, Expiring or Broken), its **Accounts** and when it **Expires**. **Reconnect**
-signs in again; **Remove** keeps the accounts and their plans but publishes nothing to them until they are connected
-again, and revokes Bongsu's access where the platform allows it.
+signs in again, and each account is a link to its card on **Accounts**, the page where you remove one: its connection goes
+with it. Only a connection no account uses has a **Remove** here.
 
 ![Connections](assets/app/connections-light.png)
 
@@ -124,7 +124,10 @@ Each connected account or channel has a card with its name, status and connectio
   [YouTube](youtube.md#channel-defaults).
 - **Rename** changes the display name. **Disable** stops all publishing to the account and keeps its plan, and **Enable**
   undoes it. **Remove** is only offered for a disabled account with nothing left to publish, and what was already
-  published stays in the history.
+  published stays in the history. Its connection is removed too, and Bongsu's access revoked where the platform allows
+  it, unless another account uses that connection. To cut the access at once, with items still planned, disable the
+  account and remove Bongsu in the platform's own settings.
+- **Not connected** means the account has no connection: connect it again on **Connections**, or disable and remove it.
 
 ![Accounts](assets/app/accounts-light.png)
 

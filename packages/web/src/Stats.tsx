@@ -15,6 +15,8 @@ type StatsOverview = {
     platform: string;
     handle: string;
     title: string;
+    /** False: its connection is gone, only its history shows. */
+    connected: boolean;
     followers: number | null;
     change: number | null;
     /** When the sample the change is counted from was taken. */
@@ -62,6 +64,7 @@ export function StatsPage() {
                     {a.platform === "youtube"
                       ? t("stats.ytChannel")
                       : `Instagram${a.title !== a.handle ? ` · @${a.handle}` : ""}`}
+                    {a.connected ? "" : ` · ${t("stats.notConnected")}`}
                   </div>
                 </div>
                 <div className="small num aud-n">

@@ -8,6 +8,7 @@ import { type DraftsAnswer, type Me, type Shared, SharedCtx, zoneToday } from ".
 import { DraftsPage } from "../src/Drafts";
 import { ApprovedText, TrialCopy } from "../src/Item";
 import { LeaveCard, VersionInfo, YouCard } from "../src/Settings";
+import { StatsPage } from "../src/Stats";
 import { fakeApi } from "./fake-api";
 
 afterEach(() => {
@@ -40,6 +41,30 @@ describe("the version card", () => {
     unmount();
     render(<VersionInfo me={{ ...base, server: null }} />);
     expect(screen.queryByText(/^Server/)).toBeNull();
+  });
+});
+
+describe("the Stats tab", () => {
+  it("marks an account whose connection is gone", async () => {
+    const account = (id: string, connected: boolean) => ({
+      id,
+      platform: "instagram",
+      handle: id,
+      title: id,
+      connected,
+      followers: 5,
+      change: null,
+      since: null,
+    });
+    fakeApi({
+      "GET stats": {
+        body: { days: 7, accounts: [account("demo_travel", true), account("demo_running", false)], recent: [] },
+      },
+    });
+    render(<StatsPage />);
+    const row = async (name: string) => (await screen.findByText(name)).closest("li")?.textContent;
+    expect(await row("demo_running")).toContain("Not connected");
+    expect(await row("demo_travel")).not.toContain("Not connected");
   });
 });
 

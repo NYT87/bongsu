@@ -586,6 +586,7 @@ export const en = {
   "stats.audience": "Audience",
   "stats.ytChannel": "YouTube channel",
   "stats.noAccounts": "No accounts yet.",
+  "stats.notConnected": "Not connected",
   "stats.recent": "Last {n} days, most viewed",
   "stats.recentNone": "Nothing published in the last {n} days has numbers yet.",
 
