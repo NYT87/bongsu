@@ -123,7 +123,7 @@ The interface is a quiet slate world with one green signal; see the design syste
 - **Go Green** (`#15803d` light / `#22c55e` dark): approve, go, the current place, links, focus. *The One Signal Rule:*
   it never decorates.
 - **Caution Amber** for anything waiting on the owner; **Stop Red** for failed, stopped and destructive.
-- **Channel code** (Reel Violet, Post Cyan, Main Magenta, Vlogs Blue): channels and post types only.
+- **Channel code** (Reel Violet, Post Cyan, Main Magenta, Shorts Blue): channels and post types only.
 - Every colour has a light and a dark value (*The Twin Theme Rule*).
 
 **Ember is not a UI colour.** It belongs to the mark and brand surfaces; inside the app it would read as Caution

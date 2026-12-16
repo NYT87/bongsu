@@ -346,8 +346,10 @@ const channelShort = (c: Channel) =>
 
 export const channelLabel = (c: Channel) => `${platformName(c.platform)} ${channelShort(c)}`;
 
-/** The dot's look: one colour per platform, a circle for videos and a square for the rest (styles.css). */
-export const dotClass = (c: Channel) => `dot p-${c.platform}${c.format === "video" ? " video" : ""}`;
+/** The dot's look: a colour and a shape per platform and kind of post (styles.css). A Short is a video to the server,
+ *  told apart by its label. */
+export const dotClass = (c: Channel) =>
+  `dot p-${c.platform}${c.format === "video" ? " video" : ""}${c.label === "Short" ? " short" : ""}`;
 
 export const itemChannel = (i: { platform?: string; format?: string | null; label?: string }): Channel => ({
   platform: i.platform ?? "instagram",
