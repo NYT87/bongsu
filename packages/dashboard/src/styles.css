@@ -354,9 +354,14 @@ button.ws-token[aria-expanded="true"] {
 .ds-choice + .ds-field {
   margin-top: var(--space-4);
 }
+/* a long title and its actions: the actions go under it on a phone, not past the card's edge */
+.ds-card__head {
+  flex-wrap: wrap;
+}
 /* side by side, not stacked: they line up */
 .row > .ds-field,
-.ds-toolbar > .ds-field {
+.ds-toolbar > .ds-field,
+.account-fields > .ds-field {
   margin-top: 0;
 }
 .ds-choice {
@@ -481,22 +486,36 @@ legend {
   grid-column: 1 / -1;
   margin-top: 0;
 }
-/* an account's caption rules in its table row: short labelled number fields, the default as the placeholder */
-.rules {
+/* an account's card: its platform's settings under a line, side by side where they fit */
+.account-handle {
+  margin: 0 0 var(--space-4);
+}
+.account-settings {
   display: grid;
-  gap: 6px;
-  font-size: 13px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
 }
-.rules label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.account-settings h3 {
+  margin: 0 0 var(--space-3);
+  font-size: 15px;
 }
-.rules .ds-control {
-  width: 5.5em;
-  min-height: 32px;
-  padding: 4px 8px;
+.account-settings .ds-choice {
+  margin: 0;
+}
+.account-note {
+  margin: var(--space-4) 0 0;
+}
+.account-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+.account-fields .ds-field {
+  max-width: 280px;
 }
 
 /* ---- overview */

@@ -50,7 +50,10 @@ nothing loaded from third parties, as the PWA).
 ## Components
 
 - **Card**: Paper, Hairline border, 12px radius, 24px padding; a title row (title left, actions right).
-- **Table**: for lists (connections, accounts, passkeys, keys, audit); under 640px each row stacks into label: value
+- **Account card** (Accounts): one per account, the name and status as its title, what it publishes and its connection,
+  then its platform's own settings under a line. A platform gets its settings component in `Accounts.tsx` (`SETTINGS`);
+  one without settings has only the common part.
+- **Table**: for lists (connections, passkeys, keys, audit); under 640px each row stacks into label: value
   lines. Header row Slate Muted 13px; rows separated by
   Hairline; the first column is the name (bold); status in a pill; row actions as text buttons on the right, never
   icon-only; a destructive one (Remove, Revoke) is Slate Muted and turns red on hover or focus, and its confirmation

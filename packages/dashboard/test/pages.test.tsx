@@ -600,6 +600,91 @@ describe("Workspaces: the instance admins (#139)", () => {
   });
 });
 
+describe("Accounts: a card per account, with its platform's settings", () => {
+  const account = (id: string, platform: string, more: object) => ({
+    id,
+    platform,
+    handle: id,
+    name: id,
+    status: "active",
+    connection: { id: `c-${id}`, provider: platform, label: `@${id}`, status: "ok" },
+    trialReels: null,
+    captionRules: null,
+    youtube: null,
+    ...more,
+  });
+  const rules = { hashtagMax: 5, foldChars: 125, languageChecks: true };
+  const platform = (id: string, name: string, plural: string) => ({
+    id,
+    name,
+    accountNoun: "account",
+    formats: [{ format: "x", plural }],
+    features: { comments: true },
+  });
+  const routes = {
+    "GET state": () => ({ body: state() }),
+    "GET accounts": () => ({
+      body: {
+        platforms: [
+          platform("instagram", "Instagram", "Reels"),
+          platform("youtube", "YouTube", "Videos"),
+          platform("bluesky", "Bluesky", "Posts"),
+        ],
+        accounts: [
+          account("demo_travel", "instagram", {
+            trialReels: { capable: true, on: false },
+            captionRules: { ...rules, defaults: rules },
+          }),
+          account("demo_vlogs", "youtube", { youtube: { madeForKids: null, category: null } }),
+          account("demo_running", "bluesky", {}),
+        ],
+      },
+    }),
+  };
+  const card = async (name: string) =>
+    (await screen.findByRole("heading", { name: new RegExp(`^${name}`) })).closest(".ds-card") as HTMLElement;
+
+  it("shows each platform its own settings only", async () => {
+    fakeApi(routes);
+    open("accounts");
+    const instagram = within(await card("demo_travel"));
+    expect(instagram.getByLabelText(/^Trial Reels by default/)).toBeTruthy();
+    expect(instagram.getByLabelText("Hashtags max")).toBeTruthy();
+    expect(instagram.queryByLabelText("Category")).toBeNull();
+    const youtube = within(await card("demo_vlogs"));
+    expect(youtube.getByLabelText("Category")).toBeTruthy();
+    expect(youtube.getByLabelText(/^Made for kids/)).toBeTruthy();
+    expect(youtube.queryByLabelText("Hashtags max")).toBeNull();
+    const bluesky = within(await card("demo_running"));
+    expect(bluesky.getByText("Posts")).toBeTruthy();
+    expect(bluesky.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("saves one setting at a time, and shows a refusal in that account's card, with the saved value back", async () => {
+    const calls = fakeApi({
+      ...routes,
+      "POST accounts/demo_travel": { body: { updated: true } },
+      "POST accounts/demo_vlogs": { status: 400, body: { error: "category: a number" } },
+    });
+    open("accounts");
+    const user = userEvent.setup();
+    await user.type(within(await card("demo_travel")).getByLabelText("Hashtags max"), "3");
+    await user.tab();
+    await user.click(within(await card("demo_travel")).getByLabelText(/^Trial Reels by default/));
+    const category = within(await card("demo_vlogs")).getByLabelText("Category") as HTMLInputElement;
+    await user.type(category, "x");
+    await user.tab();
+    expect((await within(await card("demo_vlogs")).findByRole("alert")).textContent).toBe("category: a number");
+    expect(category.value).toBe("");
+    expect(within(await card("demo_travel")).queryByRole("alert")).toBeNull();
+    expect(calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([
+      { captionRules: { hashtagMax: 3 } },
+      { trialReels: true },
+      { youtube: { category: "x" } },
+    ]);
+  });
+});
+
 describe("Videos: search, filters and order", () => {
   const video = (id: string, title: string, short: boolean, status: string, day: string | null) => ({
     id,
