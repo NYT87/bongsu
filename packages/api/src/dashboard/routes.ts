@@ -19,6 +19,7 @@ import {
   ConnectError,
   callbackPath,
   connectCallbackPath,
+  connectionAccounts,
   driveRedirectUri,
   finishConnect,
   oauthApps,
@@ -1482,7 +1483,8 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
       return { id, updated: true };
     }),
   );
-  // Removing an account: only a disabled one with nothing left to publish (its published history keeps its name).
+  // Removing an account: only a disabled one with nothing left to publish (its published history keeps its name). Its
+  // connection goes with it, and Bongsu's access, unless another account uses it.
   app.post(
     "/admin-api/accounts/:id/remove",
     wrap(async (c) => {
@@ -1501,8 +1503,15 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
       if (left?.n)
         throw new AdminError(409, `it still has ${left.n} item(s) or draft(s) to publish: remove or move them first`);
       await c.env.DB.prepare("DELETE FROM accounts WHERE id = ?1 AND workspace_id = ?2").bind(id, ws(c)).run();
-      await audit(c, "account_remove", id, { handle: acc.handle, platform: acc.platform });
-      return { id, removed: true };
+      const conn =
+        acc.connection && !(await connectionAccounts(c.env.DB, acc.connection.id)) ? acc.connection.id : null;
+      const gone = conn ? await removeConnection(c.env, fetcher, conn, ws(c)) : null;
+      await audit(c, "account_remove", id, {
+        handle: acc.handle,
+        platform: acc.platform,
+        ...(gone ? { connection: conn, revoked: gone.revoked } : {}),
+      });
+      return { id, removed: true, connectionRemoved: !!gone, revoked: !!gone?.revoked };
     }),
   );
   // ---- the Content list: the workspace's items by filter, each a link to the item in the creator app (read-only)
@@ -1987,6 +1996,7 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
       return r;
     }),
   );
+  // only a connection no account uses (one its accounts left for another): the rest go with their last account
   app.post(
     "/admin-api/connections/:id/remove",
     wrap(async (c) => {

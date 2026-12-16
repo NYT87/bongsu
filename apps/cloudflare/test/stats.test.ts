@@ -65,6 +65,19 @@ type Channel = {
   analytics: boolean | null;
 };
 
+describe("the overview", () => {
+  it("leaves out an account with no connection and no history, and marks one with a history", async () => {
+    await env.DB.prepare("UPDATE accounts SET connection_id = NULL WHERE id IN ('demo_running', 'demo_cycling')").run();
+    await followers("demo_running", now - H, 7);
+    const { accounts } = (await get<{ accounts: { id: string; connected: boolean }[] }>("/app-api/stats")).json;
+    const of = (id: string) => accounts.find((a) => a.id === id)?.connected;
+    expect([of("demo_travel"), of("demo_running"), of("demo_cycling")]).toEqual([true, false, undefined]);
+    await post("reel:C/a", "demo_cycling", now - H, 5, 0);
+    const again = (await get<{ accounts: { id: string }[] }>("/app-api/stats")).json.accounts;
+    expect(again.map((a) => a.id)).toContain("demo_cycling");
+  });
+});
+
 describe("the channel route", () => {
   it("followers, the change since a day before, views per day and what brought followers", async () => {
     for (const [at, n] of [

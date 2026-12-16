@@ -551,8 +551,17 @@ export async function saveGrant(
   return { connectionId: id, label: g.label, accounts };
 }
 
-/** Removes a connection: its accounts stay (with their plans) but can't publish until connected again; the grant is
- *  revoked at the provider where it allows that. */
+/** The accounts (disabled ones too) that use a connection. */
+export async function connectionAccounts(db: Db, id: string): Promise<number> {
+  const r = await db
+    .prepare("SELECT COUNT(*) AS n FROM accounts WHERE connection_id = ?1")
+    .bind(id)
+    .first<{ n: number }>();
+  return r?.n ?? 0;
+}
+
+/** Removes a connection no account uses (it goes with its last account); the grant is revoked at the provider where it
+ *  allows that. */
 export async function removeConnection(env: Env, fetcher: typeof fetch, id: string, workspaceId: string) {
   const c = await env.DB.prepare(
     "SELECT provider, label, credentials FROM connections WHERE id = ?1 AND workspace_id = ?2",
@@ -560,6 +569,8 @@ export async function removeConnection(env: Env, fetcher: typeof fetch, id: stri
     .bind(id, workspaceId)
     .first<{ provider: string; label: string | null; credentials: string | null }>();
   if (!c) throw new ConnectError("no such connection");
+  if (await connectionAccounts(env.DB, id))
+    throw new ConnectError("accounts still use it: remove them on the Accounts page, and it goes with the last one");
   const revoke = providerRegistration(c.provider)?.revoke;
   let revoked = false;
   if (revoke && c.credentials) {
@@ -570,7 +581,6 @@ export async function removeConnection(env: Env, fetcher: typeof fetch, id: stri
       // best effort: the connection goes either way
     }
   }
-  await env.DB.prepare("UPDATE accounts SET connection_id = NULL WHERE connection_id = ?1").bind(id).run();
   await env.DB.prepare("DELETE FROM connections WHERE id = ?1").bind(id).run();
   return { label: c.label, revoked };
 }

@@ -1232,7 +1232,7 @@ const OVERVIEW_MAX = 10;
 
 /**
  * The app's Stats tab: each active account of the workspace with its follower count and change (the account
- * series), and the posts and videos published in the last 7 days on the caller's clock, most viewed first
+ * series; one without a connection only if it has a history), and the posts and videos published in the last 7 days on the caller's clock, most viewed first
  * (list_performance), each with the page it opens: a post's Results, a video's page.
  */
 export async function statsOverview(c: OpCtx) {
@@ -1245,7 +1245,9 @@ export async function statsOverview(c: OpCtx) {
     )
       .bind(a.id, ws)
       .all<{ taken_at: number; followers: number | null }>();
+    if (!a.connection && !rows.results.length && !(await hasPosts(c, a.id))) continue;
     accounts.push({
+      connected: !!a.connection,
       id: a.id,
       platform: a.platform,
       handle: a.handle,
@@ -1280,6 +1282,17 @@ export async function statsOverview(c: OpCtx) {
     };
   });
   return { days: OVERVIEW_DAYS, accounts, recent };
+}
+
+/** Whether anything of the account was published or sampled. */
+async function hasPosts(c: OpCtx, accountId: string): Promise<boolean> {
+  const r = await c.env.DB.prepare(
+    `SELECT (SELECT COUNT(*) FROM posted WHERE account = ?1 AND workspace_id = ?2)
+          + (SELECT COUNT(*) FROM post_metrics WHERE account = ?1 AND workspace_id = ?2) AS n`,
+  )
+    .bind(accountId, c.caller.workspaceId)
+    .first<{ n: number }>();
+  return !!r?.n;
 }
 
 /** When each of an account's posts went out (a Trial copy's under its `trial:` key, a video's under `video:`). */

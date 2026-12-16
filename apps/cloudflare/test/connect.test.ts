@@ -435,11 +435,15 @@ describe("Connect YouTube (Google, PKCE)", () => {
 
     expect((await call("/admin-api/connect/youtube/start", { reconnect: "c_nope" })).status).toBe(400);
 
+    // the connection goes with its last account, not before
     const rm = await call(`/admin-api/connections/${first.connection!.id}/remove`, {});
-    expect(rm.json).toEqual({ removed: true, revoked: true });
+    expect([rm.status, rm.json.error]).toEqual([400, expect.stringContaining("accounts still use it")]);
+    expect(w.googleRevoked).toEqual([]);
+    expect((await call("/admin-api/accounts/ourchannel/remove", {})).status).toBe(409); // still active
+    await call("/admin-api/accounts/ourchannel", { status: "disabled" });
+    const gone = await call("/admin-api/accounts/ourchannel/remove", {});
+    expect(gone.json).toEqual({ id: "ourchannel", removed: true, connectionRemoved: true, revoked: true });
     expect(w.googleRevoked).toEqual(["g-refresh"]);
-    const left = (await listAccounts(env.DB, { all: true })).find((x) => x.id === "ourchannel")!;
-    expect(left.connection).toBeNull();
     expect((await call("/admin-api/connections")).json.connections).not.toContainEqual(
       expect.objectContaining({ id: first.connection!.id }),
     );

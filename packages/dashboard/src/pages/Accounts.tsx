@@ -1,7 +1,7 @@
 // Accounts: a card per profile or channel, with what it publishes, its connection and its platform's own settings.
 
 import { isYtCategory, YT_CATEGORIES, YT_CATEGORY_NAMES } from "@bongsu/web/yt-categories";
-import { type ComponentType, useState } from "react";
+import { type ComponentType, useEffect, useState } from "react";
 import { api, withFreshCheck } from "../api";
 import { GuideLink } from "../docs";
 import { Card, Field, Loading, Page, Pill, useConfirm, useLoad, useToast } from "../ui";
@@ -217,14 +217,30 @@ function capabilities(a: Account, p?: PlatformInfo) {
   return can.join(", ") || "—";
 }
 
+/** What removing the account does to its connection, for the confirmation. */
+function connectionGoes(a: Account, shared: boolean) {
+  if (!a.connection) return "";
+  return shared
+    ? " Its connection stays: other accounts use it."
+    : " Its connection goes too, and Bongsu's access is revoked where the platform allows it.";
+}
+
+/** A card's anchor, which the Connections page links to. */
+export const cardId = (account: string) => `account-${account}`;
+
 function AccountCard({
   account: a,
   platform,
+  shared,
   reload,
+  go,
 }: {
   account: Account;
   platform?: PlatformInfo;
+  /** Another account uses the same connection. */
+  shared: boolean;
   reload: () => void;
+  go: Props["go"];
 }) {
   const toast = useToast();
   const { confirm, dialog } = useConfirm();
@@ -244,6 +260,7 @@ function AccountCard({
   const Settings = SETTINGS[a.platform];
   return (
     <Card
+      id={cardId(a.id)}
       title={
         <>
           {a.name} <Pill status={a.status} />
@@ -297,8 +314,7 @@ function AccountCard({
                 onClick={() =>
                   confirm({
                     title: `Remove ${a.name}?`,
-                    detail:
-                      "It leaves Bongsu: only possible with nothing left to publish to it. What was published stays in the history.",
+                    detail: `It leaves Bongsu: only possible with nothing left to publish to it. What was published stays in the history.${connectionGoes(a, shared)}`,
                     verb: "Remove",
                     run: async () => {
                       await withFreshCheck(() => api(`${path}/remove`, {}));
@@ -333,7 +349,12 @@ function AccountCard({
               {a.connection.label ?? a.connection.provider} <Pill status={a.connection.status} />
             </>
           ) : (
-            <span className="muted">none</span>
+            <>
+              <span className="muted">Not connected.</span>{" "}
+              <button type="button" className="ds-btn ds-btn--link ds-btn--inline" onClick={() => go("connections")}>
+                Connections
+              </button>
+            </>
           )}
         </dd>
       </dl>
@@ -347,8 +368,13 @@ function AccountCard({
   );
 }
 
-export function Accounts(_: Props) {
+export function Accounts({ go }: Props) {
   const { data, error, reload } = useLoad<{ accounts: Account[]; platforms: PlatformInfo[] }>("accounts");
+  const loaded = !!data;
+  // a link to one account's card: the cards only exist once loaded
+  useEffect(() => {
+    if (loaded && location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+  }, [loaded]);
   return (
     <Page title="Accounts" intro="The accounts Bongsu publishes to, and their defaults.">
       {!data ? (
@@ -363,7 +389,9 @@ export function Accounts(_: Props) {
             key={a.id}
             account={a}
             platform={data.platforms.find((p) => p.id === a.platform)}
+            shared={data.accounts.some((b) => b.id !== a.id && b.connection && b.connection.id === a.connection?.id)}
             reload={reload}
+            go={go}
           />
         ))
       )}
