@@ -306,6 +306,8 @@ export function WorkspaceSheet({ me, onClose, onSwitched }: { me: Me; onClose: (
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) d.showModal?.();
+    // the dialog focuses its first row: start on the current one, so its ring doesn't mark another as chosen
+    d?.querySelector<HTMLElement>("[aria-current]")?.focus();
   }, []);
   const pick = async (id: string) => {
     if (id === me.workspace?.id) return onClose();
@@ -352,10 +354,7 @@ export function WorkspaceSheet({ me, onClose, onSwitched }: { me: Me; onClose: (
                         <span className="ds-list__meta">{t("workspace.shownAs", { name: w.shownAs })}</span>
                       )}
                     </span>
-                    <span className="ds-list__trail">
-                      {w.role}
-                      {here && <span className="check-mark">{ICON.check}</span>}
-                    </span>
+                    <span className="ds-list__trail">{w.role}</span>
                   </button>
                 </li>
               );

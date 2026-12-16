@@ -79,9 +79,9 @@ code {
   max-height: 60vh;
   overflow-y: auto;
 }
-.sheet-list .check-mark {
-  display: flex;
-  color: var(--accent-ink);
+/* inside the row: the list scrolls, so a ring around it would be cut off */
+.sheet-list .ds-list__link:focus-visible {
+  outline-offset: -2px;
 }
 
 /* paused, on every screen */

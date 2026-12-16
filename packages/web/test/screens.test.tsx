@@ -136,6 +136,14 @@ describe("the workspace picker", () => {
     expect(row("Demo Running").querySelector("img")).toBeNull();
   });
 
+  it("opens with the focus on the current workspace, wherever it is in the list", () => {
+    const second: Me = { ...me, workspace: { ...me.workspace, id: "w2", name: "Demo Running" } as Me["workspace"] };
+    render(<WorkspaceSheet me={second} onClose={() => {}} onSwitched={() => {}} />);
+    const button = row("Demo Running").querySelector("button");
+    expect(button?.getAttribute("aria-current")).toBe("true");
+    expect(document.activeElement).toBe(button);
+  });
+
   it("marks where the session is, and a click on another moves the session there, to Today", async () => {
     location.hash = "#/stats";
     const calls = fakeApi({ "POST session/workspace": { body: { ok: true, id: "w2" } } });

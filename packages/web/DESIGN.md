@@ -272,8 +272,8 @@ bar (96px plus the safe area; 210px when the approve bar is showing).
   workspace's name on a second, smaller line. For a person who can open more than one workspace it is a 44px target
   that opens the **workspace sheet**: a native `<dialog>`
   (`dialog.sheet`, `showModal()`) docked to the bottom in the thumb zone, flat, over the `--scrim` token (slate 40% in
-  light, black 60% in dark). Each row is a 44px button with the name and the role; the current one is marked, and the
-  sheet closes on the backdrop or Escape.
+  light, black 60% in dark). Each row is a 44px button with the name and the role; the current one has the Go Green
+  border and the focus, and the sheet closes on the backdrop or Escape.
 - **Comments page** (the header's speech-bubble icon): others' comments on the last two weeks' posts and Shorts,
   grouped per post (its name links to the item, the platform icon opens it), newest first; comments new since the last
   visit carry the amber row border. Reply opens a field in place ("Send reply" is the inline primary). Opening the
