@@ -355,7 +355,8 @@ Soft, thumb-sized and decisive; 44px minimum height everywhere.
 - **Default:** card-coloured with a hairline border and body text, for secondary actions.
 - **Danger:** card-coloured, Stop Red border and text. **Always asks once, in place** before acting: an inline red-edged
   box ("Pause publishing in this workspace? Nothing goes out until you resume here.") with Cancel and the action.
-- **Icon button:** 44px square (calendar month arrows).
+- **Icon button:** 44px square (calendar month arrows; the save button to the right of a field that saves alone, named
+  "Save: <field>").
 - **Disabled:** 50% opacity; a blocked Approve says why ("Fix 2 problems first").
 
 ### Pills and badges

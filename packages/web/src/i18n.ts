@@ -99,7 +99,7 @@ export const en = {
   "you.title": "You",
   "you.name": "Name",
   "you.shownIn": "Shown in {workspace} as",
-  "you.save": "Save",
+  "you.save": "Save: {field}",
   "you.saved": "Saved.",
   "settings.publishing": "Publishing",
   "settings.pausedNote": "Paused: nothing in this workspace is published until you resume.",

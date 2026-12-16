@@ -84,7 +84,7 @@ describe("the You card", () => {
     render(<YouCard me={base} onRefresh={onRefresh} />);
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("Shown in Demo Travel as"), " Captain  ");
-    await user.click(screen.getAllByRole("button", { name: "Save" })[1]);
+    await user.click(screen.getByRole("button", { name: "Save: Shown in Demo Travel as" }));
     expect(await screen.findByText("Saved.")).toBeTruthy();
     expect(calls).toEqual([{ method: "POST", path: "me/display-name", body: { name: "Captain" } }]);
     expect(onRefresh).toHaveBeenCalledOnce();
@@ -94,7 +94,7 @@ describe("the You card", () => {
     fakeApi({ "POST me/name": { status: 400, body: { error: "A name is at most 60 characters." } } });
     const onRefresh = vi.fn();
     render(<YouCard me={base} onRefresh={onRefresh} />);
-    await userEvent.setup().click(screen.getAllByRole("button", { name: "Save" })[0]);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Save: Name" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe("A name is at most 60 characters.");
     expect(screen.getAllByRole("alert")).toHaveLength(1);

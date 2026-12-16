@@ -675,6 +675,17 @@ pre.text {
 .form .row {
   gap: 8px;
 }
+/* a field with its save button on the right, level with the input (not with its label) */
+.form .save-row {
+  flex-wrap: nowrap;
+  align-items: flex-end;
+}
+.form .save-row label {
+  min-width: 0;
+}
+.form .save-row .ds-control {
+  min-height: 44px; /* the button's */
+}
 /* QR codes need dark modules on light, in dark mode too */
 .qr {
   margin: 10px 0;

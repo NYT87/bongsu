@@ -10,6 +10,7 @@ import {
   cachePrune,
   canDashboard,
   dashboardHref,
+  ICON,
   LegalLinks,
   type Me,
   Switch,
@@ -389,25 +390,29 @@ export function YouCard({ me, onRefresh }: { me: Me; onRefresh: () => void }) {
   };
   const field = (id: "name" | "display-name", label: string, value: string, set: (v: string) => void, hint: string) => (
     <div className="form">
-      <label>
-        {label}
-        <input
-          className="ds-control"
-          value={value}
-          maxLength={60}
-          placeholder={hint}
-          onChange={(e) => set(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && save(id, value)}
-        />
-      </label>
-      <button
-        className="ds-btn ds-btn--secondary ds-btn--lg"
-        type="button"
-        disabled={busy !== null}
-        onClick={() => save(id, value)}
-      >
-        {busy === id ? t("common.saving") : t("you.save")}
-      </button>
+      <div className="row save-row">
+        <label>
+          {label}
+          <input
+            className="ds-control"
+            value={value}
+            maxLength={60}
+            placeholder={hint}
+            onChange={(e) => set(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && save(id, value)}
+          />
+        </label>
+        <button
+          className="ds-btn ds-btn--secondary ds-btn--icon-only ds-btn--lg"
+          type="button"
+          disabled={busy !== null}
+          aria-label={busy === id ? t("common.saving") : t("you.save", { field: label })}
+          title={t("you.save", { field: label })}
+          onClick={() => save(id, value)}
+        >
+          {ICON.save}
+        </button>
+      </div>
       {msg?.field === id && (
         <p
           className={`ds-alert small ${msg.ok ? "ds-alert--ok" : "ds-alert--danger"}`}
