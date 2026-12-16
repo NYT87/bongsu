@@ -204,6 +204,21 @@ describe("Members: Edit name", () => {
   });
 });
 
+describe("Members: nobody yet", () => {
+  // an instance admin can open a workspace that has no members: they aren't listed themselves
+  it("says so instead of an empty table, and offers the invite", async () => {
+    fakeApi({
+      "GET state": () => ({ body: { ...state(), instanceAdmin: true } }),
+      "GET members": () => ({ body: { members: [], invites: [] } }),
+    });
+    open("members");
+    expect(await screen.findByText(/^No members yet\./)).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Invite someone" }));
+    expect(screen.getByLabelText("Their email")).toBeTruthy();
+  });
+});
+
 describe("Connections: a Bluesky app password", () => {
   it("asks for the handle and an app password, not a token", async () => {
     const calls = fakeApi({
