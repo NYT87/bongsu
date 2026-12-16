@@ -182,28 +182,38 @@ export class YouTube {
     return { from };
   }
 
-  /** The channel's uploads (latest `max`), with their public or scheduled time: about 3 quota units for 50. */
-  async uploads(max = 50): Promise<Upload[]> {
+  /** A page of the channel's uploads playlist, newest first: 50 video ids, and the token of the next page (null: the
+   *  last one). `list` is the playlist, when known (else one more call finds it). 1 quota unit a call. */
+  async uploadIds(
+    list: string | null = null,
+    token: string | null = null,
+  ): Promise<{ list: string | null; ids: string[]; next: string | null }> {
     const h = await this.auth();
-    const ch = await this.fetcher(`${API}/channels?part=contentDetails&mine=true`, { headers: h });
-    if (!ch.ok) throw new Error(`youtube channels.list: ${ch.status}`);
-    const list = ((await ch.json()) as { items?: { contentDetails: { relatedPlaylists: { uploads: string } } }[] })
-      .items?.[0]?.contentDetails.relatedPlaylists.uploads;
-    if (!list) return [];
+    let of = list;
+    if (!of) {
+      const ch = await this.fetcher(`${API}/channels?part=contentDetails&mine=true`, { headers: h });
+      if (!ch.ok) throw new YouTubeRefused(ch.status, `youtube channels.list: ${ch.status}`);
+      of =
+        ((await ch.json()) as { items?: { contentDetails: { relatedPlaylists: { uploads: string } } }[] }).items?.[0]
+          ?.contentDetails.relatedPlaylists.uploads ?? null;
+      if (!of) return { list: null, ids: [], next: null };
+    }
     const pi = await this.fetcher(
-      `${API}/playlistItems?part=contentDetails&maxResults=${Math.min(max, 50)}&playlistId=${list}`,
+      `${API}/playlistItems?part=contentDetails&maxResults=50&playlistId=${of}${token ? `&pageToken=${encodeURIComponent(token)}` : ""}`,
       { headers: h },
     );
-    if (!pi.ok) throw new Error(`youtube playlistItems.list: ${pi.status}`);
-    const ids =
-      ((await pi.json()) as { items?: { contentDetails: { videoId: string } }[] }).items?.map(
-        (i) => i.contentDetails.videoId,
-      ) ?? [];
+    if (!pi.ok) throw new YouTubeRefused(pi.status, `youtube playlistItems.list: ${pi.status}`);
+    const j = (await pi.json()) as { items?: { contentDetails: { videoId: string } }[]; nextPageToken?: string };
+    return { list: of, ids: (j.items ?? []).map((i) => i.contentDetails.videoId), next: j.nextPageToken ?? null };
+  }
+
+  /** Up to 50 videos by id, in that order, with their public or scheduled time (a missing one: deleted). 1 quota unit. */
+  async uploadDetails(ids: string[]): Promise<Upload[]> {
     if (!ids.length) return [];
     const v = await this.fetcher(`${API}/videos?part=snippet,status,contentDetails&id=${ids.join(",")}`, {
-      headers: h,
+      headers: await this.auth(),
     });
-    if (!v.ok) throw new Error(`youtube videos.list: ${v.status}`);
+    if (!v.ok) throw new YouTubeRefused(v.status, `youtube videos.list: ${v.status}`);
     const items =
       (
         (await v.json()) as {
@@ -215,6 +225,8 @@ export class YouTube {
           }[];
         }
       ).items ?? [];
+    const at = new Map(ids.map((id, i) => [id, i]));
+    items.sort((a, b) => (at.get(a.id) ?? 0) - (at.get(b.id) ?? 0));
     return items.map((x) => ({
       id: x.id,
       title: x.snippet.title,

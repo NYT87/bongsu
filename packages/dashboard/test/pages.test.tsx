@@ -708,13 +708,31 @@ describe("Videos: search, filters and order", () => {
     video("v3", "Old café", true, "public", "2026-11-30"),
     video("v4", "Draft cut", false, "private", null),
   ];
+  let older: typeof videos = [];
+  const list = () => ({
+    channels: [{ id: "c1", name: "Demo channel", videos: [...videos, ...older], older: !older.length }],
+    warnings: [],
+  });
   const titles = () => screen.queryAllByRole("link", { name: /market|caf|cut/i }).map((a) => a.textContent);
   beforeEach(() => {
+    older = [];
     fakeApi({
       "GET state": () => ({ body: state() }),
-      "GET videos": { body: { channels: [{ id: "c1", name: "Demo channel", videos }], warnings: [] } },
+      "GET videos": () => ({ body: list() }),
+      "GET videos?older=c1": () => {
+        older = [video("v5", "First café", false, "public", "2026-03-02")];
+        return { body: list() };
+      },
     });
     open("videos");
+  });
+
+  it("loads older videos of a channel, and says how far back the list goes", async () => {
+    expect(await screen.findByText("Listed back to 2026-11-30.")).toBeTruthy();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Load older" }));
+    expect(await screen.findByRole("link", { name: "First café" })).toBeTruthy();
+    // nothing older is left
+    expect(screen.queryByRole("button", { name: "Load older" })).toBeNull();
   });
 
   it("finds by title whatever the case and accents, with the kind and the state", async () => {

@@ -1,12 +1,13 @@
 // The app's calendar: Instagram plan items and what was posted, from the database, plus the YouTube accounts' uploads
 // (published or scheduled), read with each account's connection and cached for an hour.
-import { type Account, connectionSecret, listAccounts, youtubeAccounts } from "./accounts";
-import { type Upload, YouTube } from "./clients/youtube";
+import { type Account, listAccounts, youtubeAccounts } from "./accounts";
+import type { Upload } from "./clients/youtube";
 import { approvalState, latestApprovals } from "./data";
 import type { Env } from "./env";
 import { shiftDate, utcIso, zoneDate, zoneStamp, zoneToUnix } from "./formats/time";
 import { platform } from "./platforms/index";
 import { type Format, formatLabel } from "./platforms/types";
+import { channelUploads, extendUploads, reaches, recheckUploads } from "./uploads";
 import { bongsuVideos } from "./youtube-videos";
 
 export interface CalEvent {
@@ -29,34 +30,8 @@ export interface CalEvent {
   posted_at?: string; // "YYYY-MM-DD HH:MM" in the viewer's zone
 }
 
-/** How long a channel's cached uploads list stays fresh. */
-export const YT_TTL_S = 3600;
-
-/** A channel's recent uploads: the cached list (an hour) unless `refresh`. */
-export async function channelUploads(
-  env: Env,
-  fetcher: typeof fetch,
-  channel: Account,
-  refresh = false,
-  now = Math.floor(Date.now() / 1000),
-): Promise<Upload[]> {
-  const k = `yt_uploads:${channel.id}`;
-  if (!refresh) {
-    const row = await env.DB.prepare("SELECT value, updated_at FROM settings WHERE key = ?1")
-      .bind(k)
-      .first<{ value: string; updated_at: number }>();
-    if (row && now - row.updated_at < YT_TTL_S) return JSON.parse(row.value) as Upload[];
-  }
-  const oauth = await connectionSecret(env, channel.connection);
-  if (!oauth) throw new Error("no working connection");
-  const items = await new YouTube(oauth, fetcher).uploads(50);
-  await env.DB.prepare(
-    "INSERT INTO settings (key, value, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-  )
-    .bind(k, JSON.stringify(items), now)
-    .run();
-  return items;
-}
+/** Pages of older uploads one request reads, all channels together: two calls each, of the 50 a Worker's request has. */
+const OLDER_PAGES = 12;
 
 /** The channel and upload for a video id in a workspace: cached lists first, one refresh of each channel only when
  *  none has it (a video uploaded since the cache was read). */
@@ -85,14 +60,15 @@ const zoned = (unix: number, tz: string) => {
   return { date: s.slice(0, 10), time: s.slice(11, 16), at: utcIso(unix) };
 };
 
-/** A workspace's events between two dates (inclusive) on the viewer's clock, `ws.tz`. */
+/** A workspace's events between two dates (inclusive) on the viewer's clock, `ws.tz`. `older`: read the channels'
+ *  uploads back to `from` when the stored list doesn't go that far (a page someone opened, not the scheduler's runs). */
 export async function calendar(
   env: Env,
   fetcher: typeof fetch,
   ws: { id: string; tz: string },
   from: string,
   to: string,
-  refresh = false,
+  o: { refresh?: boolean; older?: boolean } = {},
 ): Promise<{ events: CalEvent[]; warnings: string[] }> {
   const tz = ws.tz;
   const events: CalEvent[] = [];
@@ -153,8 +129,29 @@ export async function calendar(
     ws.id,
   );
   for (const ch of channels) {
+    const name = ch.displayName ?? ch.handle;
     try {
-      for (const u of await channelUploads(env, fetcher, ch, refresh)) {
+      let uploads = await channelUploads(env, fetcher, ch, o.refresh);
+      if (o.older) {
+        try {
+          const pages = Math.max(1, Math.floor(OLDER_PAGES / channels.length));
+          const r = await extendUploads(env, fetcher, ch, { since: start, pages });
+          uploads = r.items;
+          const back = r.items.findLast((u) => u.when)?.when;
+          if (r.older && back && !reaches(r.items, start))
+            warnings.push(
+              `YouTube ${name}: read back to ${zoned(Math.floor(Date.parse(back) / 1000), tz).date} so far. Check YouTube again to go further.`,
+            );
+          const shown = uploads.filter(
+            (u) => u.when && Date.parse(u.when) >= start * 1000 && Date.parse(u.when) <= end * 1000,
+          );
+          uploads = await recheckUploads(env, fetcher, ch, new Set(shown.map((u) => u.id)));
+        } catch (e) {
+          // the stored videos still show
+          warnings.push(`YouTube ${name}: older videos weren't read: ${(e as Error).message}`);
+        }
+      }
+      for (const u of uploads) {
         if (!u.when || mine.has(u.id)) continue;
         const z = zoned(Math.floor(Date.parse(u.when) / 1000), tz);
         if (z.date < from || z.date > to) continue;
@@ -164,14 +161,14 @@ export async function calendar(
           format: "video",
           label: u.short ? "Short" : "Video",
           account: ch.id,
-          account_name: ch.displayName ?? ch.handle,
+          account_name: name,
           title: `${u.short ? "Short · " : ""}${u.title}`,
           status: u.privacy === "public" ? "public" : u.privacy === "private" ? "scheduled" : u.privacy,
           url: `https://youtu.be/${u.id}`,
         });
       }
     } catch (e) {
-      warnings.push(`YouTube ${ch.displayName ?? ch.handle}: ${(e as Error).message}`);
+      warnings.push(`YouTube ${name}: ${(e as Error).message}`);
     }
   }
   events.sort((a, b) => a.at.localeCompare(b.at));

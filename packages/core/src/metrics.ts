@@ -2,7 +2,6 @@
 // providers, run by the inbox cron).
 import { type Account, workingAccounts } from "./accounts";
 import { BudgetSpent, canAfford, type StepDeps } from "./budget";
-import { channelUploads, YT_TTL_S } from "./calendar";
 import type { Upload } from "./clients/youtube";
 import {
   METRICS_ATTEMPTS_PER_RUN,
@@ -20,6 +19,7 @@ import { shiftDate, zoneDate, zoneToUnix } from "./formats/time";
 import { providerFor } from "./providers/index";
 import type { Provider } from "./providers/types";
 import { YouTubeProvider, youtubeAnalytics } from "./providers/youtube";
+import { channelUploads, extendUploads, reaches, YT_TTL_S } from "./uploads";
 import { bongsuVideos } from "./youtube-videos";
 
 /** The Instagram insight names; `saved` is stored in the `saves` column. */
@@ -36,6 +36,8 @@ const ANALYTICS_LAG_S = 72 * 3600;
 export const METRICS_UNIT_CALLS = 3;
 /** The calls one refresh of a channel's uploads list makes: a token, channels, playlistItems and videos.list. */
 const METRICS_REFRESH_CALLS = 4;
+/** …and one page of older uploads: a token, playlistItems and videos.list. */
+const METRICS_OLDER_CALLS = 3;
 
 /** A post's insights, with the follow metrics when the media type has them: one call for all; when Instagram refuses
  *  the metrics ("metric[n] must be one of …", a 400 that names them), one retry without them, so an older post or an
@@ -282,7 +284,8 @@ async function stampFailure(env: Env, stamps: string[], nowS: number) {
 /**
  * The YouTube accounts' upload lists for this run: the cached list when fresh; of the stale (or missing) ones, the
  * METRICS_REFRESH_PER_RUN oldest are refreshed, the rest keep their cached list (if any) until a later run, so a
- * workspace with many channels doesn't refresh them all at once.
+ * workspace with many channels doesn't refresh them all at once. One list a run that doesn't go back to the sampling
+ * stop yet gets its next page of older uploads, the one tried longest ago: a new channel's 90 days take a few runs.
  */
 async function uploadLists(env: Env, deps: StepDeps, nowS: number) {
   const cached = await settingsLike(env, "yt_uploads:");
@@ -309,6 +312,23 @@ async function uploadLists(env: Env, deps: StepDeps, nowS: number) {
       }
     }
     if (uploads) out.push({ account, uploads });
+  }
+  const tried = await settingsLike(env, "yt_more:");
+  const short = out
+    .filter(({ account, uploads }) => {
+      const more = tried.get(account.id);
+      return more && (JSON.parse(more.value) as { next: string | null }).next !== null
+        ? !reaches(uploads, nowS - METRICS_STOP_S)
+        : false;
+    })
+    .sort((a, b) => (tried.get(a.account.id)?.updated_at ?? 0) - (tried.get(b.account.id)?.updated_at ?? 0))[0];
+  if (short && canAfford(deps, METRICS_OLDER_CALLS)) {
+    try {
+      const o = { since: nowS - METRICS_STOP_S, pages: 1 };
+      short.uploads = (await extendUploads(env, deps.fetch, short.account, o, nowS)).items;
+    } catch (e) {
+      console.log(`metrics ${short.account.id}: ${(e as Error).message}`); // a later run goes on
+    }
   }
   return out;
 }
@@ -411,7 +431,8 @@ export async function sampleMetrics(env: Env, deps: StepDeps): Promise<{ sampled
   const statsOf = (c: Candidate) => {
     let p = stats.get(c.account.id);
     if (!p) {
-      const mine = due.filter((d) => d.account.id === c.account.id);
+      // one call's worth, the oldest due first: a run samples far fewer (METRICS_ATTEMPTS_PER_RUN)
+      const mine = due.filter((d) => d.account.id === c.account.id).slice(0, 50);
       const ids = mine.map((d) => d.mediaId);
       p = providerFor(env, deps.fetch, c.account).then(async (pr) => {
         if (!(pr instanceof YouTubeProvider)) throw new Error("no YouTube provider");

@@ -82,7 +82,9 @@ with its own passkey session, so a link may ask you to sign in.
 
 A month grid with a coloured dot for each item on a day, and a ring around a dot that needs approval. Tap a day to list
 it below. The calendar shows your Instagram items and your YouTube videos. YouTube is read from YouTube itself and
-refreshes on its own every hour; **Check YouTube now** reads it at once.
+refreshes on its own every hour; **Check YouTube now** reads it at once. An older month is read from YouTube the first
+time you open it, so it can take a few seconds; if a channel has more videos than one read covers, the page says how far
+back it got, and **Check YouTube now** goes on from there.
 
 ![Calendar](assets/app/calendar-light.png)
 

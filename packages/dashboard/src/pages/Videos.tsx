@@ -20,7 +20,8 @@ interface VideoRow {
 }
 
 interface VideoList {
-  channels: { id: string; name: string; videos: VideoRow[] }[];
+  /** `older`: YouTube has videos of the channel older than the ones listed. */
+  channels: { id: string; name: string; videos: VideoRow[]; older: boolean }[];
   warnings: string[];
 }
 
@@ -37,6 +38,12 @@ const kindOf = (v: VideoRow) => (v.short ? "Short" : "Video");
 const byWhen = (newest: boolean) => (a: VideoRow, b: VideoRow) => {
   if (!a.when_at || !b.when_at) return Number(!a.when_at) - Number(!b.when_at);
   return a.when_at.localeCompare(b.when_at) * (newest ? -1 : 1);
+};
+
+/** How far back the list goes: the search and the filters only see these. */
+const since = (videos: VideoRow[]) => {
+  const oldest = videos.filter((v) => v.when).sort(byWhen(false))[0]?.when;
+  return oldest ? `Listed back to ${oldest.slice(0, 10)}.` : "";
 };
 
 export function Videos(_: Props) {
@@ -63,6 +70,21 @@ export function Videos(_: Props) {
   const [busy, setBusy] = useState(false);
   // "Check YouTube now" reads past the hour's cache; the next plain load goes back to it
   const check = () => (path === "videos?refresh=1" ? reload() : setPath("videos?refresh=1"));
+  const [loading, setLoading] = useState<string | null>(null);
+  const loadOlder = async (id: string) => {
+    setLoading(id);
+    try {
+      const r = await api<VideoList>(`videos?older=${encodeURIComponent(id)}`);
+      for (const text of r.warnings) toast({ ok: false, text });
+      // they are kept in the list now: a plain load shows them
+      if (path === "videos") reload();
+      else setPath("videos");
+    } catch (e) {
+      toast({ ok: false, text: errorText(e) });
+    } finally {
+      setLoading(null);
+    }
+  };
   const start = (v: VideoRow) => {
     setEditing(v.id);
     setErr(null);
@@ -260,6 +282,19 @@ export function Videos(_: Props) {
                       ))}
                     </tbody>
                   </table>
+                </div>
+              )}
+              {ch.older && (
+                <div className="row">
+                  <button
+                    type="button"
+                    className="ds-btn ds-btn--secondary ds-btn--md"
+                    disabled={loading !== null}
+                    onClick={() => loadOlder(ch.id)}
+                  >
+                    {loading === ch.id ? "Loading…" : "Load older"}
+                  </button>
+                  <span className="muted">{since(ch.videos)}</span>
                 </div>
               )}
             </Card>

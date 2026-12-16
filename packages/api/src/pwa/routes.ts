@@ -516,14 +516,10 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     const ws = { id: me(c).workspaceId, tz };
     return c.json({
       month,
-      ...(await calendar(
-        c.env,
-        fetcher,
-        ws,
-        `${month}-01`,
-        `${month}-${String(last).padStart(2, "0")}`,
-        c.req.query("refresh") === "1",
-      )),
+      ...(await calendar(c.env, fetcher, ws, `${month}-01`, `${month}-${String(last).padStart(2, "0")}`, {
+        refresh: c.req.query("refresh") === "1",
+        older: true,
+      })),
     });
   });
 
@@ -543,7 +539,10 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     const tz = await zone(c);
     const date = c.req.query("date") ?? zoneDate(new Date(), tz);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return c.json({ error: "date must be YYYY-MM-DD" }, 400);
-    return c.json({ date, ...(await calendar(c.env, fetcher, { id: me(c).workspaceId, tz }, date, date)) });
+    return c.json({
+      date,
+      ...(await calendar(c.env, fetcher, { id: me(c).workspaceId, tz }, date, date, { older: true })),
+    });
   });
 
   // A draft becomes a scheduled item (texts and media in D1); it's approved afterwards like any other item.

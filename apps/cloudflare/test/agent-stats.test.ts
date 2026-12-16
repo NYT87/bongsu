@@ -1,10 +1,12 @@
 // Stats for agents (Phase 9): get_metrics, get_account_metrics and list_performance through MCP and REST, and the
 // metrics ingest behind its opt-in scope.
 import { env, exports } from "cloudflare:workers";
+import { findAccount } from "@bongsu/core/accounts";
 import { sha256Hex } from "@bongsu/core/formats/approved";
 import { zoneToUnix } from "@bongsu/core/formats/time";
+import { channelUploads, extendUploads } from "@bongsu/core/uploads";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { clearPlan, seedAccounts, seedReel, World } from "./world";
+import { clearPlan, seedAccounts, seedReel, testEnv, World } from "./world";
 
 const KEY = "bongsu_statsstatsstatsstatsstatsst";
 const TZ = "Asia/Seoul"; // the default workspace's
@@ -60,6 +62,7 @@ beforeEach(async () => {
     [
       "DELETE FROM api_keys",
       "DELETE FROM rate_limits",
+      "DELETE FROM settings WHERE key LIKE 'yt_%'",
       "DELETE FROM post_metrics",
       "DELETE FROM account_metrics",
       "DELETE FROM trial_posts",
@@ -346,6 +349,27 @@ describe("stats at scale and the ingest's guards", () => {
     expect(r.status).toBe(400); // the six unknown ones
     expect(w.ytListCalls - before).toBeLessThanOrEqual(4); // main and vlogs: a cached read and one refresh each
     expect(String(r.json.error)).toContain("posts[1]");
+  });
+
+  it("takes a video older than a channel's 50 latest once it was read, not before", async () => {
+    w.ytUploads = Array.from({ length: 120 }, (_, n) => ({
+      id: `vid-${String(n).padStart(7, "0")}`,
+      title: `Video ${n}`,
+      privacy: "public",
+      publishedAt: iso(noon("2026-10-10") - n * 86400),
+      duration: "PT30S",
+    }));
+    const row = { key: "video:vid-0000090", at: iso(noon("2026-10-11")), views: 5 };
+    const ch = await findAccount(env.DB, "main", "default");
+    if (!ch) throw new Error("no main channel");
+    const e = await testEnv(env);
+    await channelUploads(e, w.fetch, ch);
+    expect((await send({ posts: [row] })).status).toBe(400);
+    await extendUploads(e, w.fetch, ch, { pages: 2 });
+    expect((await send({ posts: [row] })).status).toBe(200);
+    expect(
+      await env.DB.prepare("SELECT account, views FROM post_metrics WHERE item_key = 'video:vid-0000090'").first(),
+    ).toEqual({ account: "main", views: 5 });
   });
 
   it("a malformed to is a 400", async () => {
