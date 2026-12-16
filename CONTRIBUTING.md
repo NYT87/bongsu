@@ -2,7 +2,7 @@
 
 Thanks for helping. The short version:
 
-1. Node 22 and pnpm (`corepack enable`), then `pnpm install`. This also installs the git hooks.
+1. Node 22 (22.19 or later, for wrangler) and pnpm (`corepack enable`), then `pnpm install`. This also installs the git hooks.
    The hooks run `pnpm`; if your editor or git client can't find it (for example Node from nvm), add a git-ignored
    `lefthook-local.yml` with `rc: ./.lefthook.rc` and put the `export PATH=…` line for your Node in `.lefthook.rc`.
 2. Make the change with tests. See [docs/development.md](docs/development.md) for the layout and commands.

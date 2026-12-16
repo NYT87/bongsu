@@ -1,6 +1,6 @@
 # Development
 
-Node 22 and pnpm (`corepack enable`). One workspace:
+Node 22 (22.19 or later, for wrangler) and pnpm (`corepack enable`). One workspace:
 
 ```
 packages/
