@@ -52,7 +52,7 @@ In development mode, only Instagram accounts with a role on the app can be conne
 
 2. Accept it from Instagram: on the web, [instagram.com/accounts/manage_access](https://www.instagram.com/accounts/manage_access/)
    → **Tester invites** → Accept (in the app: Settings → Website permissions → Apps and websites → Tester invites). The **Tester invites** tab
-   is missing on an account with no invite: check that you're signed in with the one you added.
+   is missing on an account that was never invited: check that you're signed in with the one you added.
 
    <!-- screenshot: instagram.com/accounts/manage_access, Tester invites tab, with the app's invite and its Accept button; blur the Instagram username and photo
    ![Instagram: accepting the tester invite](assets/meta/5-tester-invite.png) -->

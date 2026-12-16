@@ -22,5 +22,5 @@ In the code: images in `site/docs/assets/meta/`, used by `site/docs/instagram-gr
 
 ## Watch out
 - The Instagram login setup Bongsu uses is marked legacy by Meta (seen 2026-12-16): new features go to Unified login, which needs a business portfolio.
-- The tester invite screenshot is still missing: Instagram showed no "Tester invites" tab on an account without a pending invite.
+- The tester invite screenshot is still missing: the tab shows only on an invited account, and once accepted it has no Accept button. To get a pending invite again, remove the tester and add it back; Meta asks the owner for their Facebook password.
 - `pnpm check-personal` can't read images, and a new worktree has no `.personal-strings`, so it checks nothing there until you copy that file in.
