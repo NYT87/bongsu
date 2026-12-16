@@ -291,7 +291,7 @@ bar (96px plus the safe area; 210px when the approve bar is showing).
 - **Bottom tab bar:** fixed; five tabs in order of use (Today, Calendar, Queue, Drafts, Stats), each a 24px icon over a
   12px label, about 76px wide. Queue and Drafts carry an amber count badge (items needing approval, open drafts).
 - **Wide screen (1024px and up):** the tab bar becomes a 220px side menu on the left (icon beside a 15px label), with
-  a **Dashboard** entry at its foot for admins and editors (on a phone that link is a Settings card instead). The
+  a **Dashboard** entry at its foot for admins and editors (a phone has no link to it). The
   workspace picker stays in the header. The column widens to 1200px with 32px gutters; the workspace sheet sits centred
   as a dialog; the Calendar shows the chosen day's list beside the month, and its cells name up to three posts (13px,
   up to two lines, each with its channel dot) in place of the dots. The approve bar keeps the side menu beside it.
@@ -356,7 +356,7 @@ Soft, thumb-sized and decisive; 44px minimum height everywhere.
 - **Danger:** card-coloured, Stop Red border and text. **Always asks once, in place** before acting: an inline red-edged
   box ("Pause publishing in this workspace? Nothing goes out until you resume here.") with Cancel and the action.
 - **Icon button:** 44px square (calendar month arrows; the save button to the right of a field that saves alone, named
-  "Save: <field>").
+  "Save: <field>"; one per platform under **Connect new account** in Settings, named "Connect Instagram").
 - **Disabled:** 50% opacity; a blocked Approve says why ("Fix 2 problems first").
 
 ### Pills and badges

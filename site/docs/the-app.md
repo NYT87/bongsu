@@ -71,8 +71,8 @@ On a screen about 1024 pixels wide or more, the tab bar becomes a menu down the 
 the pages use more of the width. The Calendar shows the chosen day beside the month instead of below it, and each day
 names its posts. Narrower screens, phones included, are unchanged.
 
-Admins and editors also get a link to the [workspace dashboard](the-dashboard.md): **Dashboard** in the side menu, and
-**Workspace dashboard** in Settings on a phone. It opens in the workspace you have open in the app, and the dashboard's
+Admins and editors also get a link to the [workspace dashboard](the-dashboard.md): **Dashboard** in the side menu, on
+a wide screen. On a phone, open `/dashboard/` on the same address instead. The link opens in the workspace you have open in the app, and the dashboard's
 **Creator view** link brings you back the same way. Each side signs you in
 with its own passkey session, so a link may ask you to sign in.
 
@@ -214,11 +214,12 @@ subscribers need the analytics scope (see [YouTube](youtube.md#2-connect-the-cha
 
 ## Connecting accounts
 
-Admins and creators connect their own accounts from **Settings → Accounts**: **Connect Instagram** and **Connect
-YouTube** sign in with the account and bring you back to Settings, where the accounts it reached are listed.
+Admins and creators connect their own accounts from **Settings → Accounts**: under **Connect new account**, the
+Instagram or YouTube icon signs in with the account and brings you back to Settings, where it is listed with its
+platform's icon.
 **Reconnect** signs in again when a connection is marked "needs reconnecting". The accounts belong to the workspace
-you're in. If a button says the instance admin has to add its OAuth app first, ask them: the Meta and Google apps are
-set up once for the whole instance ([The dashboard](the-dashboard.md#oauth-apps)). Editors don't see this.
+you're in. If a platform's icon is missing, ask the instance admin to set it up: the Meta and Google apps are added once
+for the whole instance ([The dashboard](the-dashboard.md#oauth-apps)). Editors don't see this.
 
 If connecting from the app installed on your home screen says to start again, your phone probably opened the sign-in in
 a separate browser. Open Bongsu in the phone's browser (Safari on iPhone) and connect from there.

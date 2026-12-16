@@ -276,7 +276,7 @@ function SignedIn({ me, hash, onRefresh }: { me: Me; hash: string; onRefresh: ()
           );
         })}
         {canDashboard(me) && (
-          // the side menu's (wide screens); a phone's bottom tabs stay the five, with the link in Settings
+          // the side menu's (wide screens); a phone's bottom tabs stay the five, without it
           <a href={dashboardHref(me)} className="ds-tabbar__item side-only">
             <span className="tab-icon">{ICON.dashboard}</span>
             <span className="tab-label">{t("nav.dashboard")}</span>

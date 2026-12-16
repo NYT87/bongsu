@@ -628,7 +628,13 @@ describe("connecting into the workspace the flow started from", () => {
     await youtubeFromApp(cara);
     r = (await app(cara, "/app-api/connections")).json as typeof r;
     expect(r.connections).toEqual([
-      expect.objectContaining({ provider: "youtube", label: "Our Channel", status: "ok", accounts: ["ourchannel"] }),
+      expect.objectContaining({
+        provider: "youtube",
+        platform: "youtube",
+        label: "Our Channel",
+        status: "ok",
+        accounts: ["ourchannel"],
+      }),
     ]);
     // without the Meta app, starting Instagram says who has to add it
     const ig = await app(cara, "/app-api/connect/instagram/start", {});

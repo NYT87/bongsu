@@ -562,9 +562,24 @@ export const ICON = {
     </>,
     20,
   ),
+  threads: svg(
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" />
+    </>,
+    20,
+  ),
+  bluesky: svg(
+    <path d="M12 11C10.5 8 7 4.5 4.2 4 2.6 3.8 2.5 5.5 2.8 8c.3 3 1.2 4.5 4.7 4.5-3 .5-4 2.5-2 4.5 3 3 5.5 0 6.5-3 1 3 3.5 6 6.5 3 2-2 1-4-2-4.5 3.5 0 4.4-1.5 4.7-4.5.3-2.5.2-4.2-1.4-4C17 4.5 13.5 8 12 11z" />,
+    20,
+  ),
   chevR: svg(<path d="M9 18l6-6-6-6" />, 22),
   chevD: svg(<path d="M6 9l6 6 6-6" />, 14),
 };
+
+/** The platform's own icon; null for one the app has none for. */
+export const platformIcon = (id: string): ReactNode =>
+  id === "instagram" || id === "youtube" || id === "threads" || id === "bluesky" ? ICON[id] : null;
 
 /** The instance's name (build input BONGSU_APP_NAME, site/docs/configuration.md). */
 export const BRAND = __APP_BRAND__;

@@ -632,9 +632,11 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
         .all<{ id: string; provider: string; label: string | null; status: string; expires_at: number | null }>();
       const accounts = await listAccounts(c.env.DB, { workspaceId: ws, all: true });
       const apps = await readyAppIds(c.env.DB, ws);
+      const platformOf = new Map(connectSpecs().map((k) => [k.provider, k.platform]));
       return {
         connections: r.results.map((x) => ({
           ...x,
+          platform: platformOf.get(x.provider) ?? null,
           accounts: accounts.filter((a) => a.connection?.id === x.id).map((a) => a.id),
         })),
         // what can be connected from here: the authorization flows; `ready` once the instance's OAuth app is added
