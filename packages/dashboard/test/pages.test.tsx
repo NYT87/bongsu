@@ -204,6 +204,21 @@ describe("Members: Edit name", () => {
   });
 });
 
+describe("Members: nobody yet", () => {
+  // an instance admin can open a workspace that has no members: they aren't listed themselves
+  it("says so instead of an empty table, and offers the invite", async () => {
+    fakeApi({
+      "GET state": () => ({ body: { ...state(), instanceAdmin: true } }),
+      "GET members": () => ({ body: { members: [], invites: [] } }),
+    });
+    open("members");
+    expect(await screen.findByText(/^No members yet\./)).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Invite someone" }));
+    expect(screen.getByLabelText("Their email")).toBeTruthy();
+  });
+});
+
 describe("Connections: a Bluesky app password", () => {
   it("asks for the handle and an app password, not a token", async () => {
     const calls = fakeApi({
@@ -582,6 +597,211 @@ describe("Workspaces: the instance admins (#139)", () => {
       { userId: "u2", on: false },
       { userId: "u3", on: true },
     ]);
+  });
+});
+
+describe("Accounts: a card per account, with its platform's settings", () => {
+  const account = (id: string, platform: string, more: object) => ({
+    id,
+    platform,
+    handle: id,
+    name: id,
+    status: "active",
+    connection: { id: `c-${id}`, provider: platform, label: `@${id}`, status: "ok" },
+    trialReels: null,
+    captionRules: null,
+    youtube: null,
+    ...more,
+  });
+  const rules = { hashtagMax: 5, foldChars: 125, languageChecks: true };
+  const platform = (id: string, name: string, plural: string) => ({
+    id,
+    name,
+    accountNoun: "account",
+    formats: [{ format: "x", plural }],
+    features: { comments: true },
+  });
+  const routes = {
+    "GET state": () => ({ body: state() }),
+    "GET accounts": () => ({
+      body: {
+        platforms: [
+          platform("instagram", "Instagram", "Reels"),
+          platform("youtube", "YouTube", "Videos"),
+          platform("bluesky", "Bluesky", "Posts"),
+        ],
+        accounts: [
+          account("demo_travel", "instagram", {
+            trialReels: { capable: true, on: false },
+            captionRules: { ...rules, defaults: rules },
+          }),
+          account("demo_vlogs", "youtube", { youtube: { madeForKids: null, category: null } }),
+          account("demo_running", "bluesky", {}),
+        ],
+      },
+    }),
+  };
+  const card = async (name: string) =>
+    (await screen.findByRole("heading", { name: new RegExp(`^${name}`) })).closest(".ds-card") as HTMLElement;
+
+  it("shows each platform its own settings only", async () => {
+    fakeApi(routes);
+    open("accounts");
+    const instagram = within(await card("demo_travel"));
+    expect(instagram.getByLabelText(/^Trial Reels by default/)).toBeTruthy();
+    expect(instagram.getByLabelText("Hashtags max")).toBeTruthy();
+    expect(instagram.queryByLabelText("Category")).toBeNull();
+    const youtube = within(await card("demo_vlogs"));
+    expect(youtube.getByLabelText("Category")).toBeTruthy();
+    expect(youtube.getByLabelText(/^Made for kids/)).toBeTruthy();
+    expect(youtube.queryByLabelText("Hashtags max")).toBeNull();
+    const bluesky = within(await card("demo_running"));
+    expect(bluesky.getByText("Posts")).toBeTruthy();
+    expect(bluesky.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("saves one setting at a time, and shows a refusal in that account's card, with the saved value back", async () => {
+    const calls = fakeApi({
+      ...routes,
+      "POST accounts/demo_travel": { body: { updated: true } },
+      "POST accounts/demo_vlogs": { status: 409, body: { error: "Not now." } },
+    });
+    open("accounts");
+    const user = userEvent.setup();
+    await user.type(within(await card("demo_travel")).getByLabelText("Hashtags max"), "3");
+    await user.tab();
+    await user.click(within(await card("demo_travel")).getByLabelText(/^Trial Reels by default/));
+    const category = within(await card("demo_vlogs")).getByLabelText("Category") as HTMLSelectElement;
+    await user.selectOptions(category, "Music");
+    expect((await within(await card("demo_vlogs")).findByRole("alert")).textContent).toBe("Not now.");
+    expect(category.selectedOptions[0].text).toBe("People & Blogs");
+    expect(within(await card("demo_travel")).queryByRole("alert")).toBeNull();
+    expect(calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([
+      { captionRules: { hashtagMax: 3 } },
+      { trialReels: true },
+      { youtube: { category: "10" } },
+    ]);
+  });
+
+  it("keeps a category that isn't in the list, by its number", async () => {
+    const vlogs = account("demo_vlogs", "youtube", { youtube: { madeForKids: null, category: "43" } });
+    fakeApi({ ...routes, "GET accounts": { body: { platforms: [], accounts: [vlogs] } } });
+    open("accounts");
+    const category = within(await card("demo_vlogs")).getByLabelText("Category") as HTMLSelectElement;
+    expect(category.selectedOptions[0].text).toBe("Category 43");
+  });
+});
+
+describe("Videos: search, filters and order", () => {
+  const video = (id: string, title: string, short: boolean, status: string, day: string | null) => ({
+    id,
+    title,
+    short,
+    status,
+    when: day && `${day} 18:00`,
+    when_at: day && `${day}T09:00:00Z`,
+    url: `https://youtu.be/${id}`,
+  });
+  const videos = [
+    video("v1", "Night market", true, "scheduled", "2026-12-20"),
+    video("v2", "Café tour", false, "public", "2026-12-04"),
+    video("v3", "Old café", true, "public", "2026-11-30"),
+    video("v4", "Draft cut", false, "private", null),
+  ];
+  const titles = () => screen.queryAllByRole("link", { name: /market|caf|cut/i }).map((a) => a.textContent);
+  beforeEach(() => {
+    fakeApi({
+      "GET state": () => ({ body: state() }),
+      "GET videos": { body: { channels: [{ id: "c1", name: "Demo channel", videos }], warnings: [] } },
+    });
+    open("videos");
+  });
+
+  it("finds by title whatever the case and accents, with the kind and the state", async () => {
+    const user = userEvent.setup();
+    const search = await screen.findByLabelText("Search by title");
+    expect(titles()).toEqual(["Night market", "Café tour", "Old café", "Draft cut"]);
+    await user.type(search, "CAFE");
+    expect(titles()).toEqual(["Café tour", "Old café"]);
+    await user.selectOptions(screen.getByLabelText("Kind"), "Short");
+    expect(titles()).toEqual(["Old café"]);
+    await user.selectOptions(screen.getByLabelText("State"), "scheduled");
+    expect(screen.getByText("No videos match.")).toBeTruthy();
+    await user.clear(search);
+    expect(titles()).toEqual(["Night market"]);
+  });
+
+  it("turns the order around from the Published column, a video without a date last either way", async () => {
+    const user = userEvent.setup();
+    const sort = await screen.findByRole("button", { name: "Published" });
+    expect(sort.closest("th")?.getAttribute("aria-sort")).toBe("descending");
+    await user.click(sort);
+    expect(sort.closest("th")?.getAttribute("aria-sort")).toBe("ascending");
+    expect(titles()).toEqual(["Old café", "Café tour", "Night market", "Draft cut"]);
+    await user.click(sort);
+    expect(titles()).toEqual(["Night market", "Café tour", "Old café", "Draft cut"]);
+  });
+});
+
+describe("a link from the app (?w=)", () => {
+  // the server's session: where the dashboard was last, until the switch moves it
+  let current: string;
+  const names: Record<string, string> = { w1: "Demo Travel", w2: "Demo Running" };
+  const routes = (over: object = {}) => ({
+    "GET state": () => ({
+      body: {
+        ...state(),
+        ...over,
+        workspace: { id: current, name: names[current], iconUrl: null },
+        workspaces: Object.entries(names).map(([id, name]) => ({ id, name, role: "admin", iconUrl: null })),
+      },
+    }),
+    "POST session/workspace": (b: unknown) => {
+      current = (b as { id: string }).id;
+      return { body: { ok: true, id: current } };
+    },
+  });
+  beforeEach(() => {
+    current = "w1";
+  });
+  const switches = (calls: { method: string; path: string }[]) =>
+    calls.filter((c) => c.path === "session/workspace").length;
+
+  it("opens the workspace the app was in, on the page the link names, and takes it off the address", async () => {
+    const calls = fakeApi(routes());
+    open("start?w=w2");
+    expect(await screen.findByRole("button", { name: "Workspace: Demo Running. Switch workspace" })).toBeTruthy();
+    expect(location.pathname + location.search).toBe("/dashboard/start");
+    expect(switches(calls)).toBe(1);
+  });
+
+  it("doesn't switch when the dashboard is there already", async () => {
+    const calls = fakeApi(routes());
+    open("?w=w1");
+    expect(await screen.findByRole("button", { name: "Workspace: Demo Travel. Switch workspace" })).toBeTruthy();
+    expect(switches(calls)).toBe(0);
+  });
+
+  it("says so when the person can't open it, and stays where the dashboard was", async () => {
+    fakeApi({
+      ...routes(),
+      "POST session/workspace": { status: 403, body: { error: "you can't open that workspace" } },
+    });
+    open("?w=w2");
+    expect((await screen.findByText(/You can't open that workspace here/)).getAttribute("role")).toBe("alert");
+    expect(screen.getByRole("button", { name: "Workspace: Demo Travel. Switch workspace" })).toBeTruthy();
+  });
+
+  it("signed out, waits for the sign-in before switching", async () => {
+    const calls = fakeApi(routes({ signedIn: false, user: null }));
+    open("?w=w2");
+    expect(await screen.findByRole("heading", { name: /sign in/i })).toBeTruthy();
+    expect(switches(calls)).toBe(0);
+    // signed in: the state is loaded again, as after the passkey
+    const after = fakeApi(routes());
+    dispatchEvent(new Event("bongsu:state-stale"));
+    expect(await screen.findByRole("button", { name: "Workspace: Demo Running. Switch workspace" })).toBeTruthy();
+    expect(switches(after)).toBe(1);
   });
 });
 

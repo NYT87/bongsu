@@ -35,6 +35,8 @@
   },
   "exports": {
     "./tokens.css": "./src/tokens.css",
-    "./theme": "./src/theme.ts"
+    "./theme": "./src/theme.ts",
+    "./workspace-link": "./src/workspace-link.ts",
+    "./yt-categories": "./src/yt-categories.ts"
   }
 }

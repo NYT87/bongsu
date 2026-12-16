@@ -157,6 +157,8 @@ export function Members({ state }: Props) {
         )}
         {!data ? (
           <Loading error={error} retry={reload} />
+        ) : data.members.length === 0 ? (
+          <p className="empty">No members yet. Invite someone to work in this workspace.</p>
         ) : (
           <div className="ds-table-wrap">
             <table className="ds-table ds-table--wrap ds-table--stack">

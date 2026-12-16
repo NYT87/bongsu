@@ -84,7 +84,7 @@ describe("the You card", () => {
     render(<YouCard me={base} onRefresh={onRefresh} />);
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("Shown in Demo Travel as"), " Captain  ");
-    await user.click(screen.getAllByRole("button", { name: "Save" })[1]);
+    await user.click(screen.getByRole("button", { name: "Save: Shown in Demo Travel as" }));
     expect(await screen.findByText("Saved.")).toBeTruthy();
     expect(calls).toEqual([{ method: "POST", path: "me/display-name", body: { name: "Captain" } }]);
     expect(onRefresh).toHaveBeenCalledOnce();
@@ -94,7 +94,7 @@ describe("the You card", () => {
     fakeApi({ "POST me/name": { status: 400, body: { error: "A name is at most 60 characters." } } });
     const onRefresh = vi.fn();
     render(<YouCard me={base} onRefresh={onRefresh} />);
-    await userEvent.setup().click(screen.getAllByRole("button", { name: "Save" })[0]);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Save: Name" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe("A name is at most 60 characters.");
     expect(screen.getAllByRole("alert")).toHaveLength(1);
@@ -134,6 +134,14 @@ describe("the workspace picker", () => {
     render(<WorkspaceSheet me={me} onClose={() => {}} onSwitched={() => {}} />);
     expect(row("Demo Travel").querySelector("img.ws-icon")?.getAttribute("src")).toBe("/icons/w1.png");
     expect(row("Demo Running").querySelector("img")).toBeNull();
+  });
+
+  it("opens with the focus on the current workspace, wherever it is in the list", () => {
+    const second: Me = { ...me, workspace: { ...me.workspace, id: "w2", name: "Demo Running" } as Me["workspace"] };
+    render(<WorkspaceSheet me={second} onClose={() => {}} onSwitched={() => {}} />);
+    const button = row("Demo Running").querySelector("button");
+    expect(button?.getAttribute("aria-current")).toBe("true");
+    expect(document.activeElement).toBe(button);
   });
 
   it("marks where the session is, and a click on another moves the session there, to Today", async () => {
@@ -312,6 +320,54 @@ describe("the theme (#141)", () => {
   });
 });
 
+describe("the Accounts card", () => {
+  const providers = (ready: string[]) =>
+    ["instagram", "youtube", "threads"].map((p) => ({ provider: p, platform: p, label: p, ready: ready.includes(p) }));
+  const channel = {
+    id: "c1",
+    provider: "youtube",
+    platform: "youtube",
+    label: "Demo Channel",
+    status: "ok",
+    accounts: ["demo_travel"],
+  };
+  const card = async (body: object) => {
+    location.hash = "#/settings";
+    const calls = fakeApi({
+      "GET me": { body: { ...base, connects: true } },
+      "GET connections": { body },
+      "POST connect/instagram/start": { status: 400, body: { error: "not now" } },
+    });
+    render(<App />);
+    const el = (await screen.findByRole("heading", { name: "Accounts" })).closest(".ds-card") as HTMLElement;
+    return { calls, el };
+  };
+  afterEach(() => {
+    location.hash = "";
+  });
+
+  it("shows each connection with its platform's icon, and an icon for each platform that can be connected", async () => {
+    const { calls, el } = await card({ connections: [channel], providers: providers(["instagram", "youtube"]) });
+    const row = within(el).getByRole("listitem");
+    expect(row.textContent).toBe("Youtube: Demo ChannelReconnect");
+    expect(row.querySelector("svg")).not.toBeNull();
+    expect(within(el).getByRole("heading", { name: "Connect new account" })).toBeTruthy();
+    expect(within(el).getByRole("button", { name: "Connect Youtube" }).querySelector("svg")).not.toBeNull();
+    await userEvent.setup().click(within(el).getByRole("button", { name: "Connect Instagram" }));
+    expect(await within(el).findByText("not now")).toBeTruthy();
+    expect(calls.some((c) => c.path === "connect/instagram/start")).toBe(true);
+    // Threads isn't set up: nothing about it here
+    expect(el.textContent).not.toMatch(/threads|OAuth/i);
+  });
+
+  it("has no way to connect when no platform is set up", async () => {
+    const { el } = await card({ connections: [], providers: providers([]) });
+    expect(await within(el).findByText("Nothing connected yet.")).toBeTruthy();
+    expect(within(el).queryByRole("heading", { name: "Connect new account" })).toBeNull();
+    expect(within(el).queryByRole("button")).toBeNull();
+  });
+});
+
 describe("the dashboard link", () => {
   const as = (role: "admin" | "editor" | "creator"): Me => ({
     ...base,
@@ -327,24 +383,15 @@ describe("the dashboard link", () => {
     location.hash = "";
   });
 
-  it("admins and editors get it in Settings, creators don't", async () => {
-    for (const role of ["admin", "editor"] as const) {
-      await app(role, "#/settings");
-      const card = screen.getByRole("heading", { name: "Workspace dashboard" }).closest(".ds-card") as HTMLElement;
-      expect(within(card).getByRole("link", { name: "Dashboard" }).getAttribute("href")).toBe("/dashboard/");
-      cleanup();
-    }
-    await app("creator", "#/settings");
-    expect(screen.queryByRole("heading", { name: "Workspace dashboard" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Dashboard" })).toBeNull();
-  });
-
   // happy-dom applies no media queries: the class is what the CSS hides below the breakpoint (styles.test.ts)
-  it("the dashboard link sits in the side menu", async () => {
+  it("the dashboard link sits in the side menu only, not in Settings", async () => {
     const nav = await app("admin", "#/");
     const link = within(nav).getByRole("link", { name: "Dashboard" });
-    expect(link.getAttribute("href")).toBe("/dashboard/");
+    expect(link.getAttribute("href")).toBe("/dashboard/?w=w1");
     expect(link.classList.contains("side-only")).toBe(true);
+    cleanup();
+    await app("admin", "#/settings");
+    expect(screen.getAllByRole("link", { name: "Dashboard" })).toHaveLength(1);
     cleanup();
     expect(within(await app("creator", "#/")).queryByRole("link", { name: "Dashboard" })).toBeNull();
   });

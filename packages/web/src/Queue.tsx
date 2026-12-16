@@ -16,6 +16,7 @@ import {
   itemChannel,
   needs,
   nice,
+  platformIcon,
   platformName,
   project,
   rowClass,
@@ -29,10 +30,6 @@ import {
   zoneToday,
 } from "./common";
 import { dateLocale, t } from "./i18n";
-
-/** The platform's own icon where the app has one, else a generic "open". */
-const platformIcon = (id: string) =>
-  id === "youtube" ? ICON.youtube : id === "instagram" ? ICON.instagram : ICON.external;
 
 // ---------------------------------------------------------------- rows (one look for every list of items)
 
@@ -105,7 +102,7 @@ export function Row({
           aria-label={t("row.openTitleOn", { title, where })}
           title={t("row.openOn", { where })}
         >
-          {platformIcon(channel.platform)}
+          {platformIcon(channel.platform) ?? ICON.external}
         </a>
       )}
     </li>

@@ -272,8 +272,8 @@ bar (96px plus the safe area; 210px when the approve bar is showing).
   workspace's name on a second, smaller line. For a person who can open more than one workspace it is a 44px target
   that opens the **workspace sheet**: a native `<dialog>`
   (`dialog.sheet`, `showModal()`) docked to the bottom in the thumb zone, flat, over the `--scrim` token (slate 40% in
-  light, black 60% in dark). Each row is a 44px button with the name and the role; the current one is marked, and the
-  sheet closes on the backdrop or Escape.
+  light, black 60% in dark). Each row is a 44px button with the name and the role; the current one has the Go Green
+  border and the focus, and the sheet closes on the backdrop or Escape.
 - **Comments page** (the header's speech-bubble icon): others' comments on the last two weeks' posts and Shorts,
   grouped per post (its name links to the item, the platform icon opens it), newest first; comments new since the last
   visit carry the amber row border. Reply opens a field in place ("Send reply" is the inline primary). Opening the
@@ -291,7 +291,7 @@ bar (96px plus the safe area; 210px when the approve bar is showing).
 - **Bottom tab bar:** fixed; five tabs in order of use (Today, Calendar, Queue, Drafts, Stats), each a 24px icon over a
   12px label, about 76px wide. Queue and Drafts carry an amber count badge (items needing approval, open drafts).
 - **Wide screen (1024px and up):** the tab bar becomes a 220px side menu on the left (icon beside a 15px label), with
-  a **Dashboard** entry at its foot for admins and editors (on a phone that link is a Settings card instead). The
+  a **Dashboard** entry at its foot for admins and editors (a phone has no link to it). The
   workspace picker stays in the header. The column widens to 1200px with 32px gutters; the workspace sheet sits centred
   as a dialog; the Calendar shows the chosen day's list beside the month, and its cells name up to three posts (13px,
   up to two lines, each with its channel dot) in place of the dots. The approve bar keeps the side menu beside it.
@@ -355,7 +355,8 @@ Soft, thumb-sized and decisive; 44px minimum height everywhere.
 - **Default:** card-coloured with a hairline border and body text, for secondary actions.
 - **Danger:** card-coloured, Stop Red border and text. **Always asks once, in place** before acting: an inline red-edged
   box ("Pause publishing in this workspace? Nothing goes out until you resume here.") with Cancel and the action.
-- **Icon button:** 44px square (calendar month arrows).
+- **Icon button:** 44px square (calendar month arrows; the save button to the right of a field that saves alone, named
+  "Save: <field>"; one per platform under **Connect new account** in Settings, named "Connect Instagram").
 - **Disabled:** 50% opacity; a blocked Approve says why ("Fix 2 problems first").
 
 ### Pills and badges

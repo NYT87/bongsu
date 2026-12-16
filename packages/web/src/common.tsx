@@ -393,6 +393,11 @@ export const canDashboard = (me: Me) => {
   return role === "admin" || role === "editor";
 };
 
+/** A dashboard page in the workspace open here: the dashboard keeps its own session, so without `w` it would open the
+ *  one it was last in. */
+export const dashboardHref = (me: Me | null, page = "") =>
+  `/dashboard/${page}${me?.workspace ? `?w=${encodeURIComponent(me.workspace.id)}` : ""}`;
+
 /** True once /app-api/me says the workspace has no active account: every list shows the setup note instead. */
 export const useNoAccounts = () => useContext(MeCtx)?.accounts === 0;
 
@@ -413,6 +418,7 @@ export const EMPTY = {
 
 /** No account connected yet: the one note every page shows, pointing at the dashboard's setup and the guides. */
 export function SetupNote() {
+  const me = useContext(MeCtx);
   return (
     <div className="ds-alert" role="status">
       <div>
@@ -420,7 +426,7 @@ export function SetupNote() {
           <strong>{t("setup.none")}</strong> {t("setup.connect")}
         </p>
         <p className="small">
-          <a href="/dashboard/start">{t("setup.start")}</a> · {t("setup.guides")}{" "}
+          <a href={dashboardHref(me, "start")}>{t("setup.start")}</a> · {t("setup.guides")}{" "}
           <a href="/dashboard/docs/instagram-graph" target="_blank" rel="noopener">
             Instagram
           </a>
@@ -524,6 +530,13 @@ export const ICON = {
     </>,
     20,
   ),
+  save: svg(
+    <>
+      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+      <path d="M17 21v-8H7v8M7 3v5h8" />
+    </>,
+    20,
+  ),
   chevL: svg(<path d="M15 18l-6-6 6-6" />, 22),
   external: svg(
     <>
@@ -549,9 +562,24 @@ export const ICON = {
     </>,
     20,
   ),
+  threads: svg(
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" />
+    </>,
+    20,
+  ),
+  bluesky: svg(
+    <path d="M12 11C10.5 8 7 4.5 4.2 4 2.6 3.8 2.5 5.5 2.8 8c.3 3 1.2 4.5 4.7 4.5-3 .5-4 2.5-2 4.5 3 3 5.5 0 6.5-3 1 3 3.5 6 6.5 3 2-2 1-4-2-4.5 3.5 0 4.4-1.5 4.7-4.5.3-2.5.2-4.2-1.4-4C17 4.5 13.5 8 12 11z" />,
+    20,
+  ),
   chevR: svg(<path d="M9 18l6-6-6-6" />, 22),
   chevD: svg(<path d="M6 9l6 6 6-6" />, 14),
 };
+
+/** The platform's own icon; null for one the app has none for. */
+export const platformIcon = (id: string): ReactNode =>
+  id === "instagram" || id === "youtube" || id === "threads" || id === "bluesky" ? ICON[id] : null;
 
 /** The instance's name (build input BONGSU_APP_NAME, site/docs/configuration.md). */
 export const BRAND = __APP_BRAND__;

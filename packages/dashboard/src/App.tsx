@@ -2,9 +2,10 @@
 // page. Paths live under /dashboard/ (the Worker serves index.html for each).
 
 import { applyTheme } from "@bongsu/web/theme";
+import { takeWorkspaceParam } from "@bongsu/web/workspace-link";
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
-import { type FormEvent, type MouseEvent, useCallback, useEffect, useState } from "react";
-import { APP_ONLY, api, manages, NAVIGATED, STATE_STALE, switchWorkspace } from "./api";
+import { type FormEvent, type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
+import { APP_ONLY, ApiError, api, manages, NAVIGATED, STATE_STALE, switchWorkspace } from "./api";
 import { Guide, GuideLink } from "./docs";
 import { Accounts } from "./pages/Accounts";
 import { AdminAudit, Audit } from "./pages/Audit";
@@ -92,10 +93,35 @@ const sectionOf = () => {
   return `admin/${first}`;
 };
 
+/** Load the state, first moving the session to `w` when that's another workspace (a link from the app); a 403 there
+ *  answers `refused`, with the session where it was. */
+async function loadState(w: string | null): Promise<{ state: State; refused: boolean }> {
+  const state = await api<State>("state");
+  if (!w || !state.signedIn || state.workspace?.id === w) return { state, refused: false };
+  try {
+    await switchWorkspace(w);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 403) return { state, refused: true };
+    throw e;
+  }
+  return { state: await api<State>("state"), refused: false };
+}
+
 export function App() {
   const [state, setState] = useState<State | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [section, setSection] = useState(sectionOf);
+  // The workspace a link from the app names (?w=), taken off the address. It waits here until it's used: signed out,
+  // the person signs in first and then lands in that workspace.
+  const pending = useRef<string | null>(null);
+  const [linkRefused, setLinkRefused] = useState(false);
+  if (pending.current === null && location.search) {
+    const { w, cleaned } = takeWorkspaceParam(location);
+    if (w) {
+      pending.current = w;
+      history.replaceState(history.state, "", cleaned);
+    }
+  }
   // the first page once in a workspace: Get started; a workspace made for someone else waits on Workspaces
   const toStart = (where: "start" | "admin/workspaces" = "start") => {
     history.replaceState(null, "", `/dashboard/${where}`);
@@ -109,8 +135,10 @@ export function App() {
     return () => removeEventListener(APP_ONLY, f);
   }, []);
   const load = useCallback(() => {
-    api<State>("state")
-      .then((s) => {
+    loadState(pending.current)
+      .then(({ state: s, refused }) => {
+        if (s.signedIn) pending.current = null;
+        setLinkRefused(refused);
         setState(s);
         setError(null);
         // the person's own theme, the same on every device (signed out: this device's stays)
@@ -203,7 +231,7 @@ export function App() {
     );
   return (
     <Toasts>
-      <Shell state={state} section={section} go={go} onSignOut={load} />
+      <Shell state={state} section={section} go={go} onSignOut={load} linkRefused={linkRefused} />
     </Toasts>
   );
 }
@@ -213,11 +241,14 @@ function Shell({
   section,
   go,
   onSignOut,
+  linkRefused,
 }: {
   state: State;
   section: string;
   go: (s: string) => void;
   onSignOut: () => void;
+  /** A link from the app named a workspace this person can't open here. */
+  linkRefused: boolean;
 }) {
   const [open, setOpen] = useState(false);
   // Escape closes the drawer (narrow screens), like the menu button
@@ -227,7 +258,9 @@ function Shell({
     addEventListener("keydown", close);
     return () => removeEventListener("keydown", close);
   }, [open]);
-  const [switchError, setSwitchError] = useState<string | null>(null);
+  const [switchError, setSwitchError] = useState<string | null>(
+    linkRefused ? "You can't open that workspace here, so this is the one you were last in." : null,
+  );
   // an instance admin in no workspace: nothing of a workspace's, so the admin dashboard is where they are
   const outside = state.noWorkspace;
   // the admin dashboard (App sends anyone else back), or the workspace's pages

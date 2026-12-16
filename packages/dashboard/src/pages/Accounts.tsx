@@ -1,9 +1,10 @@
-// Accounts: each profile's and channel's capabilities, caption rules and defaults.
+// Accounts: a card per profile or channel, with what it publishes, its connection and its platform's own settings.
 
-import { useState } from "react";
+import { isYtCategory, YT_CATEGORIES, YT_CATEGORY_NAMES } from "@bongsu/web/yt-categories";
+import { type ComponentType, useState } from "react";
 import { api, withFreshCheck } from "../api";
 import { GuideLink } from "../docs";
-import { Card, Loading, Page, Pill, useConfirm, useLoad, useToast } from "../ui";
+import { Card, Field, Loading, Page, Pill, useConfirm, useLoad, useToast } from "../ui";
 import { errorText, type Props } from "./common";
 
 // ---- Accounts
@@ -35,110 +36,204 @@ interface PlatformInfo {
   features: { comments: boolean };
 }
 
-/** One account's caption rules: a number field left empty means the platform's default (shown as the placeholder).
- *  Each change saves its own field only (an emptied field as null, back to the default), so two quick edits can't
- *  overwrite each other. */
-function CaptionRulesCell({
-  rules,
-  save,
-}: {
-  rules: LintRules & { defaults: LintRules };
-  save: (change: { [K in keyof LintRules]?: LintRules[K] | null }) => Promise<boolean>;
-}) {
-  const { defaults } = rules;
-  const shown = (k: "hashtagMax" | "foldChars") => (rules[k] === defaults[k] ? "" : String(rules[k]));
-  const [draft, setDraft] = useState({ hashtagMax: shown("hashtagMax"), foldChars: shown("foldChars") });
-  const number = (k: "hashtagMax" | "foldChars", label: string, min: number, max: number) => (
-    <label>
-      <span>{label}</span>
-      <input
-        className="ds-control"
-        type="number"
-        inputMode="numeric"
-        min={min}
-        max={max}
-        placeholder={String(defaults[k])}
-        value={draft[k]}
-        onChange={(e) => setDraft({ ...draft, [k]: e.target.value })}
-        onBlur={async () => {
-          const v = draft[k].trim();
-          if (v === shown(k)) return;
-          if (!(await save({ [k]: v === "" ? null : Number(v) }))) setDraft({ ...draft, [k]: shown(k) });
-        }}
-      />
-    </label>
-  );
-  return (
-    <div className="rules">
-      {number("hashtagMax", "Hashtags max", 0, 30)}
-      {number("foldChars", "First line chars", 50, 500)}
-      <label className="ds-choice">
-        <input
-          className="ds-choice__box"
-          type="checkbox"
-          checked={rules.languageChecks}
-          onChange={(e) => save({ languageChecks: e.target.checked })}
-        />
-        Language checks
-      </label>
-    </div>
-  );
-}
+/** Saves a change to the account; false when it was refused (the card shows why). */
+type Save = (change: Record<string, unknown>) => Promise<boolean>;
 
-/** A YouTube channel's defaults for new videos (a video's own options win). The category is saved when the field is
- *  left; empty means back to "22" (People & Blogs). */
-function YoutubeDefaultsCell({
-  youtube,
+/** A text field saved when it's left; a refused value goes back to the saved one. Empty (null) means the default. */
+function SavedField({
+  label,
+  help,
+  saved,
+  placeholder,
   save,
+  ...input
 }: {
-  youtube: { madeForKids: boolean | null; category: string | null };
-  save: (change: { madeForKids?: boolean; category?: string | null }) => Promise<boolean>;
+  label: string;
+  help: string;
+  saved: string;
+  placeholder: string;
+  save: (v: string | null) => Promise<boolean>;
+  type?: "number";
+  min?: number;
+  max?: number;
 }) {
-  const [category, setCategory] = useState(youtube.category ?? "");
+  const [draft, setDraft] = useState(saved);
   return (
-    <div className="rules">
-      <label className="ds-choice">
-        <input
-          className="ds-choice__box"
-          type="checkbox"
-          checked={youtube.madeForKids === true}
-          onChange={(e) => save({ madeForKids: e.target.checked })}
-        />
-        Made for kids
-      </label>
-      <label>
-        <span>Category</span>
+    <Field label={label} help={help}>
+      {(p) => (
         <input
           className="ds-control"
+          {...p}
+          {...input}
           inputMode="numeric"
-          maxLength={3}
-          placeholder="22"
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
+          placeholder={placeholder}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
           onBlur={async () => {
-            const v = category.trim();
-            if (v === (youtube.category ?? "")) return;
-            if (!(await save({ category: v === "" ? null : v }))) setCategory(youtube.category ?? "");
+            const v = draft.trim();
+            if (v !== saved && !(await save(v || null))) setDraft(saved);
           }}
         />
-      </label>
-      <span className="muted small">
-        Until your Google project passes YouTube's audit, videos stay private (see{" "}
-        <GuideLink doc="site/docs/youtube.md">the YouTube guide</GuideLink>).
-      </span>
-    </div>
+      )}
+    </Field>
   );
 }
 
-export function Accounts(_: Props) {
+function Choice({
+  label,
+  hint,
+  ...input
+}: {
+  label: string;
+  hint: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <label className="ds-choice">
+      <input
+        className="ds-choice__box"
+        type="checkbox"
+        checked={input.checked}
+        disabled={input.disabled}
+        onChange={(e) => input.onChange(e.target.checked)}
+      />
+      <span className="ds-choice__text">
+        {label}
+        <span className="ds-choice__hint">{hint}</span>
+      </span>
+    </label>
+  );
+}
+
+/** Instagram: Trial Reels, and the caption check's rules. Each change saves its own field only (an emptied one as null,
+ *  back to the platform's default), so two quick edits can't overwrite each other. */
+function InstagramSettings({ account: a, save }: { account: Account; save: Save }) {
+  const rules = a.captionRules;
+  const number = (k: "hashtagMax" | "foldChars", label: string, help: string, min: number, max: number) =>
+    rules && (
+      <SavedField
+        key={`${k}:${rules[k]}`}
+        label={label}
+        help={help}
+        type="number"
+        min={min}
+        max={max}
+        placeholder={String(rules.defaults[k])}
+        saved={rules[k] === rules.defaults[k] ? "" : String(rules[k])}
+        save={(v) => save({ captionRules: { [k]: v === null ? null : Number(v) } })}
+      />
+    );
+  return (
+    <>
+      {a.trialReels && (
+        <section>
+          <h3>Reels</h3>
+          <Choice
+            label="Trial Reels by default"
+            hint={
+              a.trialReels.capable
+                ? "Reels are shown to non-followers first. Each one can still change it."
+                : "Not available yet on this account."
+            }
+            checked={a.trialReels.on}
+            disabled={!a.trialReels.capable}
+            onChange={(trialReels) => save({ trialReels })}
+          />
+        </section>
+      )}
+      {rules && (
+        <section>
+          <h3>Caption checks</h3>
+          <div className="account-fields">
+            {number("hashtagMax", "Hashtags max", `Leave empty for ${rules.defaults.hashtagMax}.`, 0, 30)}
+            {number("foldChars", "First line chars", `Leave empty for ${rules.defaults.foldChars}.`, 50, 500)}
+          </div>
+          <Choice
+            label="Language checks"
+            hint="CONCRETE HOOK and ONE ASK. Turn them off if they don't suit this account's captions."
+            checked={rules.languageChecks}
+            onChange={(languageChecks) => save({ captionRules: { languageChecks } })}
+          />
+        </section>
+      )}
+    </>
+  );
+}
+
+/** YouTube: the channel's defaults for new videos (a video's own options win). Without a category of its own the
+ *  channel uses 22, People & Blogs (core's youtubeSettings); one set through the API that isn't listed keeps its number. */
+function YoutubeSettings({ account: { youtube }, save }: { account: Account; save: Save }) {
+  if (!youtube) return null;
+  const category = youtube.category ?? "22";
+  return (
+    <section>
+      <h3>Defaults for new videos</h3>
+      <div className="account-fields">
+        <Field label="Category" help="Each video can still change it.">
+          {(p) => (
+            <select
+              className="ds-control ds-control--select"
+              {...p}
+              value={category}
+              onChange={(e) => save({ youtube: { category: e.target.value } })}
+            >
+              {!isYtCategory(category) && <option value={category}>Category {category}</option>}
+              {YT_CATEGORIES.map((id) => (
+                <option key={id} value={id}>
+                  {YT_CATEGORY_NAMES[`yt.cat.${id}`]}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      </div>
+      <Choice
+        label="Made for kids"
+        hint="Each video can still change it."
+        checked={youtube.madeForKids === true}
+        onChange={(madeForKids) => save({ youtube: { madeForKids } })}
+      />
+      <p className="muted small account-note">
+        Until your Google project passes YouTube's audit, videos stay private (see{" "}
+        <GuideLink doc="site/docs/youtube.md">the YouTube guide</GuideLink>).
+      </p>
+    </section>
+  );
+}
+
+/** Each platform's own settings; one without any (Bluesky, Threads) has only the card's common part. */
+const SETTINGS: Record<string, ComponentType<{ account: Account; save: Save }>> = {
+  instagram: InstagramSettings,
+  youtube: YoutubeSettings,
+};
+
+/** What Bongsu can do with an account: its platform's formats, plus Trial Reels once the account qualifies. */
+function capabilities(a: Account, p?: PlatformInfo) {
+  const can = p?.formats.map((f) => f.plural) ?? [];
+  if (a.trialReels?.capable) can.push("Trial Reels");
+  if (!can.length && p?.features.comments) can.push("Comments on posts made elsewhere");
+  return can.join(", ") || "—";
+}
+
+function AccountCard({
+  account: a,
+  platform,
+  reload,
+}: {
+  account: Account;
+  platform?: PlatformInfo;
+  reload: () => void;
+}) {
   const toast = useToast();
-  const { data, error, reload } = useLoad<{ accounts: Account[]; platforms: PlatformInfo[] }>("accounts");
-  const [err, setErr] = useState<string | null>(null);
   const { confirm, dialog } = useConfirm();
-  const update = async (id: string, change: Record<string, unknown>) => {
+  const [err, setErr] = useState<string | null>(null);
+  const path = `accounts/${encodeURIComponent(a.id)}`;
+  const save: Save = async (change) => {
     setErr(null);
     try {
-      await api(`accounts/${encodeURIComponent(id)}`, change);
+      await api(path, change);
       reload();
       return true;
     } catch (e) {
@@ -146,174 +241,131 @@ export function Accounts(_: Props) {
       return false;
     }
   };
-  const platformName = (id: string) => data?.platforms.find((p) => p.id === id)?.name ?? id;
-  /** What Bongsu can do with an account: its platform's formats, plus Trial Reels once the account qualifies. */
-  const capabilities = (a: Account) => {
-    const p = data?.platforms.find((x) => x.id === a.platform);
-    const can = p?.formats.map((f) => f.plural) ?? [];
-    if (a.trialReels?.capable) can.push("Trial Reels");
-    if (!can.length && p?.features.comments) can.push("Comments on posts made elsewhere");
-    return can.join(", ") || "—";
-  };
+  const Settings = SETTINGS[a.platform];
+  return (
+    <Card
+      title={
+        <>
+          {a.name} <Pill status={a.status} />
+        </>
+      }
+      actions={
+        <>
+          <button
+            type="button"
+            className="ds-btn ds-btn--link ds-btn--sm"
+            onClick={() => {
+              const name = window.prompt("Display name", a.name);
+              if (name !== null) save({ name });
+            }}
+          >
+            Rename
+          </button>
+          {a.status === "active" ? (
+            <button
+              type="button"
+              className="ds-btn ds-btn--quiet-danger ds-btn--sm"
+              onClick={() =>
+                confirm({
+                  title: `Disable ${a.name}?`,
+                  detail: "Nothing is published to it until you enable it again. Its plan stays.",
+                  verb: "Disable",
+                  run: async () => {
+                    await api(path, { status: "disabled" });
+                    toast({ ok: true, text: `${a.name} disabled: nothing is published to it.` });
+                    reload();
+                  },
+                })
+              }
+            >
+              Disable
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="ds-btn ds-btn--link ds-btn--sm"
+                onClick={() =>
+                  save({ status: "active" }).then((ok) => ok && toast({ ok: true, text: `${a.name} enabled.` }))
+                }
+              >
+                Enable
+              </button>
+              <button
+                type="button"
+                className="ds-btn ds-btn--quiet-danger ds-btn--sm"
+                onClick={() =>
+                  confirm({
+                    title: `Remove ${a.name}?`,
+                    detail:
+                      "It leaves Bongsu: only possible with nothing left to publish to it. What was published stays in the history.",
+                    verb: "Remove",
+                    run: async () => {
+                      await withFreshCheck(() => api(`${path}/remove`, {}));
+                      toast({ ok: true, text: `${a.name} removed.` });
+                      reload();
+                    },
+                  })
+                }
+              >
+                Remove
+              </button>
+            </>
+          )}
+        </>
+      }
+    >
+      <p className="muted small account-handle">
+        {platform?.name ?? a.platform} · @{a.handle}
+      </p>
+      {err && (
+        <p className="error" role="alert">
+          {err}
+        </p>
+      )}
+      <dl className="facts">
+        <dt>Publishes</dt>
+        <dd>{capabilities(a, platform)}</dd>
+        <dt>Connection</dt>
+        <dd>
+          {a.connection ? (
+            <>
+              {a.connection.label ?? a.connection.provider} <Pill status={a.connection.status} />
+            </>
+          ) : (
+            <span className="muted">none</span>
+          )}
+        </dd>
+      </dl>
+      {Settings && (
+        <div className="account-settings">
+          <Settings account={a} save={save} />
+        </div>
+      )}
+      {dialog}
+    </Card>
+  );
+}
+
+export function Accounts(_: Props) {
+  const { data, error, reload } = useLoad<{ accounts: Account[]; platforms: PlatformInfo[] }>("accounts");
   return (
     <Page title="Accounts" intro="The accounts Bongsu publishes to, and their defaults.">
       {!data ? (
         <Loading error={error} retry={reload} />
-      ) : (
+      ) : data.accounts.length === 0 ? (
         <Card>
-          {err && (
-            <p className="error" role="alert">
-              {err}
-            </p>
-          )}
-          {data.accounts.length === 0 ? (
-            <p className="empty">No accounts yet: they appear when you add a connection.</p>
-          ) : (
-            <div className="ds-table-wrap">
-              <table className="ds-table ds-table--wrap ds-table--stack">
-                <thead>
-                  <tr>
-                    <th>Account</th>
-                    <th>Publishes</th>
-                    <th>Connection</th>
-                    <th>Trial Reels by default</th>
-                    <th>Checks and defaults</th>
-                    <th>Status</th>
-                    <th className="right">
-                      <span className="ds-sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.accounts.map((a) => (
-                    <tr key={a.id}>
-                      <td>
-                        <div>{a.name}</div>
-                        <div className="muted small">
-                          {platformName(a.platform)} · @{a.handle}
-                        </div>
-                      </td>
-                      <td data-label="Publishes" className="small">
-                        {capabilities(a)}
-                      </td>
-                      <td data-label="Connection" className="small">
-                        {a.connection ? (
-                          <>
-                            {a.connection.label ?? a.connection.provider} <Pill status={a.connection.status} />
-                          </>
-                        ) : (
-                          <span className="muted">none</span>
-                        )}
-                      </td>
-                      <td data-label="Trial Reels">
-                        {a.trialReels ? (
-                          <label className="ds-choice">
-                            <input
-                              className="ds-choice__box"
-                              type="checkbox"
-                              checked={a.trialReels.on}
-                              disabled={!a.trialReels.capable}
-                              onChange={(e) => update(a.id, { trialReels: e.target.checked })}
-                            />
-                            {a.trialReels.capable ? (a.trialReels.on ? "On" : "Off") : "Not available yet"}
-                          </label>
-                        ) : (
-                          <span className="muted small">—</span>
-                        )}
-                      </td>
-                      <td data-label="Checks and defaults">
-                        {a.captionRules ? (
-                          <CaptionRulesCell
-                            key={`${a.id}:${a.captionRules.hashtagMax}:${a.captionRules.foldChars}`}
-                            rules={a.captionRules}
-                            save={(captionRules) => update(a.id, { captionRules })}
-                          />
-                        ) : a.youtube ? (
-                          <YoutubeDefaultsCell
-                            key={`${a.id}:${a.youtube.madeForKids}:${a.youtube.category}`}
-                            youtube={a.youtube}
-                            save={(youtube) => update(a.id, { youtube })}
-                          />
-                        ) : (
-                          <span className="muted small">—</span>
-                        )}
-                      </td>
-                      <td data-label="Status">
-                        <Pill status={a.status} />
-                      </td>
-                      <td className="right">
-                        <button
-                          type="button"
-                          className="ds-btn ds-btn--link ds-btn--sm"
-                          onClick={() => {
-                            const name = window.prompt("Display name", a.name);
-                            if (name !== null) update(a.id, { name });
-                          }}
-                        >
-                          Rename
-                        </button>
-                        {a.status === "active" ? (
-                          <button
-                            type="button"
-                            className="ds-btn ds-btn--quiet-danger ds-btn--sm"
-                            onClick={() =>
-                              confirm({
-                                title: `Disable ${a.name}?`,
-                                detail: "Nothing is published to it until you enable it again. Its plan stays.",
-                                verb: "Disable",
-                                run: async () => {
-                                  await api(`accounts/${encodeURIComponent(a.id)}`, { status: "disabled" });
-                                  toast({ ok: true, text: `${a.name} disabled: nothing is published to it.` });
-                                  reload();
-                                },
-                              })
-                            }
-                          >
-                            Disable
-                          </button>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              className="ds-btn ds-btn--link ds-btn--sm"
-                              onClick={() =>
-                                update(a.id, { status: "active" }).then(
-                                  (ok) => ok && toast({ ok: true, text: `${a.name} enabled.` }),
-                                )
-                              }
-                            >
-                              Enable
-                            </button>
-                            <button
-                              type="button"
-                              className="ds-btn ds-btn--quiet-danger ds-btn--sm"
-                              onClick={() =>
-                                confirm({
-                                  title: `Remove ${a.name}?`,
-                                  detail:
-                                    "It leaves Bongsu: only possible with nothing left to publish to it. What was published stays in the history.",
-                                  verb: "Remove",
-                                  run: async () => {
-                                    await withFreshCheck(() => api(`accounts/${encodeURIComponent(a.id)}/remove`, {}));
-                                    toast({ ok: true, text: `${a.name} removed.` });
-                                    reload();
-                                  },
-                                })
-                              }
-                            >
-                              Remove
-                            </button>
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {dialog}
+          <p className="empty">No accounts yet: they appear when you add a connection.</p>
         </Card>
+      ) : (
+        data.accounts.map((a) => (
+          <AccountCard
+            key={a.id}
+            account={a}
+            platform={data.platforms.find((p) => p.id === a.platform)}
+            reload={reload}
+          />
+        ))
       )}
     </Page>
   );

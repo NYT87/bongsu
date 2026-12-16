@@ -79,9 +79,9 @@ code {
   max-height: 60vh;
   overflow-y: auto;
 }
-.sheet-list .check-mark {
-  display: flex;
-  color: var(--accent-ink);
+/* inside the row: the list scrolls, so a ring around it would be cut off */
+.sheet-list .ds-list__link:focus-visible {
+  outline-offset: -2px;
 }
 
 /* paused, on every screen */
@@ -673,6 +673,42 @@ pre.text {
   flex: 1;
 }
 .form .row {
+  gap: 8px;
+}
+/* a field with its save button on the right, level with the input (not with its label) */
+.form .save-row {
+  flex-wrap: nowrap;
+  align-items: flex-end;
+}
+.form .save-row label {
+  min-width: 0;
+}
+.form .save-row .ds-control {
+  min-height: 44px; /* the button's */
+}
+/* Settings, Accounts: each connection with its platform's icon, and one icon button per platform to connect */
+.conn-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.conn-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 15px;
+}
+.conn-list svg {
+  flex: none;
+}
+.conn-list__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.connect-new {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 /* QR codes need dark modules on light, in dark mode too */

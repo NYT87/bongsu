@@ -4,7 +4,17 @@
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { api, HttpError, switchWorkspace } from "./api";
-import { BRAND, cachePrune, canDashboard, ICON, LegalLinks, type Me, type PlatformInfo, useHash } from "./common";
+import {
+  BRAND,
+  cachePrune,
+  canDashboard,
+  dashboardHref,
+  ICON,
+  LegalLinks,
+  type Me,
+  type PlatformInfo,
+  useHash,
+} from "./common";
 import { applyContent, ContentProviders, contentRoute, type Named, useSharedState } from "./content";
 import { type Key, t } from "./i18n";
 import { SettingsPage } from "./Settings";
@@ -266,8 +276,8 @@ function SignedIn({ me, hash, onRefresh }: { me: Me; hash: string; onRefresh: ()
           );
         })}
         {canDashboard(me) && (
-          // the side menu's (wide screens); a phone's bottom tabs stay the five, with the link in Settings
-          <a href="/dashboard/" className="ds-tabbar__item side-only">
+          // the side menu's (wide screens); a phone's bottom tabs stay the five, without it
+          <a href={dashboardHref(me)} className="ds-tabbar__item side-only">
             <span className="tab-icon">{ICON.dashboard}</span>
             <span className="tab-label">{t("nav.dashboard")}</span>
           </a>
@@ -306,6 +316,8 @@ export function WorkspaceSheet({ me, onClose, onSwitched }: { me: Me; onClose: (
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) d.showModal?.();
+    // the dialog focuses its first row: start on the current one, so its ring doesn't mark another as chosen
+    d?.querySelector<HTMLElement>("[aria-current]")?.focus();
   }, []);
   const pick = async (id: string) => {
     if (id === me.workspace?.id) return onClose();
@@ -352,10 +364,7 @@ export function WorkspaceSheet({ me, onClose, onSwitched }: { me: Me; onClose: (
                         <span className="ds-list__meta">{t("workspace.shownAs", { name: w.shownAs })}</span>
                       )}
                     </span>
-                    <span className="ds-list__trail">
-                      {w.role}
-                      {here && <span className="check-mark">{ICON.check}</span>}
-                    </span>
+                    <span className="ds-list__trail">{w.role}</span>
                   </button>
                 </li>
               );

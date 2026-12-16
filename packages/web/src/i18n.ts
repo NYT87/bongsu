@@ -2,6 +2,8 @@
 // error. Keys are dotted strings grouped by area; a plural is `{ one, other }` and `vars.n` picks the form. The locale
 // comes from /app-api/me (the workspace's), set once with setLocale().
 
+import { YT_CATEGORY_NAMES } from "./yt-categories";
+
 export const en = {
   // shared verbs and states
   "common.loading": "Loading…",
@@ -97,7 +99,7 @@ export const en = {
   "you.title": "You",
   "you.name": "Name",
   "you.shownIn": "Shown in {workspace} as",
-  "you.save": "Save",
+  "you.save": "Save: {field}",
   "you.saved": "Saved.",
   "settings.publishing": "Publishing",
   "settings.pausedNote": "Paused: nothing in this workspace is published until you resume.",
@@ -142,7 +144,6 @@ export const en = {
     "Notifications are blocked for this site on this device. {steps}{brave} Then tap the button again.",
   "settings.thisDevice": "This device",
   "nav.dashboard": "Dashboard",
-  "settings.dashboard": "Workspace dashboard",
   "settings.leaveLabel": "Leave {name}",
   "settings.leaveConfirm": "Leave {name}?",
   "settings.leaveDetail": "You stop seeing its posts and notifications at once. An admin can invite you again.",
@@ -154,10 +155,10 @@ export const en = {
   "settings.mediaBroken": "needs attention",
   "settings.mediaNote": "Where the Reels and photos are read from. They're set up in the dashboard (Media).",
   "settings.accounts": "Accounts",
-  "settings.accountsNote": "Connect the Instagram and YouTube accounts this workspace publishes to.",
+  "settings.accountsNote": "The accounts this workspace publishes to.",
   "settings.connect": "Connect {label}",
   "settings.reconnect": "Reconnect",
-  "settings.connectNoApp": "{label}: the instance admin has to add its OAuth app in the dashboard first.",
+  "settings.connectNew": "Connect new account",
   "settings.connectBroken": "needs reconnecting",
   "settings.connected": { one: "Connected {label}: {n} account.", other: "Connected {label}: {n} accounts." },
   "settings.connectFailed": "Not connected: {error}",
@@ -512,21 +513,7 @@ export const en = {
   "yt.noTags": "No tags",
   "yt.category": "Category",
   "yt.categoryN": "Category {id}",
-  "yt.cat.1": "Film & Animation",
-  "yt.cat.2": "Autos & Vehicles",
-  "yt.cat.10": "Music",
-  "yt.cat.15": "Pets & Animals",
-  "yt.cat.17": "Sports",
-  "yt.cat.19": "Travel & Events",
-  "yt.cat.20": "Gaming",
-  "yt.cat.22": "People & Blogs",
-  "yt.cat.23": "Comedy",
-  "yt.cat.24": "Entertainment",
-  "yt.cat.25": "News & Politics",
-  "yt.cat.26": "Howto & Style",
-  "yt.cat.27": "Education",
-  "yt.cat.28": "Science & Technology",
-  "yt.cat.29": "Nonprofits & Activism",
+  ...YT_CATEGORY_NAMES,
   "yt.languages": "Languages",
   "yt.language": "Language of the video",
   "yt.audioLanguage": "Audio language",

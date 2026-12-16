@@ -8,9 +8,11 @@ import {
   badge,
   ConfirmButton,
   cachePrune,
-  canDashboard,
+  ICON,
   LegalLinks,
   type Me,
+  platformIcon,
+  platformName,
   Switch,
   useLoad,
   useShared,
@@ -102,8 +104,15 @@ function MediaStoresCard() {
 }
 
 type Connections = {
-  connections: { id: string; provider: string; label: string | null; status: string; accounts: string[] }[];
-  providers: { provider: string; label: string; ready: boolean }[];
+  connections: {
+    id: string;
+    provider: string;
+    platform: string | null;
+    label: string | null;
+    status: string;
+    accounts: string[];
+  }[];
+  providers: { provider: string; platform: string; ready: boolean }[];
 };
 
 /** The workspace's Instagram and YouTube connections, for its admins and creators: Connect sends the browser to the
@@ -138,7 +147,7 @@ function ConnectCard() {
     }
   };
   if (!data) return null;
-  const ready = (p: string) => data.providers.some((x) => x.provider === p && x.ready);
+  const ready = data.providers.filter((p) => p.ready);
   return (
     <div className="ds-card">
       <div className="ds-card__body">
@@ -147,13 +156,18 @@ function ConnectCard() {
         {data.connections.length === 0 ? (
           <p className="small muted">{t("settings.connectNone")}</p>
         ) : (
-          <ul className="small">
+          <ul className="conn-list">
             {data.connections.map((c) => (
               <li key={c.id}>
-                {c.label ?? c.provider}
-                {c.status !== "ok" && <span className="warn"> · {t("settings.connectBroken")}</span>}{" "}
-                {ready(c.provider) && (
+                {c.platform && platformIcon(c.platform)}
+                <span className="conn-list__name">
+                  {c.platform && <span className="vh">{platformName(c.platform)}: </span>}
+                  {c.label ?? c.provider}
+                  {c.status !== "ok" && <span className="warn"> · {t("settings.connectBroken")}</span>}
+                </span>
+                {ready.some((p) => p.provider === c.provider) && (
                   <button
+                    type="button"
                     className="ds-btn ds-btn--link ds-btn--inline"
                     disabled={busy}
                     onClick={() => start(c.provider, c.id)}
@@ -165,27 +179,27 @@ function ConnectCard() {
             ))}
           </ul>
         )}
-        <div className="row">
-          {data.providers
-            .filter((p) => p.ready)
-            .map((p) => (
-              <button
-                className="ds-btn ds-btn--secondary ds-btn--lg"
-                key={p.provider}
-                disabled={busy}
-                onClick={() => start(p.provider)}
-              >
-                {t("settings.connect", { label: p.label })}
-              </button>
-            ))}
-        </div>
-        {data.providers
-          .filter((p) => !p.ready)
-          .map((p) => (
-            <p key={p.provider} className="small muted">
-              {t("settings.connectNoApp", { label: p.label })}
-            </p>
-          ))}
+        {/* only what can be connected now: setting up a platform is the dashboard's, not for who connects here */}
+        {ready.length > 0 && (
+          <>
+            <h3>{t("settings.connectNew")}</h3>
+            <div className="connect-new">
+              {ready.map((p) => (
+                <button
+                  type="button"
+                  className="ds-btn ds-btn--secondary ds-btn--icon-only ds-btn--lg"
+                  key={p.provider}
+                  disabled={busy}
+                  aria-label={t("settings.connect", { label: platformName(p.platform) })}
+                  title={t("settings.connect", { label: platformName(p.platform) })}
+                  onClick={() => start(p.provider)}
+                >
+                  {platformIcon(p.platform) ?? ICON.plus}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         {msg && (
           <p className={`ds-alert small ${msg.ok ? "ds-alert--ok" : "ds-alert--danger"}`} role="status">
             <span>{msg.text}</span>
@@ -388,25 +402,29 @@ export function YouCard({ me, onRefresh }: { me: Me; onRefresh: () => void }) {
   };
   const field = (id: "name" | "display-name", label: string, value: string, set: (v: string) => void, hint: string) => (
     <div className="form">
-      <label>
-        {label}
-        <input
-          className="ds-control"
-          value={value}
-          maxLength={60}
-          placeholder={hint}
-          onChange={(e) => set(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && save(id, value)}
-        />
-      </label>
-      <button
-        className="ds-btn ds-btn--secondary ds-btn--lg"
-        type="button"
-        disabled={busy !== null}
-        onClick={() => save(id, value)}
-      >
-        {busy === id ? t("common.saving") : t("you.save")}
-      </button>
+      <div className="row save-row">
+        <label>
+          {label}
+          <input
+            className="ds-control"
+            value={value}
+            maxLength={60}
+            placeholder={hint}
+            onChange={(e) => set(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && save(id, value)}
+          />
+        </label>
+        <button
+          className="ds-btn ds-btn--secondary ds-btn--icon-only ds-btn--lg"
+          type="button"
+          disabled={busy !== null}
+          aria-label={busy === id ? t("common.saving") : t("you.save", { field: label })}
+          title={t("you.save", { field: label })}
+          onClick={() => save(id, value)}
+        >
+          {ICON.save}
+        </button>
+      </div>
       {msg?.field === id && (
         <p
           className={`ds-alert small ${msg.ok ? "ds-alert--ok" : "ds-alert--danger"}`}
@@ -463,21 +481,6 @@ export function LeaveCard({ me, onLeft }: { me: Me; onLeft: () => void }) {
             <span>{err}</span>
           </p>
         )}
-      </div>
-    </div>
-  );
-}
-
-/** On a phone the dashboard's link is here; a wide screen also has it in the side menu (App.tsx). */
-function DashboardLink({ me }: { me: Me }) {
-  if (!canDashboard(me)) return null;
-  return (
-    <div className="ds-card">
-      <div className="ds-card__body">
-        <h2>{t("settings.dashboard")}</h2>
-        <a className="link" href="/dashboard/">
-          {t("nav.dashboard")}
-        </a>
       </div>
     </div>
   );
@@ -606,7 +609,6 @@ export function SettingsPage({ me, onSignOut }: { me: Me; onSignOut: () => void 
         </div>
       </div>
       {me.connects && <ConnectCard />}
-      <DashboardLink me={me} />
       <TimeZoneCard me={me} />
       <ThemeCard me={me} />
       <MediaStoresCard />

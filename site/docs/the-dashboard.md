@@ -110,14 +110,14 @@ set it first, as the [deploy guide](deploy-cloudflare.md) says.
 
 ## Accounts
 
-Each connected Instagram account or YouTube channel is a row:
+Each connected account or channel has a card with its name, status and connection, and the settings its platform has:
 
 - **Publishes** says what Bongsu can do with it: Reels, posts and so on for Instagram, and **Trial Reels** when the
   account is set up for them.
-- **Trial Reels by default** says whether the account's Reels start as Trial Reels, shown to non-followers first; each
+- **Trial Reels by default** (Instagram) says whether the account's Reels start as Trial Reels, shown to non-followers first; each
   item can still change it. It reads "Not available yet" for an account that can't post them. See
   [Instagram through Composio](instagram-composio.md) for the limit.
-- **Caption checks** holds the account's own rules: **Hashtags max**, **First line chars** and **Language checks**. See
+- **Caption checks** (Instagram) holds the account's own rules: **Hashtags max**, **First line chars** and **Language checks**. See
   [Captions and checks](captions-and-checks.md).
 - **Made for kids** and **Category** (a YouTube channel only) are the defaults for the channel's new videos; a video's own
   options win. Changing **Made for kids** voids the approval of a planned video that follows the default. See
@@ -130,8 +130,9 @@ Each connected Instagram account or YouTube channel is a row:
 
 ## Videos
 
-Each YouTube channel's uploads, with the title, **Kind** (Short or Video), **State** and **When**. **Check YouTube now**
-reads the channel at once instead of waiting for the hourly refresh. A scheduled video has **Change date**: pick the date and time,
+Each YouTube channel's uploads, with the title, **Kind** (Short or Video), **State** and **Published** (a scheduled
+video's release time). Search by title, filter by kind or state, and click **Published** to turn the order around. **Check
+YouTube now** reads the channel at once instead of waiting for the hourly refresh. A scheduled video has **Change date**: pick the date and time,
 then **Save**. It moves the release time only; it never makes a video public.
 
 ![Videos](assets/app/videos-light.png)

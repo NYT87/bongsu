@@ -187,11 +187,15 @@ h1[tabindex="-1"]:focus {
   font-size: 20px;
 }
 
+/* above the content, so the switcher's menu is too (the drawer under 860px has its own z-index) */
+@media (min-width: 860.02px) {
+  .ds-app__sidebar {
+    z-index: 30;
+  }
+}
+
 /* ---- the workspace token (Switcher.tsx): its image, its name cut short, the person's role; with several workspaces
    a button that opens their menu */
-.ws-switcher {
-  position: relative;
-}
 .ws-token {
   display: flex;
   align-items: center;
@@ -244,12 +248,12 @@ button.ws-token[aria-expanded="true"] {
   flex: none;
   color: var(--fg-muted);
 }
+/* fixed, without offsets: it stays under the token, but the sidebar's overflow neither clips it nor scrolls for it */
 .ws-menu {
-  position: absolute;
+  position: fixed;
   z-index: 20;
-  top: calc(100% + 4px);
-  left: 0;
-  width: max(100%, 280px);
+  margin-top: 4px;
+  width: 280px;
   max-height: 60vh;
   overflow: auto;
   padding: 6px;
@@ -325,6 +329,18 @@ button.ws-token[aria-expanded="true"] {
   text-align: center;
 }
 
+/* the Videos page's search and filters, with Check YouTube now level with their controls */
+.videos-bar {
+  align-items: flex-end;
+  margin-bottom: var(--space-5);
+}
+/* a stacked table hides its head from sight: its sort button can't take the focus there */
+@media (max-width: 640px) {
+  .ds-table--stack .ds-table__sort {
+    visibility: hidden;
+  }
+}
+
 /* ---- spacing between the design system's parts */
 .ds-card,
 .ds-table-wrap {
@@ -337,6 +353,16 @@ button.ws-token[aria-expanded="true"] {
 .ds-field + .ds-choice,
 .ds-choice + .ds-field {
   margin-top: var(--space-4);
+}
+/* a long title and its actions: the actions go under it on a phone, not past the card's edge */
+.ds-card__head {
+  flex-wrap: wrap;
+}
+/* side by side, not stacked: they line up */
+.row > .ds-field,
+.ds-toolbar > .ds-field,
+.account-fields > .ds-field {
+  margin-top: 0;
 }
 .ds-choice {
   margin: var(--space-2) 0;
@@ -460,22 +486,36 @@ legend {
   grid-column: 1 / -1;
   margin-top: 0;
 }
-/* an account's caption rules in its table row: short labelled number fields, the default as the placeholder */
-.rules {
+/* an account's card: its platform's settings under a line, side by side where they fit */
+.account-handle {
+  margin: 0 0 var(--space-4);
+}
+.account-settings {
   display: grid;
-  gap: 6px;
-  font-size: 13px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
 }
-.rules label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.account-settings h3 {
+  margin: 0 0 var(--space-3);
+  font-size: 15px;
 }
-.rules .ds-control {
-  width: 5.5em;
-  min-height: 32px;
-  padding: 4px 8px;
+.account-settings .ds-choice {
+  margin: 0;
+}
+.account-note {
+  margin: var(--space-4) 0 0;
+}
+.account-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+.account-fields .ds-field {
+  max-width: 280px;
 }
 
 /* ---- overview */
