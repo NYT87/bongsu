@@ -5,8 +5,9 @@ import { isSubtitle, SUBTITLE, THUMBNAIL } from "@bongsu/core/platforms/youtube"
 import { useState } from "react";
 import type { Item, YouTubeSettings, YouTubeTexts } from "./api";
 import { Segmented, Switch } from "./common";
-import { dateLocale, type Key, t } from "./i18n";
+import { dateLocale, t } from "./i18n";
 import { YT_DESCRIPTION_MAX, YT_TAGS_MAX, YT_TITLE_MAX } from "./youtube-form";
+import { isYtCategory, YT_CATEGORIES } from "./yt-categories";
 
 // ---------------------------------------------------------------- drafts and settings
 
@@ -23,11 +24,7 @@ export type YtFiles = {
   thumbnail: { name: string; url: string | null } | null;
 };
 
-/** YouTube's common categories (videoCategories), by the id the video stores. */
-const YT_CATEGORIES = ["1", "2", "10", "15", "17", "19", "20", "22", "23", "24", "25", "26", "27", "28", "29"] as const;
-
-const categoryName = (id: string) =>
-  (YT_CATEGORIES as readonly string[]).includes(id) ? t(`yt.cat.${id}` as Key) : t("yt.categoryN", { id });
+const categoryName = (id: string) => (isYtCategory(id) ? t(`yt.cat.${id}`) : t("yt.categoryN", { id }));
 
 /** "Spanish (es)" in the app's locale; the bare tag where the browser doesn't know it. */
 function langName(code: string): string {
@@ -214,12 +211,7 @@ export function YtExtras({
           value={value.settings.category}
           onChange={(e) => setSettings({ category: e.target.value })}
         >
-          {[
-            ...((YT_CATEGORIES as readonly string[]).includes(value.settings.category)
-              ? []
-              : [value.settings.category]),
-            ...YT_CATEGORIES,
-          ].map((id) => (
+          {[...(isYtCategory(value.settings.category) ? [] : [value.settings.category]), ...YT_CATEGORIES].map((id) => (
             <option key={id} value={id}>
               {categoryName(id)}
             </option>

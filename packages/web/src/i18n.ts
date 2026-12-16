@@ -2,6 +2,8 @@
 // error. Keys are dotted strings grouped by area; a plural is `{ one, other }` and `vars.n` picks the form. The locale
 // comes from /app-api/me (the workspace's), set once with setLocale().
 
+import { YT_CATEGORY_NAMES } from "./yt-categories";
+
 export const en = {
   // shared verbs and states
   "common.loading": "Loading…",
@@ -512,21 +514,7 @@ export const en = {
   "yt.noTags": "No tags",
   "yt.category": "Category",
   "yt.categoryN": "Category {id}",
-  "yt.cat.1": "Film & Animation",
-  "yt.cat.2": "Autos & Vehicles",
-  "yt.cat.10": "Music",
-  "yt.cat.15": "Pets & Animals",
-  "yt.cat.17": "Sports",
-  "yt.cat.19": "Travel & Events",
-  "yt.cat.20": "Gaming",
-  "yt.cat.22": "People & Blogs",
-  "yt.cat.23": "Comedy",
-  "yt.cat.24": "Entertainment",
-  "yt.cat.25": "News & Politics",
-  "yt.cat.26": "Howto & Style",
-  "yt.cat.27": "Education",
-  "yt.cat.28": "Science & Technology",
-  "yt.cat.29": "Nonprofits & Activism",
+  ...YT_CATEGORY_NAMES,
   "yt.languages": "Languages",
   "yt.language": "Language of the video",
   "yt.audioLanguage": "Audio language",

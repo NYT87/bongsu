@@ -134,7 +134,7 @@ out.
 
 ### Channel defaults
 
-Whether a channel's videos are **made for kids** and their **category** (a number, `22` by default) are set per channel
+Whether a channel's videos are **made for kids** and their **category** (People & Blogs by default) are set per channel
 in the dashboard's **Accounts** page; a video's own options win. Privacy is `public` unless the video says `unlisted`.
 Your approval covers **made for kids** and **visibility** as the video would go out: changing either on the video, or
 changing the channel's made-for-kids default for a video that follows it, needs a new approval. The category doesn't.

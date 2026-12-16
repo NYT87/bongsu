@@ -664,24 +664,31 @@ describe("Accounts: a card per account, with its platform's settings", () => {
     const calls = fakeApi({
       ...routes,
       "POST accounts/demo_travel": { body: { updated: true } },
-      "POST accounts/demo_vlogs": { status: 400, body: { error: "category: a number" } },
+      "POST accounts/demo_vlogs": { status: 409, body: { error: "Not now." } },
     });
     open("accounts");
     const user = userEvent.setup();
     await user.type(within(await card("demo_travel")).getByLabelText("Hashtags max"), "3");
     await user.tab();
     await user.click(within(await card("demo_travel")).getByLabelText(/^Trial Reels by default/));
-    const category = within(await card("demo_vlogs")).getByLabelText("Category") as HTMLInputElement;
-    await user.type(category, "x");
-    await user.tab();
-    expect((await within(await card("demo_vlogs")).findByRole("alert")).textContent).toBe("category: a number");
-    expect(category.value).toBe("");
+    const category = within(await card("demo_vlogs")).getByLabelText("Category") as HTMLSelectElement;
+    await user.selectOptions(category, "Music");
+    expect((await within(await card("demo_vlogs")).findByRole("alert")).textContent).toBe("Not now.");
+    expect(category.selectedOptions[0].text).toBe("People & Blogs");
     expect(within(await card("demo_travel")).queryByRole("alert")).toBeNull();
     expect(calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([
       { captionRules: { hashtagMax: 3 } },
       { trialReels: true },
-      { youtube: { category: "x" } },
+      { youtube: { category: "10" } },
     ]);
+  });
+
+  it("keeps a category that isn't in the list, by its number", async () => {
+    const vlogs = account("demo_vlogs", "youtube", { youtube: { madeForKids: null, category: "43" } });
+    fakeApi({ ...routes, "GET accounts": { body: { platforms: [], accounts: [vlogs] } } });
+    open("accounts");
+    const category = within(await card("demo_vlogs")).getByLabelText("Category") as HTMLSelectElement;
+    expect(category.selectedOptions[0].text).toBe("Category 43");
   });
 });
 

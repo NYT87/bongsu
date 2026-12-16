@@ -1,5 +1,6 @@
 // Accounts: a card per profile or channel, with what it publishes, its connection and its platform's own settings.
 
+import { isYtCategory, YT_CATEGORIES, YT_CATEGORY_NAMES } from "@bongsu/web/yt-categories";
 import { type ComponentType, useState } from "react";
 import { api, withFreshCheck } from "../api";
 import { GuideLink } from "../docs";
@@ -55,7 +56,6 @@ function SavedField({
   type?: "number";
   min?: number;
   max?: number;
-  maxLength?: number;
 }) {
   const [draft, setDraft] = useState(saved);
   return (
@@ -162,22 +162,32 @@ function InstagramSettings({ account: a, save }: { account: Account; save: Save 
   );
 }
 
-/** YouTube: the channel's defaults for new videos (a video's own options win). */
+/** YouTube: the channel's defaults for new videos (a video's own options win). Without a category of its own the
+ *  channel uses 22, People & Blogs (core's youtubeSettings); one set through the API that isn't listed keeps its number. */
 function YoutubeSettings({ account: { youtube }, save }: { account: Account; save: Save }) {
   if (!youtube) return null;
+  const category = youtube.category ?? "22";
   return (
     <section>
       <h3>Defaults for new videos</h3>
       <div className="account-fields">
-        <SavedField
-          key={youtube.category}
-          label="Category"
-          help="YouTube's category number. Leave empty for 22 (People & Blogs)."
-          maxLength={3}
-          placeholder="22"
-          saved={youtube.category ?? ""}
-          save={(category) => save({ youtube: { category } })}
-        />
+        <Field label="Category" help="Each video can still change it.">
+          {(p) => (
+            <select
+              className="ds-control ds-control--select"
+              {...p}
+              value={category}
+              onChange={(e) => save({ youtube: { category: e.target.value } })}
+            >
+              {!isYtCategory(category) && <option value={category}>Category {category}</option>}
+              {YT_CATEGORIES.map((id) => (
+                <option key={id} value={id}>
+                  {YT_CATEGORY_NAMES[`yt.cat.${id}`]}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
       </div>
       <Choice
         label="Made for kids"
