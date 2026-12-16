@@ -339,7 +339,7 @@ describe("the dashboard link", () => {
     for (const role of ["admin", "editor"] as const) {
       await app(role, "#/settings");
       const card = screen.getByRole("heading", { name: "Workspace dashboard" }).closest(".ds-card") as HTMLElement;
-      expect(within(card).getByRole("link", { name: "Dashboard" }).getAttribute("href")).toBe("/dashboard/");
+      expect(within(card).getByRole("link", { name: "Dashboard" }).getAttribute("href")).toBe("/dashboard/?w=w1");
       cleanup();
     }
     await app("creator", "#/settings");
@@ -351,7 +351,7 @@ describe("the dashboard link", () => {
   it("the dashboard link sits in the side menu", async () => {
     const nav = await app("admin", "#/");
     const link = within(nav).getByRole("link", { name: "Dashboard" });
-    expect(link.getAttribute("href")).toBe("/dashboard/");
+    expect(link.getAttribute("href")).toBe("/dashboard/?w=w1");
     expect(link.classList.contains("side-only")).toBe(true);
     cleanup();
     expect(within(await app("creator", "#/")).queryByRole("link", { name: "Dashboard" })).toBeNull();

@@ -9,6 +9,7 @@ import {
   ConfirmButton,
   cachePrune,
   canDashboard,
+  dashboardHref,
   LegalLinks,
   type Me,
   Switch,
@@ -475,7 +476,7 @@ function DashboardLink({ me }: { me: Me }) {
     <div className="ds-card">
       <div className="ds-card__body">
         <h2>{t("settings.dashboard")}</h2>
-        <a className="link" href="/dashboard/">
+        <a className="link" href={dashboardHref(me)}>
           {t("nav.dashboard")}
         </a>
       </div>

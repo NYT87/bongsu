@@ -743,6 +743,68 @@ describe("Videos: search, filters and order", () => {
   });
 });
 
+describe("a link from the app (?w=)", () => {
+  // the server's session: where the dashboard was last, until the switch moves it
+  let current: string;
+  const names: Record<string, string> = { w1: "Demo Travel", w2: "Demo Running" };
+  const routes = (over: object = {}) => ({
+    "GET state": () => ({
+      body: {
+        ...state(),
+        ...over,
+        workspace: { id: current, name: names[current], iconUrl: null },
+        workspaces: Object.entries(names).map(([id, name]) => ({ id, name, role: "admin", iconUrl: null })),
+      },
+    }),
+    "POST session/workspace": (b: unknown) => {
+      current = (b as { id: string }).id;
+      return { body: { ok: true, id: current } };
+    },
+  });
+  beforeEach(() => {
+    current = "w1";
+  });
+  const switches = (calls: { method: string; path: string }[]) =>
+    calls.filter((c) => c.path === "session/workspace").length;
+
+  it("opens the workspace the app was in, on the page the link names, and takes it off the address", async () => {
+    const calls = fakeApi(routes());
+    open("start?w=w2");
+    expect(await screen.findByRole("button", { name: "Workspace: Demo Running. Switch workspace" })).toBeTruthy();
+    expect(location.pathname + location.search).toBe("/dashboard/start");
+    expect(switches(calls)).toBe(1);
+  });
+
+  it("doesn't switch when the dashboard is there already", async () => {
+    const calls = fakeApi(routes());
+    open("?w=w1");
+    expect(await screen.findByRole("button", { name: "Workspace: Demo Travel. Switch workspace" })).toBeTruthy();
+    expect(switches(calls)).toBe(0);
+  });
+
+  it("says so when the person can't open it, and stays where the dashboard was", async () => {
+    fakeApi({
+      ...routes(),
+      "POST session/workspace": { status: 403, body: { error: "you can't open that workspace" } },
+    });
+    open("?w=w2");
+    expect((await screen.findByText(/You can't open that workspace here/)).getAttribute("role")).toBe("alert");
+    expect(screen.getByRole("button", { name: "Workspace: Demo Travel. Switch workspace" })).toBeTruthy();
+  });
+
+  it("signed out, waits for the sign-in before switching", async () => {
+    const calls = fakeApi(routes({ signedIn: false, user: null }));
+    open("?w=w2");
+    expect(await screen.findByRole("heading", { name: /sign in/i })).toBeTruthy();
+    expect(switches(calls)).toBe(0);
+    // signed in: the state is loaded again, as after the passkey
+    const after = fakeApi(routes());
+    dispatchEvent(new Event("bongsu:state-stale"));
+    expect(await screen.findByRole("button", { name: "Workspace: Demo Running. Switch workspace" })).toBeTruthy();
+    expect(switches(after)).toBe(1);
+  });
+});
+
 describe("the workspace switcher", () => {
   const two = () => ({
     ...state(),

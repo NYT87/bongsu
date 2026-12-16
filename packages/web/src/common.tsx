@@ -393,6 +393,11 @@ export const canDashboard = (me: Me) => {
   return role === "admin" || role === "editor";
 };
 
+/** A dashboard page in the workspace open here: the dashboard keeps its own session, so without `w` it would open the
+ *  one it was last in. */
+export const dashboardHref = (me: Me | null, page = "") =>
+  `/dashboard/${page}${me?.workspace ? `?w=${encodeURIComponent(me.workspace.id)}` : ""}`;
+
 /** True once /app-api/me says the workspace has no active account: every list shows the setup note instead. */
 export const useNoAccounts = () => useContext(MeCtx)?.accounts === 0;
 
@@ -413,6 +418,7 @@ export const EMPTY = {
 
 /** No account connected yet: the one note every page shows, pointing at the dashboard's setup and the guides. */
 export function SetupNote() {
+  const me = useContext(MeCtx);
   return (
     <div className="ds-alert" role="status">
       <div>
@@ -420,7 +426,7 @@ export function SetupNote() {
           <strong>{t("setup.none")}</strong> {t("setup.connect")}
         </p>
         <p className="small">
-          <a href="/dashboard/start">{t("setup.start")}</a> · {t("setup.guides")}{" "}
+          <a href={dashboardHref(me, "start")}>{t("setup.start")}</a> · {t("setup.guides")}{" "}
           <a href="/dashboard/docs/instagram-graph" target="_blank" rel="noopener">
             Instagram
           </a>

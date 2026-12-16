@@ -4,7 +4,17 @@
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { api, HttpError, switchWorkspace } from "./api";
-import { BRAND, cachePrune, canDashboard, ICON, LegalLinks, type Me, type PlatformInfo, useHash } from "./common";
+import {
+  BRAND,
+  cachePrune,
+  canDashboard,
+  dashboardHref,
+  ICON,
+  LegalLinks,
+  type Me,
+  type PlatformInfo,
+  useHash,
+} from "./common";
 import { applyContent, ContentProviders, contentRoute, type Named, useSharedState } from "./content";
 import { type Key, t } from "./i18n";
 import { SettingsPage } from "./Settings";
@@ -267,7 +277,7 @@ function SignedIn({ me, hash, onRefresh }: { me: Me; hash: string; onRefresh: ()
         })}
         {canDashboard(me) && (
           // the side menu's (wide screens); a phone's bottom tabs stay the five, with the link in Settings
-          <a href="/dashboard/" className="ds-tabbar__item side-only">
+          <a href={dashboardHref(me)} className="ds-tabbar__item side-only">
             <span className="tab-icon">{ICON.dashboard}</span>
             <span className="tab-label">{t("nav.dashboard")}</span>
           </a>

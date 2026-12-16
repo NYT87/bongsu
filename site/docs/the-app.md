@@ -72,7 +72,8 @@ the pages use more of the width. The Calendar shows the chosen day beside the mo
 names its posts. Narrower screens, phones included, are unchanged.
 
 Admins and editors also get a link to the [workspace dashboard](the-dashboard.md): **Dashboard** in the side menu, and
-**Workspace dashboard** in Settings on a phone. The dashboard's **Creator view** link brings you back. Each side signs you in
+**Workspace dashboard** in Settings on a phone. It opens in the workspace you have open in the app, and the dashboard's
+**Creator view** link brings you back the same way. Each side signs you in
 with its own passkey session, so a link may ask you to sign in.
 
 ![The calendar on a computer](assets/app/calendar-desktop-light.png)
