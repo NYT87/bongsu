@@ -217,6 +217,11 @@ h3 {
 .ds-list--cards {
   margin: 8px 0;
 }
+/* a long title is cut off in its row: it widens neither the list nor the page */
+.ds-list--cards,
+.ds-list__main {
+  grid-template-columns: minmax(0, 1fr);
+}
 .ds-list__link:active {
   background: color-mix(in srgb, var(--fg) 5%, var(--bg-raised));
 }
@@ -499,6 +504,10 @@ pre.text {
   background: var(--main);
   border-radius: 0;
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.dot.p-youtube.short {
+  background: var(--short);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 .dot.ring {
   outline: 2px solid var(--warn);

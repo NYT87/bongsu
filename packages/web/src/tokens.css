@@ -10,9 +10,11 @@
   --reel: #7c3aed;
   --post: #0891b2;
   --main: #db2777;
+  --short: #1d4ed8;
 }
 :root[data-theme="dark"] {
   --reel: #a78bfa;
   --post: #22d3ee;
   --main: #f472b6;
+  --short: #60a5fa;
 }

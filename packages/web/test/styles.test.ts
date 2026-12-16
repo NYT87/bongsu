@@ -13,6 +13,10 @@ describe("styles", () => {
     expect(css).not.toMatch(/\.ds-list__main > \.row \{[^}]*display:\s*block/);
   });
 
+  it("a long title can't widen a list of rows past its column", () => {
+    expect(css).toMatch(/\n\.ds-list--cards,\n\.ds-list__main \{\n {2}grid-template-columns: minmax\(0, 1fr\);/);
+  });
+
   // happy-dom evaluates no media queries, so this reads the wide-screen block itself (screens.test.tsx checks the markup)
   it("the desktop breakpoint turns the tabs into a side menu", () => {
     const start = css.indexOf("@media (min-width: 1024px) {");

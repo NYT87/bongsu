@@ -457,6 +457,36 @@ describe("the calendar", () => {
     expect(cell.querySelector(".cal-name.muted")).toBeNull();
   });
 
+  it("marks a YouTube Short and a video apart, and names both under the grid", async () => {
+    location.hash = "#/calendar";
+    const today = zoneToday();
+    const video = (label: string) => ({
+      date: today,
+      time: "09:00",
+      platform: "youtube",
+      format: "video",
+      label,
+      title: `A ${label}`,
+      status: "public",
+      url: `https://youtu.be/${label}`,
+      account: "UCdemo",
+    });
+    fakeApi({
+      "GET me": { body: base },
+      [`GET calendar?month=${today.slice(0, 7)}`]: { body: { events: ["Short", "Video"].map(video), warnings: [] } },
+    });
+    render(<App />);
+    const cell = await screen.findByRole("button", { name: /1 Youtube Short, 1 Youtube Video$/i });
+    expect([...cell.querySelectorAll(".cal-dots .dot")].map((d) => d.classList.contains("short"))).toEqual([
+      true,
+      false,
+    ]);
+    const legend = document.querySelector(".legend") as HTMLElement;
+    expect(legend.textContent).toMatch(/Youtube ShortYoutube Video/i);
+    const grid = document.querySelector(".cal") as HTMLElement;
+    expect(grid.compareDocumentPosition(legend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("a day with more than three posts says how many more", async () => {
     location.hash = "#/calendar";
     const today = zoneToday();

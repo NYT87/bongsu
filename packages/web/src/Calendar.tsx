@@ -27,7 +27,8 @@ const shiftMonth = (m: string, by: number) => {
   return d.toISOString().slice(0, 7);
 };
 
-const channelKey = (c: Channel) => `${c.platform}:${c.format === "video" ? "video" : "post"}`;
+/** Events with the same mark are one kind: one entry in the legend and in a day's count. */
+const channelKey = (c: Channel) => dotClass(c);
 
 // ---------------------------------------------------------------- calendar (like the local dashboard's)
 
@@ -179,61 +180,63 @@ export function CalendarPage() {
           {ICON.chevR}
         </button>
       </div>
-      <div className="legend small" aria-hidden="true">
-        {[...new Map((data?.events ?? []).map((e) => [channelKey(e), e])).values()].map((e) => (
-          <span key={channelKey(e)}>
-            <Dot c={e} />
-            {channelLabel(e.format === "video" || external(e) ? e : { platform: e.platform, format: null })}
-          </span>
-        ))}
-        <span>
-          <i className="dot ring" aria-hidden="true" />
-          {t("status.notApproved")}
-        </span>
-      </div>
       {stale && <Stale msg={stale} at={at} onRetry={reload} />}
       {error && <ErrorNote msg={error} onRetry={reload} />}
       <div className="cal-wide">
-        <div className="cal" role="group" aria-label={t("calendar.pickDay", { month: label })}>
-          {WEEKDAYS.map((d) => (
-            <div key={d} className="cal-head small muted" aria-hidden="true">
-              {t(d)}
-            </div>
-          ))}
-          {cells.map((d, i) => {
-            if (d === null) return <div key={i} className="cal-cell empty" aria-hidden="true" />;
-            const ev = byDay.get(d) ?? [];
-            const waiting = ev.filter(waitingEvent).length;
-            const kinds = [...new Map(ev.map((e) => [channelKey(e), e])).values()].map(
-              (c) => [c, ev.filter((e) => channelKey(e) === channelKey(c)).length] as const,
-            );
-            const name = `${long(d)}${d === today ? t("calendar.todaySuffix") : ""}: ${ev.length ? kinds.map(([c, n]) => `${n} ${channelLabel(c)}`).join(", ") : t("calendar.nothing")}${waiting ? t("calendar.cellWaiting", { n: waiting }) : ""}`;
-            return (
-              <button
-                key={d}
-                className={`cal-cell${d === today ? " today" : ""}${d === day ? " sel" : ""}`}
-                onClick={() => setDay(d)}
-                aria-label={name}
-                aria-pressed={d === day}
-                aria-current={d === today ? "date" : undefined}
-              >
-                <span className="cal-num">{Number(d.slice(8))}</span>
-                <span className="cal-dots">
-                  {ev.slice(0, 6).map((e, k) => (
-                    <i key={k} className={`${dotClass(e)}${waitingEvent(e) ? " ring" : ""}`} />
-                  ))}
-                </span>
-                {/* wide screens name the posts (the button's label already lists them for a screen reader) */}
-                {ev.slice(0, 3).map((e, k) => (
-                  <span key={k} className="cal-name">
-                    <i className={`${dotClass(e)}${waitingEvent(e) ? " ring" : ""}`} />
-                    {eventTitle(e)}
+        <div>
+          <div className="cal" role="group" aria-label={t("calendar.pickDay", { month: label })}>
+            {WEEKDAYS.map((d) => (
+              <div key={d} className="cal-head small muted" aria-hidden="true">
+                {t(d)}
+              </div>
+            ))}
+            {cells.map((d, i) => {
+              if (d === null) return <div key={i} className="cal-cell empty" aria-hidden="true" />;
+              const ev = byDay.get(d) ?? [];
+              const waiting = ev.filter(waitingEvent).length;
+              const kinds = [...new Map(ev.map((e) => [channelKey(e), e])).values()].map(
+                (c) => [c, ev.filter((e) => channelKey(e) === channelKey(c)).length] as const,
+              );
+              const name = `${long(d)}${d === today ? t("calendar.todaySuffix") : ""}: ${ev.length ? kinds.map(([c, n]) => `${n} ${channelLabel(c)}`).join(", ") : t("calendar.nothing")}${waiting ? t("calendar.cellWaiting", { n: waiting }) : ""}`;
+              return (
+                <button
+                  key={d}
+                  className={`cal-cell${d === today ? " today" : ""}${d === day ? " sel" : ""}`}
+                  onClick={() => setDay(d)}
+                  aria-label={name}
+                  aria-pressed={d === day}
+                  aria-current={d === today ? "date" : undefined}
+                >
+                  <span className="cal-num">{Number(d.slice(8))}</span>
+                  <span className="cal-dots">
+                    {ev.slice(0, 6).map((e, k) => (
+                      <i key={k} className={`${dotClass(e)}${waitingEvent(e) ? " ring" : ""}`} />
+                    ))}
                   </span>
-                ))}
-                {ev.length > 3 && <span className="cal-name muted">+{ev.length - 3}</span>}
-              </button>
-            );
-          })}
+                  {/* wide screens name the posts (the button's label already lists them for a screen reader) */}
+                  {ev.slice(0, 3).map((e, k) => (
+                    <span key={k} className="cal-name">
+                      <i className={`${dotClass(e)}${waitingEvent(e) ? " ring" : ""}`} />
+                      {eventTitle(e)}
+                    </span>
+                  ))}
+                  {ev.length > 3 && <span className="cal-name muted">+{ev.length - 3}</span>}
+                </button>
+              );
+            })}
+          </div>
+          <div className="legend small" aria-hidden="true">
+            {[...new Map((data?.events ?? []).map((e) => [channelKey(e), e])).values()].map((e) => (
+              <span key={channelKey(e)}>
+                <Dot c={e} />
+                {channelLabel(e.format === "video" || external(e) ? e : { platform: e.platform, format: null })}
+              </span>
+            ))}
+            <span>
+              <i className="dot ring" aria-hidden="true" />
+              {t("status.notApproved")}
+            </span>
+          </div>
         </div>
         <div className="cal-day">
           <h3>{long(day)}</h3>

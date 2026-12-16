@@ -18,8 +18,8 @@ colors:
   post-cyan-dark-mode: "#22d3ee"
   bongsu-magenta: "#db2777"
   bongsu-magenta-dark-mode: "#f472b6"
-  vlogs-blue: "#1d4ed8"
-  vlogs-blue-dark-mode: "#60a5fa"
+  shorts-blue: "#1d4ed8"
+  shorts-blue-dark-mode: "#60a5fa"
   series-plum: "#86198f"
   series-plum-dark-mode: "#f0abfc"
   series-rust: "#7c2d12"
@@ -196,13 +196,13 @@ A quiet slate world with one green signal, three status colours, a separate chan
 The same four hues mark a channel or post type wherever one appears: rows on Today, Queue and the calendar's day list,
 the item page, calendar dots and the legend. None of them is green, amber or red, so a dot never reads as a status.
 Each also has a shape, so colour is never the only cue: **circle** for videos (Reels), **rounded square** for other posts,
-**triangle** for YouTube. The names next to them come from the server's platform list (`/app-api/platforms`: "Instagram
+**triangle** for YouTube videos, **diamond** for YouTube Shorts. The names next to them come from the server's platform list (`/app-api/platforms`: "Instagram
 Reel", "YouTube Short"…); a platform without its own hue yet gets Slate Muted with the same shapes
 (`.dot.p-<platform>` in `styles.css`).
 - **Reel Violet** (light #7c3aed, dark #a78bfa): Instagram Reels.
 - **Post Cyan** (light #0891b2, dark #22d3ee): Instagram photo and carousel posts.
-- **Main Magenta** (light #db2777, dark #f472b6): YouTube, Main channel.
-- **Vlogs Blue** (light #1d4ed8, dark #60a5fa): YouTube, Demo Vlogs.
+- **Main Magenta** (light #db2777, dark #f472b6): YouTube videos.
+- **Shorts Blue** (light #1d4ed8, dark #60a5fa): YouTube Shorts.
 
 ### Chart series
 Five hues for the lines of a chart (`--series-1` … `--series-5`), in this order. They are none of the channel or status
@@ -229,7 +229,7 @@ for a status that isn't positive.
 **The Waiting Is Amber Rule.** Anything waiting on the owner (not approved, re-approve, open drafts, stale data) is Caution
 Amber. Red is only for failed, stopped and destructive.
 
-**The Channel Code Rule.** Reel Violet, Post Cyan, Main Magenta and Vlogs Blue identify channels and post types only,
+**The Channel Code Rule.** Reel Violet, Post Cyan, Main Magenta and Shorts Blue identify channels and post types only,
 always the same way, always next to a text label or the legend; colour is never the only cue.
 
 **The Series Rule.** Chart lines use the series hues only, never a channel or status colour, and never colour alone:
@@ -301,7 +301,7 @@ bar (96px plus the safe area; 210px when the approve bar is showing).
 - **Rhythm:** a 4/8/12/16px scale. Rows stack with 8px gaps; more space above a heading (18–22px) than below (8px).
 - **Queue:** a two-way segmented control (All / Needs approval, with counts), two filter selects side by side, then
   rows grouped under day headings ("Today · Wed, Oct 21", "Tomorrow", "Fri, Oct 23").
-- **Calendar:** month bar with 44px arrow buttons, legend, a 7-column grid with 4px gaps and square cells.
+- **Calendar:** month bar with 44px arrow buttons, a 7-column grid with 4px gaps and square cells, then the legend.
 - **Media:** full width, at most 70% of the viewport height; carousels scroll
   sideways with snap points, each slide 85% wide so the next one peeks in.
 
@@ -336,7 +336,7 @@ design system lacks is added there first, then used from the package.
 
 ### Rows (signature)
 One row look for every list of items: Today, Needs you, Next 3 days, Queue and the calendar's day list.
-- **Line 1:** the readable title (`short5_lisbon_food` → "Lisbon food"), clipped to one line. No status pill (user,
+- **Line 1:** the readable title (`short5_lisbon_food` → "Lisbon food"), clipped to one line (it never widens the list). No status pill (user,
   2026-10-21): **the row's border is the status**, 1.5px: OK Green for approved, posted and public; Caution Amber for
   needs approval, re-approve and on hold; Stop Red for failed; the hairline for neutral states (goes public, private).
   The status word stays in the row for screen readers (visually hidden) and as its tooltip.
@@ -393,8 +393,8 @@ with just their line. "On hold" is an amber pill everywhere.
 ### Calendar (signature)
 A month grid of square cells. Each cell shows the day number and up to six 7px channel-code dots; a dot that needs
 approval gets an amber outline. Today has a 2px Go Green border; the selected day is tinted 18% Go Green. Each cell's
-accessible name gives the date, the item count and how many need approval. A legend of dots and short labels (Reel,
-Post, Main, Vlogs, Needs approval) sits above the grid.
+accessible name gives the date, the item count and how many need approval. A legend of dots and labels
+(Instagram Reel, YouTube Short, YouTube Video, Needs approval) sits under the grid.
 
 ### Charts
 `LineChart` (`src/Chart.tsx`): a time series drawn as inline SVG, no library, on a card.
