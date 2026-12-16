@@ -66,8 +66,8 @@ function Token({ w, role }: { w: { id: string; name: string; iconUrl: string | n
   );
 }
 
-/** A name as the search compares it: lower case, accents dropped ("Café" is found with "cafe"). */
-const folded = (s: string) =>
+/** A text as a search compares it: lower case, accents dropped ("Café" is found with "cafe"). */
+export const folded = (s: string) =>
   s
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")

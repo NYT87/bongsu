@@ -130,8 +130,9 @@ Each connected Instagram account or YouTube channel is a row:
 
 ## Videos
 
-Each YouTube channel's uploads, with the title, **Kind** (Short or Video), **State** and **When**. **Check YouTube now**
-reads the channel at once instead of waiting for the hourly refresh. A scheduled video has **Change date**: pick the date and time,
+Each YouTube channel's uploads, with the title, **Kind** (Short or Video), **State** and **Published** (a scheduled
+video's release time). Search by title, filter by kind or state, and click **Published** to turn the order around. **Check
+YouTube now** reads the channel at once instead of waiting for the hourly refresh. A scheduled video has **Change date**: pick the date and time,
 then **Save**. It moves the release time only; it never makes a video public.
 
 ![Videos](assets/app/videos-light.png)

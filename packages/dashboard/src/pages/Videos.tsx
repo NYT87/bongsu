@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { api, withFreshCheck } from "../api";
+import { folded } from "../Switcher";
 import { Card, Field, Loading, Page, Pill, useLoad, useToast } from "../ui";
 import { errorText, type Props } from "./common";
 
@@ -12,7 +13,9 @@ interface VideoRow {
   title: string;
   short: boolean;
   status: "public" | "scheduled" | "private" | "unlisted";
+  /** On the caller's clock, to show; `when_at` is the same time in UTC, to sort by. */
   when: string | null;
+  when_at: string | null;
   url: string;
 }
 
@@ -21,10 +24,38 @@ interface VideoList {
   warnings: string[];
 }
 
+const KINDS = ["Video", "Short"] as const;
+const STATES: [VideoRow["status"], string][] = [
+  ["public", "Public"],
+  ["scheduled", "Scheduled"],
+  ["unlisted", "Unlisted"],
+  ["private", "Private"],
+];
+const kindOf = (v: VideoRow) => (v.short ? "Short" : "Video");
+
+/** By release time; a video without one goes last either way. */
+const byWhen = (newest: boolean) => (a: VideoRow, b: VideoRow) => {
+  if (!a.when_at || !b.when_at) return Number(!a.when_at) - Number(!b.when_at);
+  return a.when_at.localeCompare(b.when_at) * (newest ? -1 : 1);
+};
+
 export function Videos(_: Props) {
   const toast = useToast();
   const [path, setPath] = useState("videos");
   const { data, error, reload } = useLoad<VideoList>(path);
+  const [query, setQuery] = useState("");
+  const [kind, setKind] = useState("");
+  const [status, setStatus] = useState("");
+  const [newest, setNewest] = useState(true);
+  const shown = (videos: VideoRow[]) =>
+    videos
+      .filter(
+        (v) =>
+          folded(v.title).includes(folded(query.trim())) &&
+          (!kind || kindOf(v) === kind) &&
+          (!status || v.status === status),
+      )
+      .sort(byWhen(newest));
   const [editing, setEditing] = useState<string | null>(null);
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
@@ -63,10 +94,61 @@ export function Videos(_: Props) {
         <Loading error={error} retry={reload} />
       ) : (
         <>
-          <div className="actions">
-            <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={check}>
-              Check YouTube now
-            </button>
+          <div className="ds-toolbar videos-bar">
+            {data.channels.length > 0 && (
+              <>
+                <div className="ds-toolbar__grow">
+                  <Field label="Search by title">
+                    {(p) => (
+                      <input
+                        className="ds-control"
+                        {...p}
+                        type="search"
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                      />
+                    )}
+                  </Field>
+                </div>
+                <Field label="Kind">
+                  {(p) => (
+                    <select
+                      className="ds-control ds-control--select"
+                      {...p}
+                      value={kind}
+                      onChange={(e) => setKind(e.target.value)}
+                    >
+                      <option value="">All kinds</option>
+                      {KINDS.map((k) => (
+                        <option key={k}>{k}</option>
+                      ))}
+                    </select>
+                  )}
+                </Field>
+                <Field label="State">
+                  {(p) => (
+                    <select
+                      className="ds-control ds-control--select"
+                      {...p}
+                      value={status}
+                      onChange={(e) => setStatus(e.target.value)}
+                    >
+                      <option value="">All states</option>
+                      {STATES.map(([v, label]) => (
+                        <option key={v} value={v}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </Field>
+              </>
+            )}
+            <div className="ds-toolbar__end">
+              <button className="ds-btn ds-btn--secondary ds-btn--md" type="button" onClick={check}>
+                Check YouTube now
+              </button>
+            </div>
           </div>
           {data.warnings.map((w) => (
             <p key={w} className="error" role="alert">
@@ -82,6 +164,8 @@ export function Videos(_: Props) {
             <Card key={ch.id} title={ch.name}>
               {ch.videos.length === 0 ? (
                 <p className="empty">No uploads found.</p>
+              ) : shown(ch.videos).length === 0 ? (
+                <p className="empty">No videos match.</p>
               ) : (
                 <div className="ds-table-wrap">
                   <table className="ds-table ds-table--wrap ds-table--stack">
@@ -90,25 +174,29 @@ export function Videos(_: Props) {
                         <th>Title</th>
                         <th>Kind</th>
                         <th>State</th>
-                        <th>When</th>
+                        <th aria-sort={newest ? "descending" : "ascending"}>
+                          <button type="button" className="ds-table__sort" onClick={() => setNewest(!newest)}>
+                            Published
+                          </button>
+                        </th>
                         <th className="right">
                           <span className="ds-sr-only">Actions</span>
                         </th>
                       </tr>
                     </thead>
                     <tbody>
-                      {ch.videos.map((v) => (
+                      {shown(ch.videos).map((v) => (
                         <tr key={v.id}>
                           <td>
                             <a href={v.url} target="_blank" rel="noreferrer">
                               {v.title}
                             </a>
                           </td>
-                          <td data-label="Kind">{v.short ? "Short" : "Video"}</td>
+                          <td data-label="Kind">{kindOf(v)}</td>
                           <td data-label="State">
                             <Pill status={v.status} />
                           </td>
-                          <td data-label="When">{v.when ?? "—"}</td>
+                          <td data-label="Published">{v.when ?? "—"}</td>
                           <td className="right">
                             {v.status !== "scheduled" ? null : editing === v.id ? (
                               <form

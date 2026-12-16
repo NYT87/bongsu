@@ -600,6 +600,57 @@ describe("Workspaces: the instance admins (#139)", () => {
   });
 });
 
+describe("Videos: search, filters and order", () => {
+  const video = (id: string, title: string, short: boolean, status: string, day: string | null) => ({
+    id,
+    title,
+    short,
+    status,
+    when: day && `${day} 18:00`,
+    when_at: day && `${day}T09:00:00Z`,
+    url: `https://youtu.be/${id}`,
+  });
+  const videos = [
+    video("v1", "Night market", true, "scheduled", "2026-12-20"),
+    video("v2", "Café tour", false, "public", "2026-12-04"),
+    video("v3", "Old café", true, "public", "2026-11-30"),
+    video("v4", "Draft cut", false, "private", null),
+  ];
+  const titles = () => screen.queryAllByRole("link", { name: /market|caf|cut/i }).map((a) => a.textContent);
+  beforeEach(() => {
+    fakeApi({
+      "GET state": () => ({ body: state() }),
+      "GET videos": { body: { channels: [{ id: "c1", name: "Demo channel", videos }], warnings: [] } },
+    });
+    open("videos");
+  });
+
+  it("finds by title whatever the case and accents, with the kind and the state", async () => {
+    const user = userEvent.setup();
+    const search = await screen.findByLabelText("Search by title");
+    expect(titles()).toEqual(["Night market", "Café tour", "Old café", "Draft cut"]);
+    await user.type(search, "CAFE");
+    expect(titles()).toEqual(["Café tour", "Old café"]);
+    await user.selectOptions(screen.getByLabelText("Kind"), "Short");
+    expect(titles()).toEqual(["Old café"]);
+    await user.selectOptions(screen.getByLabelText("State"), "scheduled");
+    expect(screen.getByText("No videos match.")).toBeTruthy();
+    await user.clear(search);
+    expect(titles()).toEqual(["Night market"]);
+  });
+
+  it("turns the order around from the Published column, a video without a date last either way", async () => {
+    const user = userEvent.setup();
+    const sort = await screen.findByRole("button", { name: "Published" });
+    expect(sort.closest("th")?.getAttribute("aria-sort")).toBe("descending");
+    await user.click(sort);
+    expect(sort.closest("th")?.getAttribute("aria-sort")).toBe("ascending");
+    expect(titles()).toEqual(["Old café", "Café tour", "Night market", "Draft cut"]);
+    await user.click(sort);
+    expect(titles()).toEqual(["Night market", "Café tour", "Old café", "Draft cut"]);
+  });
+});
+
 describe("the workspace switcher", () => {
   const two = () => ({
     ...state(),

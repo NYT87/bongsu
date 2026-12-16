@@ -329,6 +329,21 @@ button.ws-token[aria-expanded="true"] {
   text-align: center;
 }
 
+/* the Videos page's search and filters, with Check YouTube now level with their controls */
+.videos-bar {
+  align-items: flex-end;
+  margin-bottom: var(--space-5);
+}
+.videos-bar .ds-field {
+  margin: 0;
+}
+/* a stacked table hides its head from sight: its sort button can't take the focus there */
+@media (max-width: 640px) {
+  .ds-table--stack .ds-table__sort {
+    visibility: hidden;
+  }
+}
+
 /* ---- spacing between the design system's parts */
 .ds-card,
 .ds-table-wrap {
