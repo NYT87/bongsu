@@ -173,6 +173,9 @@ export class World {
     publishAt?: string;
     duration: string;
   }[] = [];
+  /** Videos `playlistItems.list` leaves out of the pages after the first, answering one of the first page again instead
+   *  (YouTube does, on some channels). */
+  ytLeftOut = new Set<string>();
   /** Every `videos.update` call the fake accepted or refused, for assertions. */
   ytUpdates: { id: string; status: Record<string, unknown> }[] = [];
   ytComments: { video: string; text: string }[] = [];
@@ -679,7 +682,11 @@ export class World {
       if (Number.isNaN(from)) return json({ error: { message: "invalidPageToken" } }, 400);
       const to = from + Number(url.searchParams.get("maxResults") ?? 5);
       return json({
-        items: this.ytUploads.slice(from, to).map((u) => ({ contentDetails: { videoId: u.id } })),
+        items: this.ytUploads.slice(from, to).map((u, i) => {
+          const listed = from && this.ytLeftOut.has(u.id) ? this.ytUploads[i] : u;
+          return { contentDetails: { videoId: listed.id } };
+        }),
+        pageInfo: { totalResults: this.ytUploads.length },
         ...(to < this.ytUploads.length ? { nextPageToken: String(to) } : {}),
       });
     }

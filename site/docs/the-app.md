@@ -85,7 +85,8 @@ the grid: a YouTube Short and a longer video have their own. Tap a day to list i
 what your connected YouTube channels and Instagram accounts published some other way. Those are read from YouTube and
 Instagram, again every hour; **Check for new posts** reads them at once. An older month is read the first
 time you open it, so it can take a few seconds; if a channel has more videos than one read covers, the page says how far
-back it got, and **Check for new posts** goes on from there.
+back it got, and **Check for new posts** goes on from there. If it says older videos are missing, YouTube
+[left them out of its list](youtube.md#quota).
 
 An Instagram post that wasn't planned in Bongsu shows its caption's first line, and its icon opens it on Instagram. Stories
 published elsewhere don't show: Instagram doesn't list them. Neither do posts another tool has scheduled, until they're out.

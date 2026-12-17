@@ -95,7 +95,7 @@ import { connectSpecs, providerRegistration } from "@bongsu/core/providers/index
 import { moveRelease, releaseStatus } from "@bongsu/core/release";
 import { isInstanceAdmin, isRole } from "@bongsu/core/roles";
 import { type RunName, type Schedule, schedulesOff, upkeepDue, upkeepSharesWith } from "@bongsu/core/schedules";
-import { channelUploads, extendUploads, hasOlder } from "@bongsu/core/uploads";
+import { channelUploads, extendUploads, missingNote, uploadsState } from "@bongsu/core/uploads";
 import {
   callerZone,
   checkName,
@@ -1620,7 +1620,9 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
             };
           });
           videos.sort((a, b) => (b.when_at ?? "").localeCompare(a.when_at ?? ""));
-          channels.push({ id: ch.id, name, videos, older: await hasOlder(c.env, ch) });
+          const { older, missing } = await uploadsState(c.env, ch);
+          if (missing) warnings.push(`YouTube ${name}: ${missingNote(missing)}`);
+          channels.push({ id: ch.id, name, videos, older });
         } catch (e) {
           channels.push({ id: ch.id, name, videos: [], older: false });
           warnings.push(`YouTube ${name}: ${(e as Error).message}`);

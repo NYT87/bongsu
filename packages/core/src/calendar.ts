@@ -9,7 +9,7 @@ import { shiftDate, utcIso, zoneDate, zoneStamp, zoneToUnix } from "./formats/ti
 import { bongsuPosts, instagramPosts, shortcode } from "./instagram-posts";
 import { platform } from "./platforms/index";
 import { type Format, formatLabel } from "./platforms/types";
-import { channelUploads, extendUploads, reaches, recheckUploads } from "./uploads";
+import { channelUploads, extendUploads, missingNote, PAGE, reaches, recheckUploads } from "./uploads";
 import { bongsuVideos } from "./youtube-videos";
 
 export interface CalEvent {
@@ -148,6 +148,9 @@ export async function calendar(
             warnings.push(
               `YouTube ${name}: read back to ${zoned(Math.floor(Date.parse(back) / 1000), tz).date} so far. Check for new posts again to go further.`,
             );
+          // the latest page has them all: a month it covers lacks none
+          if (r.missing && !reaches(r.items.slice(0, PAGE), start))
+            warnings.push(`YouTube ${name}: ${missingNote(r.missing)}`);
           const shown = uploads.filter(
             (u) => u.when && Date.parse(u.when) >= start * 1000 && Date.parse(u.when) <= end * 1000,
           );
