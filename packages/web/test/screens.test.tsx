@@ -487,6 +487,36 @@ describe("the calendar", () => {
     expect(grid.compareDocumentPosition(legend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("an Instagram post that wasn't planned here opens on Instagram from its icon, and has no page in the app", async () => {
+    location.hash = "#/calendar";
+    const today = zoneToday();
+    const event = {
+      date: today,
+      time: "09:00",
+      platform: "instagram",
+      format: "video",
+      label: "Reel",
+      title: "Ferry at dusk",
+      status: "posted",
+      url: "https://www.instagram.com/reel/A1/",
+      account: "demo_travel",
+      account_name: "Demo Travel",
+      posted_at: `${today} 09:00`,
+    };
+    fakeApi({
+      "GET me": { body: base },
+      [`GET calendar?month=${today.slice(0, 7)}`]: { body: { events: [event], warnings: [] } },
+    });
+    render(<App />);
+    const row = (await screen.findByText("Ferry at dusk", { selector: "strong" })).closest("li") as HTMLElement;
+    expect(
+      within(row)
+        .getAllByRole("link")
+        .map((a) => a.getAttribute("href")),
+    ).toEqual([event.url]);
+    expect(row.textContent).toContain("@demo_travel");
+  });
+
   it("a day with more than three posts says how many more", async () => {
     location.hash = "#/calendar";
     const today = zoneToday();

@@ -62,7 +62,8 @@ const STATUS_KEY: Record<string, Key> = {
 
 export const statusWord = (s: string) => (STATUS_KEY[s] ? t(STATUS_KEY[s]) : cap(s));
 
-/** Events read from the platform itself (YouTube uploads), not planned here: no item page, nothing to approve. */
+/** Events read from the platform itself (YouTube uploads, Instagram posts), not planned here: no item page, nothing to
+ *  approve. */
 export const external = (e: CalEvent) => !e.key;
 
 export const statusTone = (s: string) =>
@@ -74,13 +75,13 @@ export const statusTone = (s: string) =>
         ? "bad"
         : "";
 
-/** A YouTube row is the video itself, read from YouTube; a planned one is named the app's way. */
+/** A row read from the platform has its title there; a planned one is named the app's way. */
 const eventTitle = (e: CalEvent) => (external(e) ? e.title.replace(/^Short · /, "") : nice(e.title));
 
 const waitingEvent = (e: CalEvent) => e.status === "not approved" || e.status === "re-approve";
 
-/** A day's events, posted or pending: every row opens its page in the app (an item, or a YouTube video's page); the
- *  icon on a posted/public one opens it on Instagram or YouTube. */
+/** A day's events, posted or pending: a row opens its page in the app (an item, or a YouTube video's page; an Instagram
+ *  post that wasn't planned here has none); the icon on a posted/public one opens it on Instagram or YouTube. */
 export function EventList({ events, empty }: { events: CalEvent[]; empty?: string }) {
   if (!events.length) return <p className="muted">{empty ?? t("calendar.nothingThatDay")}</p>;
   const sorted = [...events].sort((a, b) => (a.time ?? "").localeCompare(b.time ?? "")); // no time known: first
@@ -95,7 +96,7 @@ export function EventList({ events, empty }: { events: CalEvent[]; empty?: strin
             ? `${e.time} ${zoneLabel()}`
             : t("calendar.noTime");
         // YouTube rows are the videos themselves (public / going public), read from YouTube; they need no approval here.
-        const yt = external(e);
+        const yt = external(e) && e.platform === "youtube";
         const title = eventTitle(e);
         const status = { tone: statusTone(e.status) as Tone, word: statusWord(e.status) };
         const href = e.key
@@ -229,7 +230,7 @@ export function CalendarPage() {
             {[...new Map((data?.events ?? []).map((e) => [channelKey(e), e])).values()].map((e) => (
               <span key={channelKey(e)}>
                 <Dot c={e} />
-                {channelLabel(e.format === "video" || external(e) ? e : { platform: e.platform, format: null })}
+                {channelLabel(e.format === "video" ? e : { platform: e.platform, format: null })}
               </span>
             ))}
             <span>

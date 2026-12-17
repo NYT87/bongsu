@@ -136,6 +136,15 @@ export class World {
   ytPrivacy = new Map<string, string>();
   /** Times each media id's Graph insights (and each video's statistics) were read: the counts grow per read. */
   insightReads = new Map<string, number>();
+  /** An Instagram user id's posts (`GET /<id>/media`, or Composio's tool for it), newest first. */
+  igPosts = new Map<
+    string,
+    { id: string; media_type: string; permalink: string; timestamp: string; caption?: string }[]
+  >();
+  /** Each listing asked: whose, and from when. */
+  igListCalls: { user: string; since: number }[] = [];
+  /** What the listing is refused with, when it asks for `fields` (null: never). */
+  igListRefuse: ((fields: string) => string | null) | null = null;
   /** `playlistItems.list` calls: one per refresh of a channel's uploads list, and one per page of older ones. */
   ytListCalls = 0;
   /** `videos.list?part=statistics` calls, each with the ids asked. */
@@ -234,6 +243,22 @@ export class World {
   googleCodes: Record<string, string>[] = [];
   googleChallenge = "";
   googleRevoked: string[] = [];
+
+  /** A page of `user`'s posts, as both ways to Instagram answer it: by date, with a cursor when there are more. */
+  private igList(user: string, p: Record<string, unknown>) {
+    this.igListCalls.push({ user, since: Number(p.since) });
+    const refused = this.igListRefuse?.(String(p.fields));
+    if (refused) throw new Error(refused);
+    const all = (this.igPosts.get(user) ?? []).filter((m) => {
+      const at = Date.parse(m.timestamp) / 1000;
+      return at > Number(p.since) && at < Number(p.until);
+    });
+    const from = Number(p.after ?? 0);
+    const to = from + Number(p.limit);
+    const withCaption = String(p.fields).includes("caption");
+    const data = all.slice(from, to).map(({ caption, ...m }) => (withCaption ? { ...m, caption } : m));
+    return { data, paging: to < all.length ? { cursors: { after: String(to) } } : {} };
+  }
 
   private read(key: string) {
     const n = (this.insightReads.get(key) ?? 0) + 1;
@@ -793,6 +818,13 @@ export class World {
         return json({ user_id: "17841400000000003", username: "demo_cycling", followers_count: 1200 });
       const comments = /^\/([^/]+)\/comments$/.exec(path);
       const node = /^\/([^/]+)$/.exec(path);
+      if (req.method === "GET" && /^\/\d+\/media$/.test(path)) {
+        try {
+          return json(this.igList(path.split("/")[1], params));
+        } catch (e) {
+          return fail((e as Error).message);
+        }
+      }
       if (req.method === "POST" && /^\/\d+\/media$/.test(path))
         return json({ id: `gcontainer-${this.graph.filter((g) => g.path === path && g.method === "POST").length}` });
       if (req.method === "POST" && /^\/\d+\/media_publish$/.test(path)) return json({ id: "gmedia-1" });
@@ -857,7 +889,11 @@ export class World {
       this.calls.push({ slug: t.tool_slug, args: t.arguments, account: t.account });
       let response: Record<string, unknown>;
       try {
-        const h = this.composio[t.tool_slug];
+        const h =
+          this.composio[t.tool_slug] ??
+          (t.tool_slug === "INSTAGRAM_GET_IG_USER_MEDIA"
+            ? (a: Record<string, unknown>) => this.igList(String(a.ig_user_id), a)
+            : undefined);
         if (!h) throw new Error(`no fake for ${t.tool_slug}`);
         response = { successful: true, data: h(t.arguments, t.account) };
       } catch (e) {

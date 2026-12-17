@@ -1,10 +1,12 @@
-// The app's calendar: Instagram plan items and what was posted, from the database, plus the YouTube accounts' uploads
-// (published or scheduled), read with each account's connection and cached for an hour.
-import { type Account, listAccounts, youtubeAccounts } from "./accounts";
+// The app's calendar: the plan items and what was posted, from the database, plus what the accounts published some other
+// way: the YouTube channels' uploads (published or scheduled) and the Instagram accounts' posts, read with each
+// account's connection and cached.
+import { type Account, instagramAccounts, listAccounts, youtubeAccounts } from "./accounts";
 import type { Upload } from "./clients/youtube";
 import { approvalState, latestApprovals } from "./data";
 import type { Env } from "./env";
 import { shiftDate, utcIso, zoneDate, zoneStamp, zoneToUnix } from "./formats/time";
+import { bongsuPosts, instagramPosts, shortcode } from "./instagram-posts";
 import { platform } from "./platforms/index";
 import { type Format, formatLabel } from "./platforms/types";
 import { channelUploads, extendUploads, missingNote, PAGE, reaches, recheckUploads } from "./uploads";
@@ -25,13 +27,16 @@ export interface CalEvent {
   url?: string; // permalink / YouTube link
   /** The account's id (Instagram: the username). */
   account?: string;
-  /** The account's display name (YouTube events). */
+  /** The account's display name (events read from the platform). */
   account_name?: string;
   posted_at?: string; // "YYYY-MM-DD HH:MM" in the viewer's zone
 }
 
 /** Pages of older uploads one request reads, all channels together: two calls each, of the 50 a Worker's request has. */
 const OLDER_PAGES = 12;
+
+/** Months of Instagram posts one request reads, all accounts together: a call each, two or three for a very busy one. */
+const INSTAGRAM_READS = 12;
 
 /** The channel and upload for a video id in a workspace: cached lists first, one refresh of each channel only when
  *  none has it (a video uploaded since the cache was read). */
@@ -61,7 +66,8 @@ const zoned = (unix: number, tz: string) => {
 };
 
 /** A workspace's events between two dates (inclusive) on the viewer's clock, `ws.tz`. `older`: read the channels'
- *  uploads back to `from` when the stored list doesn't go that far (a page someone opened, not the scheduler's runs). */
+ *  uploads back to `from` when the stored list doesn't go that far, and the Instagram accounts' own posts (a page
+ *  someone opened, not the scheduler's runs). */
 export async function calendar(
   env: Env,
   fetcher: typeof fetch,
@@ -140,7 +146,7 @@ export async function calendar(
           const back = r.items.findLast((u) => u.when)?.when;
           if (r.older && back && !reaches(r.items, start))
             warnings.push(
-              `YouTube ${name}: read back to ${zoned(Math.floor(Date.parse(back) / 1000), tz).date} so far. Check YouTube again to go further.`,
+              `YouTube ${name}: read back to ${zoned(Math.floor(Date.parse(back) / 1000), tz).date} so far. Check for new posts again to go further.`,
             );
           // the latest page has them all: a month it covers lacks none
           if (r.missing && !reaches(r.items.slice(0, PAGE), start))
@@ -172,6 +178,31 @@ export async function calendar(
       }
     } catch (e) {
       warnings.push(`YouTube ${name}: ${(e as Error).message}`);
+    }
+  }
+  if (o.older) {
+    const accounts = await instagramAccounts(env.DB, ws.id);
+    const ours = accounts.length ? await bongsuPosts(env, ws.id, start, end) : new Set<string>();
+    const reads = { left: INSTAGRAM_READS };
+    for (const a of accounts) {
+      const { posts, error } = await instagramPosts(env, fetcher, a, start, end, { refresh: o.refresh, reads });
+      if (error) warnings.push(`Instagram @${a.handle}: ${error}`);
+      for (const p of posts) {
+        if (ours.has(p.id) || ours.has(shortcode(p.url) ?? "")) continue;
+        const label = formatLabel(platform("instagram"), p.format);
+        events.push({
+          ...zoned(p.at, tz),
+          platform: "instagram",
+          format: p.format,
+          label,
+          account: a.id,
+          account_name: a.displayName ?? a.handle,
+          title: p.title || label,
+          status: "posted",
+          url: p.url ?? undefined,
+          posted_at: zoneStamp(p.at, tz),
+        });
+      }
     }
   }
   events.sort((a, b) => a.at.localeCompare(b.at));
