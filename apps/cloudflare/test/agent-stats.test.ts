@@ -1,12 +1,13 @@
 // Stats for agents (Phase 9): get_metrics, get_account_metrics and list_performance through MCP and REST, and the
 // metrics ingest behind its opt-in scope.
 import { env, exports } from "cloudflare:workers";
+import { createApp } from "@bongsu/api/app";
 import { findAccount } from "@bongsu/core/accounts";
 import { sha256Hex } from "@bongsu/core/formats/approved";
 import { zoneToUnix } from "@bongsu/core/formats/time";
-import { channelUploads, extendUploads } from "@bongsu/core/uploads";
+import { channelUploads, extendUploads, uploadsState } from "@bongsu/core/uploads";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { clearPlan, seedAccounts, seedReel, testEnv, World } from "./world";
+import { clearPlan, seedAccounts, seedReel, testEnv, upsertAccount, World } from "./world";
 
 const KEY = "bongsu_statsstatsstatsstatsstatsst";
 const TZ = "Asia/Seoul"; // the default workspace's
@@ -351,25 +352,106 @@ describe("stats at scale and the ingest's guards", () => {
     expect(String(r.json.error)).toContain("posts[1]");
   });
 
-  it("takes a video older than a channel's 50 latest once it was read, not before", async () => {
-    w.ytUploads = Array.from({ length: 120 }, (_, n) => ({
-      id: `vid-${String(n).padStart(7, "0")}`,
-      title: `Video ${n}`,
-      privacy: "public",
-      publishedAt: iso(noon("2026-10-10") - n * 86400),
-      duration: "PT30S",
-    }));
-    const row = { key: "video:vid-0000090", at: iso(noon("2026-10-11")), views: 5 };
-    const ch = await findAccount(env.DB, "main", "default");
-    if (!ch) throw new Error("no main channel");
-    const e = await testEnv(env);
-    await channelUploads(e, w.fetch, ch);
-    expect((await send({ posts: [row] })).status).toBe(400);
-    await extendUploads(e, w.fetch, ch, { pages: 2 });
-    expect((await send({ posts: [row] })).status).toBe(200);
-    expect(
-      await env.DB.prepare("SELECT account, views FROM post_metrics WHERE item_key = 'video:vid-0000090'").first(),
-    ).toEqual({ account: "main", views: 5 });
+  describe("a video that isn't in the stored list", () => {
+    const vid = (n: number) => `vid-${String(n).padStart(7, "0")}`;
+    const row = (id: string) => ({ key: `video:${id}`, at: iso(noon("2026-10-11")), views: 5 });
+    const stored = async () => {
+      const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'yt_uploads:main'").first<{
+        value: string;
+      }>();
+      return (JSON.parse(r?.value ?? "[]") as { id: string }[]).map((u) => u.id);
+    };
+    let e: Awaited<ReturnType<typeof testEnv>>;
+    // through the app with the test's YouTube credentials, which the deployed worker's environment lacks
+    const send = async (body: unknown) => {
+      const res = await createApp(w.fetch).request(
+        "https://scheduler.test/v1/metrics",
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${KEY_IN}`, "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+        e,
+      );
+      return { status: res.status, json: (await res.json()) as Record<string, unknown> };
+    };
+    const channel = async () => {
+      const ch = await findAccount(env.DB, "main", "default");
+      if (!ch) throw new Error("no main channel");
+      return ch;
+    };
+
+    beforeEach(async () => {
+      e = await testEnv(env);
+      await env.DB.prepare("UPDATE accounts SET external_id = 'UCdemo000000000000000000' WHERE id = 'main'").run();
+      w.ytUploads = Array.from({ length: 120 }, (_, n) => ({
+        id: vid(n),
+        title: `Video ${n}`,
+        privacy: "public",
+        publishedAt: iso(noon("2026-10-10") - n * 86400),
+        duration: "PT30S",
+      }));
+    });
+
+    it("is taken when it is the channel's, and joins the list where its date puts it", async () => {
+      w.ytLeftOut = new Set([vid(60), vid(119)]); // YouTube's pages lack them, the last one too
+      const ch = await channel();
+      await channelUploads(e, w.fetch, ch);
+      expect((await extendUploads(e, w.fetch, ch, { pages: 9 })).missing).toBe(2);
+      const before = w.ytListCalls;
+      expect((await send({ posts: [row(vid(119)), row(vid(60)), row(vid(3))] })).status).toBe(200);
+      expect(w.ytListCalls - before).toBeLessThanOrEqual(1); // vlogs' first read: no channel is read again
+      expect(await stored()).toEqual(w.ytUploads.map((u) => u.id));
+      expect(await uploadsState(e, ch)).toEqual({ older: false, missing: 0 });
+      expect(
+        await env.DB.prepare("SELECT account, views FROM post_metrics WHERE item_key = 'video:vid-0000060'").first(),
+      ).toEqual({ account: "main", views: 5 });
+      // it stays when the latest page is read again
+      await channelUploads(e, w.fetch, ch, true);
+      expect(await stored()).toEqual(w.ytUploads.map((u) => u.id));
+    });
+
+    it("stays out of a list that isn't read that far back: the part between would look read", async () => {
+      expect((await send({ posts: [row(vid(90))] })).status).toBe(200);
+      expect(await stored()).toHaveLength(50);
+    });
+
+    it("is refused when it is another channel's or doesn't exist, and nothing is written", async () => {
+      w.ytUploads.push({ ...w.ytUploads[0], id: "other-00001", channel: "UCsomeoneelse00000000000" });
+      const r = await send({ posts: [row("other-00001"), row("nothere-001"), row(vid(90))] });
+      expect(r.status).toBe(400);
+      expect(String(r.json.error)).toContain("posts[0]: video:other-00001");
+      expect(String(r.json.error)).toContain("posts[1]: video:nothere-001");
+      expect(String(r.json.error)).not.toContain("posts[2]");
+      expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM post_metrics").first()).toEqual({ n: 0 });
+    });
+
+    it("is asked for with at most 50 ids a call", async () => {
+      await send({ posts: [row(vid(0))] }); // the list is read
+      w.ytDetailCalls = [];
+      const r = await send({ posts: Array.from({ length: 70 }, (_, n) => row(vid(50 + n))) });
+      expect(r.status).toBe(200);
+      expect(w.ytDetailCalls.map((c) => c.length)).toEqual([50, 20]);
+    });
+
+    it("is refused when only another workspace has its channel", async () => {
+      await env.DB.prepare("UPDATE accounts SET external_id = 'UCours000000000000000000' WHERE id = 'main'").run();
+      await env.DB.prepare("INSERT INTO workspaces (id, name, created_at) VALUES ('b', 'B', 0)").run();
+      await upsertAccount(
+        env.DB,
+        {
+          id: "b_tube",
+          workspaceId: "b",
+          platform: "youtube",
+          handle: "b_tube",
+          externalId: "UCdemo000000000000000000",
+        },
+        0,
+      );
+      expect((await send({ posts: [row(vid(90))] })).status).toBe(400);
+      await env.DB.prepare("DELETE FROM accounts WHERE id = 'b_tube'").run();
+      await env.DB.prepare("DELETE FROM workspaces WHERE id = 'b'").run();
+    });
   });
 
   it("a malformed to is a 400", async () => {

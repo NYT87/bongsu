@@ -223,6 +223,62 @@ export async function recheckUploads(
   return next;
 }
 
+/**
+ * The channel, of these ones, each video is on: for ids their stored lists lack (not read that far yet, or left out by
+ * YouTube). Asked by id, 50 a call, with the first channel that answers; a video of any other channel isn't in the
+ * answer. Each one found joins its channel's list.
+ */
+export async function findUploads(
+  env: Env,
+  fetcher: typeof fetch,
+  channels: Account[],
+  ids: string[],
+  now = Math.floor(Date.now() / 1000),
+): Promise<Map<string, Account>> {
+  const found = new Map<string, Account>();
+  for (const asker of channels) {
+    const got: { channelId: string; upload: Upload }[] = [];
+    try {
+      const yt = await client(env, fetcher, asker);
+      for (let i = 0; i < ids.length; i += PAGE) got.push(...(await yt.videosById(ids.slice(i, i + PAGE))));
+    } catch {
+      continue; // a channel that can't be read doesn't hide the others
+    }
+    for (const ch of channels) {
+      const its = got.filter((v) => v.channelId === ch.externalId && !found.has(v.upload.id)).map((v) => v.upload);
+      for (const u of its) found.set(u.id, ch);
+      if (its.length) await addUploads(env, ch, its, now);
+    }
+    break;
+  }
+  return found;
+}
+
+/** Puts videos in a channel's stored list, each before the first older one. One older than them all only joins a list
+ *  read to the end: else the videos between would look read. */
+async function addUploads(env: Env, channel: Account, uploads: Upload[], now: number) {
+  const { items, more } = await stored(env, channel.id);
+  const before = items.length;
+  for (const u of uploads) {
+    if (!u.when || items.some((x) => x.id === u.id)) continue;
+    const at = Date.parse(u.when);
+    const i = items.findIndex((x) => x.when && Date.parse(x.when) < at);
+    if (i >= 0) items.splice(i, 0, { ...u, read: now });
+    else if (more?.next === null) items.push({ ...u, read: now });
+  }
+  if (items.length === before) return;
+  const writes = [env.DB.prepare(UPSERT).bind(listKey(channel.id), JSON.stringify(items), 0)];
+  if (more)
+    writes.push(
+      env.DB.prepare(UPSERT).bind(
+        moreKey(channel.id),
+        JSON.stringify({ ...more, after: items.at(-1)?.id ?? null }),
+        now,
+      ),
+    );
+  await env.DB.batch(writes);
+}
+
 /** Whether the Videos page can load older videos of this channel, and how many YouTube left out. */
 export async function uploadsState(env: Env, channel: Account): Promise<{ older: boolean; missing: number }> {
   const { items, more } = await stored(env, channel.id);

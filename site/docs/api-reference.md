@@ -132,8 +132,8 @@ video's `follows` (subscribers gained) only for a channel connected with the ana
 `{ "posts": [{ "key", "at", "views", … }], "accounts": [{ "account", "at", "followers" }] }`, at most 500 rows a call,
 `at` ISO 8601 with a zone and at least an hour ago (a newer sample would stand in for the 24 h numbers you are
 notified of; recent numbers are the sampler's to take). A post key is a plan key that went out, its `trial:` copy, or
-`video:<id>` of one of a channel's uploads Bongsu has read: its 50 latest at least, and back to 90 days once the
-sampler got there. A post row needs at least one count, an account row its
+`video:<id>` of a video on one of the workspace's YouTube channels. One that isn't in Bongsu's list of the channel's
+uploads is looked up by its id and added to it. A post row needs at least one count, an account row its
 `followers`, and an unknown field is refused. Every row is
 checked first: one bad row writes nothing and the error names each problem. A sample already there (same key or account
 and time) is skipped, so a file can be sent again. The rows land in the same series the sampler fills, so the app's

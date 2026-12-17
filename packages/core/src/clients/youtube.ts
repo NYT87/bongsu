@@ -219,6 +219,11 @@ export class YouTube {
 
   /** Up to 50 videos by id, in that order, with their public or scheduled time (a missing one: deleted). 1 quota unit. */
   async uploadDetails(ids: string[]): Promise<Upload[]> {
+    return (await this.videosById(ids)).map((v) => v.upload);
+  }
+
+  /** The same with the channel each video is on: any channel's, when the token may see the video. 1 quota unit. */
+  async videosById(ids: string[]): Promise<{ channelId: string; upload: Upload }[]> {
     if (!ids.length) return [];
     const v = await this.fetcher(`${API}/videos?part=snippet,status,contentDetails&id=${ids.join(",")}`, {
       headers: await this.auth(),
@@ -229,7 +234,7 @@ export class YouTube {
         (await v.json()) as {
           items?: {
             id: string;
-            snippet: { title: string; publishedAt: string };
+            snippet: { title: string; publishedAt: string; channelId: string };
             status: { privacyStatus: string; publishAt?: string };
             contentDetails: { duration: string };
           }[];
@@ -238,12 +243,15 @@ export class YouTube {
     const at = new Map(ids.map((id, i) => [id, i]));
     items.sort((a, b) => (at.get(a.id) ?? 0) - (at.get(b.id) ?? 0));
     return items.map((x) => ({
-      id: x.id,
-      title: x.snippet.title,
-      privacy: x.status.privacyStatus,
-      // A scheduled upload is private with publishAt; a public one has its real publish time in publishedAt.
-      when: x.status.privacyStatus === "public" ? x.snippet.publishedAt : (x.status.publishAt ?? null),
-      short: isoSeconds(x.contentDetails.duration) <= 180,
+      channelId: x.snippet.channelId,
+      upload: {
+        id: x.id,
+        title: x.snippet.title,
+        privacy: x.status.privacyStatus,
+        // A scheduled upload is private with publishAt; a public one has its real publish time in publishedAt.
+        when: x.status.privacyStatus === "public" ? x.snippet.publishedAt : (x.status.publishAt ?? null),
+        short: isoSeconds(x.contentDetails.duration) <= 180,
+      },
     }));
   }
 

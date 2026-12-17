@@ -147,6 +147,8 @@ export class World {
   igListRefuse: ((fields: string) => string | null) | null = null;
   /** `playlistItems.list` calls: one per refresh of a channel's uploads list, and one per page of older ones. */
   ytListCalls = 0;
+  /** `videos.list?part=snippet…` calls, each with the ids asked. */
+  ytDetailCalls: string[][] = [];
   /** `videos.list?part=statistics` calls, each with the ids asked. */
   ytStatCalls: string[][] = [];
   /** `videos.list?part=statistics` answers 403 (a revoked grant, no quota left). */
@@ -164,7 +166,8 @@ export class World {
   graphNoFollows = new Set<string>();
   /** Statistics to answer for a video id instead of the growing counts (raw strings, as YouTube sends them). */
   ytStatOverride = new Map<string, Record<string, string>>();
-  /** A channel's uploads for the calendar: id → {title, privacy, publishedAt, publishAt, duration}. */
+  /** A channel's uploads for the calendar: id → {title, privacy, publishedAt, publishAt, duration}. `channel`: whose
+   *  video it is, when not the tests' own channel's. */
   ytUploads: {
     id: string;
     title: string;
@@ -172,6 +175,7 @@ export class World {
     publishedAt: string;
     publishAt?: string;
     duration: string;
+    channel?: string;
   }[] = [];
   /** Videos `playlistItems.list` leaves out of the pages after the first, answering one of the first page again instead
    *  (YouTube does, on some channels). */
@@ -697,12 +701,17 @@ export class World {
     ) {
       const ids = (url.searchParams.get("id") ?? "").split(",");
       if (ids.length > 50) return json({ error: { message: "invalidFilters" } }, 400);
+      this.ytDetailCalls.push(ids);
       return json({
         items: this.ytUploads
           .filter((u) => ids.includes(u.id))
           .map((u) => ({
             id: u.id,
-            snippet: { title: u.title, publishedAt: u.publishedAt },
+            snippet: {
+              title: u.title,
+              publishedAt: u.publishedAt,
+              channelId: u.channel ?? "UCdemo000000000000000000",
+            },
             status: { privacyStatus: u.privacy, ...(u.publishAt ? { publishAt: u.publishAt } : {}) },
             contentDetails: { duration: u.duration },
           })),

@@ -52,7 +52,7 @@ import {
 import { youtubeAnalytics } from "@bongsu/core/providers/youtube";
 import { moveRelease, releaseStatus } from "@bongsu/core/release";
 import { jsonList } from "@bongsu/core/sql";
-import { channelUploads } from "@bongsu/core/uploads";
+import { channelUploads, findUploads } from "@bongsu/core/uploads";
 import { callerZone, memberName, memberNames, workspaceSettings } from "@bongsu/core/workspaces";
 import { bongsuVideos } from "@bongsu/core/youtube-videos";
 import type { Caller } from "./auth";
@@ -1598,8 +1598,8 @@ const ACCOUNT_FIELDS = new Set(["account", "at", "followers"]);
 type IngestTarget = { account: string; platform: string; mediaId: string };
 
 /** Where each post key's samples go: plan keys that went out and their trial: copies in one query each (any number
- *  of keys: one JSON parameter), video: ids from the workspace channels' upload lists, each channel refreshed at most
- *  once however many ids are unknown (only the uploads read so far: at least a channel's 50 latest). */
+ *  of keys: one JSON parameter), video: ids from the workspace channels' upload lists, and the ones those lack by
+ *  asking YouTube for them, 50 a call. */
 async function ingestTargets(c: OpCtx, keys: string[]): Promise<Map<string, IngestTarget>> {
   const ws = c.caller.workspaceId;
   const out = new Map<string, IngestTarget>();
@@ -1622,26 +1622,24 @@ async function ingestTargets(c: OpCtx, keys: string[]): Promise<Map<string, Inge
   const videos = new Set(keys.filter((k) => k.startsWith("video:")).map((k) => k.slice(6)));
   if (videos.size) {
     const channels = await youtubeAccounts(c.env.DB, ws);
-    const look = async (refresh: boolean) => {
-      for (const a of channels) {
-        try {
-          for (const u of await channelUploads(c.env, c.fetch, a, refresh))
-            if (videos.has(u.id) && !out.has(`video:${u.id}`))
-              out.set(`video:${u.id}`, { account: a.id, platform: "youtube", mediaId: u.id });
-        } catch {
-          // a channel that can't be read doesn't hide the others
-        }
+    const add = (id: string, account: string) => out.set(`video:${id}`, { account, platform: "youtube", mediaId: id });
+    for (const a of channels) {
+      try {
+        for (const u of await channelUploads(c.env, c.fetch, a))
+          if (videos.has(u.id) && !out.has(`video:${u.id}`)) add(u.id, a.id);
+      } catch {
+        // a channel that can't be read doesn't hide the others
       }
-    };
-    await look(false);
-    if ([...videos].some((id) => !out.has(`video:${id}`))) await look(true);
+    }
+    const unknown = [...videos].filter((id) => !out.has(`video:${id}`));
+    if (unknown.length) for (const [id, a] of await findUploads(c.env, c.fetch, channels, unknown)) add(id, a.id);
   }
   return out;
 }
 
 /**
  * ingest_metrics: samples collected outside Bongsu, into the same series the sampler fills. Posts by key (a plan key
- * of the workspace that went out, its trial: copy, or video:<id> of a workspace channel's uploads read so far),
+ * of the workspace that went out, its trial: copy, or video:<id> of a workspace channel),
  * accounts by id; `at` ISO 8601 with a zone and at least an hour ago. Every row is checked first: one bad row answers
  * 400 naming each problem and writes nothing. A sample already there (same key or account and time) is skipped, so an
  * upload can be sent again. Any number of keys costs a fixed number of queries (JSON list parameters, multi-row
