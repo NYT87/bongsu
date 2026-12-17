@@ -1,5 +1,15 @@
 # @bongsu/core
 
+## 0.11.3
+
+### Patch Changes
+
+- fb644d3: Uploading stats takes any video of the workspace's YouTube channels, not only the ones Bongsu has listed, and adds it to
+  the calendar and the Videos page.
+- 2c89948: The calendar and Today show a connected Instagram account's own posts, also those published some other way.
+- 3116142: The calendar and the Videos page say when YouTube left older videos of a channel out of its list, instead of showing the
+  list as complete.
+
 ## 0.11.2
 
 ### Patch Changes

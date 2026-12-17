@@ -1,5 +1,17 @@
 # @bongsu/web
 
+## 0.11.3
+
+### Patch Changes
+
+- f5a7edd: The calendar marks YouTube Shorts and videos apart, its legend is under the month, and a long title no longer makes the
+  page scroll sideways.
+- 2c89948: The calendar and Today show a connected Instagram account's own posts, also those published some other way.
+- Updated dependencies [fb644d3]
+- Updated dependencies [2c89948]
+- Updated dependencies [3116142]
+  - @bongsu/core@0.11.3
+
 ## 0.11.2
 
 ### Patch Changes
