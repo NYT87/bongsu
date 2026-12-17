@@ -201,6 +201,10 @@ earlier reads. Going further back, to the 90 days the series needs or to an olde
 2 units per 50 videos, once. The calendar reads the details of older videos again at most once a day, when you look at
 them: 1 unit per 50.
 
+On some channels YouTube leaves videos out of that list: one page repeats videos of another instead. Bongsu compares what
+it read with YouTube's own count, and the calendar and the Videos page say how many older videos are missing. They are
+still on YouTube, but Bongsu doesn't show them or follow their stats.
+
 The subscribers a video brought come from the **YouTube Analytics API**, which has its own quota, separate from the
 Data API's: one `reports.query` per channel per cron run for the videos due a sample (one more for every 50 beyond
 the first 50, which few runs reach), only for a channel connected with the analytics scope.

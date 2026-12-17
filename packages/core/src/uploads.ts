@@ -12,22 +12,28 @@ export const YT_TTL_S = 3600;
 const OLD_TTL_S = 86400;
 // shortcut: one settings row per channel; a channel with more videos than this needs them in a table of their own
 const UPLOADS_MAX = 2000;
-const PAGE = 50;
+/** Videos a page of YouTube's list has. */
+export const PAGE = 50;
 
 /** An upload as stored, with when its details were read (unix seconds; absent in lists from before this was kept). */
 type Stored = Upload & { read?: number };
 /** Where the list goes on: the page after `after`, its last video. `next`: "" from the top, null when nothing is
- *  older. A list whose last video isn't `after` was written by someone else meanwhile: it goes on from the top. */
+ *  older. A list whose last video isn't `after` was written by someone else meanwhile: it goes on from the top.
+ *  `total`: how many videos YouTube counts on the channel, as of the list's latest page. */
 interface More {
   list: string | null;
   next: string | null;
   after: string | null;
+  total: number | null;
 }
 
 const UPSERT =
   "INSERT INTO settings (key, value, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = excluded.value";
 const listKey = (id: string) => `yt_uploads:${id}`;
 const moreKey = (id: string) => `yt_more:${id}`;
+
+/** A place saved before the total was kept goes on from the top, once: the list may lack videos YouTube left out. */
+const checked = (more: More): More => (more.total === undefined ? { ...more, next: "", total: null } : more);
 
 async function stored(env: Env, id: string) {
   const r = await env.DB.prepare("SELECT key, value, updated_at FROM settings WHERE key IN (?1, ?2)")
@@ -38,7 +44,7 @@ async function stored(env: Env, id: string) {
   return {
     items: row ? (JSON.parse(row.value) as Stored[]) : [],
     at: row?.updated_at ?? null,
-    more: more ? (JSON.parse(more.value) as More) : null,
+    more: more ? checked(JSON.parse(more.value) as More) : null,
   };
 }
 
@@ -74,6 +80,17 @@ const placeAfter = (more: More, before: number, after: number): More =>
 const goesOn = (items: Stored[], more: More | null) =>
   items.length < UPLOADS_MAX && (more ? more.next !== null : items.length >= PAGE);
 
+/** How many videos YouTube left out of its pages: on some channels one page repeats videos of another and lacks as
+ *  many. Known once the list is read to the end; reading it again gives the same answer. */
+const leftOut = (items: Stored[], more: More | null) =>
+  more?.next === null && more.total !== null ? Math.max(0, more.total - items.length) : 0;
+
+/** What a page says about them. */
+export const missingNote = (n: number) =>
+  n === 1
+    ? "1 older video is missing: YouTube left it out of its list"
+    : `${n} older videos are missing: YouTube left them out of its list`;
+
 /** A channel's uploads: the stored list while it's fresh (an hour) unless `refresh`; else with its latest page read. */
 export async function channelUploads(
   env: Env,
@@ -92,8 +109,8 @@ export async function channelUploads(
   const items = [...latest, ...rest];
   const more: More =
     rest.length && old.more
-      ? placeAfter(old.more, old.items.length, items.length)
-      : { list: page.list, next: page.next, after: items.at(-1)?.id ?? null };
+      ? { ...placeAfter(old.more, old.items.length, items.length), total: page.total }
+      : { list: page.list, next: page.next, after: items.at(-1)?.id ?? null, total: page.total };
   await env.DB.batch([
     env.DB.prepare(`${UPSERT}, updated_at = excluded.updated_at`).bind(listKey(channel.id), JSON.stringify(items), now),
     env.DB.prepare(`${UPSERT}, updated_at = excluded.updated_at`).bind(moreKey(channel.id), JSON.stringify(more), now),
@@ -104,7 +121,8 @@ export async function channelUploads(
 /**
  * Reads older uploads into the stored list: until it goes back to `since`, or with no `since`, all of them; at most
  * `pages` pages with something new. Two calls each, or one for a page already known, at most `calls` in all (plus the
- * token and, once, the channel). What was read is kept when a page fails. `older`: YouTube has more.
+ * token and, once, the channel). What was read is kept when a page fails. `older`: YouTube has more;
+ * `missing`: how many videos it left out of its answers.
  */
 export async function extendUploads(
   env: Env,
@@ -112,12 +130,18 @@ export async function extendUploads(
   channel: Account,
   o: { since?: number; pages: number; calls?: number },
   now = Math.floor(Date.now() / 1000),
-): Promise<{ items: Upload[]; older: boolean }> {
+): Promise<{ items: Upload[]; older: boolean; missing: number }> {
   const { items, more: saved } = await stored(env, channel.id);
   const wanted = () => goesOn(items, more) && (o.since === undefined || !reaches(items, o.since));
-  const more: More = saved ?? { list: null, next: items.length < PAGE ? null : "", after: items.at(-1)?.id ?? null };
+  const more: More = saved ?? {
+    list: null,
+    next: items.length < PAGE ? null : "",
+    after: items.at(-1)?.id ?? null,
+    total: null,
+  };
+  const answer = () => ({ items, older: goesOn(items, more), missing: leftOut(items, more) });
   if (more.next && more.after !== items.at(-1)?.id) more.next = "";
-  if (!wanted()) return { items, older: goesOn(items, more) };
+  if (!wanted()) return answer();
   const yt = await client(env, fetcher, channel);
   const known = new Set(items.map((u) => u.id));
   const save = () => {
@@ -146,6 +170,8 @@ export async function extendUploads(
       }
       more.list = page.list;
       more.next = page.next;
+      // the latest page's count stands: a video uploaded since isn't in the list yet
+      more.total ??= page.total;
     }
   } catch (e) {
     // a page token YouTube no longer takes: the next read starts from the top, past the videos it knows
@@ -154,7 +180,7 @@ export async function extendUploads(
     throw e;
   }
   await save();
-  return { items, older: goesOn(items, more) };
+  return answer();
 }
 
 /** Reads again the details of the listed videos last read over a day ago (100 at most): a new title, or a video
@@ -185,7 +211,11 @@ export async function recheckUploads(
       env.DB.prepare(UPSERT).bind(
         moreKey(channel.id),
         // a last video that went takes the place with it: both name the one before
-        JSON.stringify({ ...placeAfter(more, items.length, next.length), after: next.at(-1)?.id ?? null }),
+        JSON.stringify({
+          ...placeAfter(more, items.length, next.length),
+          after: next.at(-1)?.id ?? null,
+          total: more.total === null ? null : more.total - (items.length - next.length),
+        }),
         now,
       ),
     );
@@ -193,8 +223,8 @@ export async function recheckUploads(
   return next;
 }
 
-/** Whether the Videos page can load older videos of this channel. */
-export async function hasOlder(env: Env, channel: Account): Promise<boolean> {
+/** Whether the Videos page can load older videos of this channel, and how many YouTube left out. */
+export async function uploadsState(env: Env, channel: Account): Promise<{ older: boolean; missing: number }> {
   const { items, more } = await stored(env, channel.id);
-  return goesOn(items, more);
+  return { older: goesOn(items, more), missing: leftOut(items, more) };
 }

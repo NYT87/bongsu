@@ -6,7 +6,7 @@ import { createSession } from "@bongsu/api/pwa/session";
 import { findAccount } from "@bongsu/core/accounts";
 import { calendar } from "@bongsu/core/calendar";
 import { sampleMetrics } from "@bongsu/core/metrics";
-import { channelUploads, extendUploads, olderThan, reaches } from "@bongsu/core/uploads";
+import { channelUploads, extendUploads, olderThan, reaches, uploadsState } from "@bongsu/core/uploads";
 import { beforeEach, describe, expect, it } from "vitest";
 import { clearPlan, testEnv, World } from "./world";
 
@@ -101,6 +101,43 @@ describe("the stored list", () => {
     expect(ids(r.items)).toEqual(range(0, 180));
   });
 
+  it("counts the videos YouTube leaves out of its pages, once the list is read to the end", async () => {
+    const ch = await main();
+    w.ytLeftOut = new Set([id(60), id(120), id(121)]);
+    await channelUploads(e, w.fetch, ch, true, nowS);
+    expect((await extendUploads(e, w.fetch, ch, { pages: 1 }, nowS)).missing).toBe(0); // the rest isn't read yet
+    const all = await extendUploads(e, w.fetch, ch, { pages: 9 }, nowS);
+    expect(all).toMatchObject({ older: false, missing: 3 });
+    expect(all.items).toHaveLength(177);
+    // a new video and a deleted one change both counts, not what is missing
+    w.ytUploads = [{ ...video(0), id: "new-a" }, ...w.ytUploads.filter((u) => u.id !== id(3))];
+    await channelUploads(e, w.fetch, ch, true, nowS);
+    expect(await uploadsState(e, ch)).toEqual({ older: false, missing: 3 });
+  });
+
+  it("counts none when every video is listed", async () => {
+    const ch = await main();
+    await channelUploads(e, w.fetch, ch, true, nowS);
+    // a video uploaded since the latest page was read isn't one YouTube left out
+    w.ytUploads = [{ ...video(0), id: "new-a" }, ...w.ytUploads];
+    expect((await extendUploads(e, w.fetch, ch, { pages: 9 }, nowS)).missing).toBe(0);
+  });
+
+  it("reads a list finished before the total was kept once more, to check it", async () => {
+    const ch = await main();
+    w.ytLeftOut = new Set([id(60)]);
+    await channelUploads(e, w.fetch, ch, true, nowS);
+    await extendUploads(e, w.fetch, ch, { pages: 9 }, nowS);
+    await env.DB.prepare("UPDATE settings SET value = ?1 WHERE key = 'yt_more:main'")
+      .bind(JSON.stringify({ list: null, next: null, after: id(179) }))
+      .run();
+    expect(await uploadsState(e, ch)).toEqual({ older: true, missing: 0 });
+    expect(await extendUploads(e, w.fetch, ch, { pages: 9 }, nowS)).toMatchObject({ older: false, missing: 1 });
+    const before = w.ytListCalls;
+    await extendUploads(e, w.fetch, ch, { pages: 9 }, nowS);
+    expect(w.ytListCalls).toBe(before); // once: a gap doesn't make it read again
+  });
+
   it("compares lists by position, and dates by more than the last video", () => {
     const l = (...x: string[]) => x.map((i) => ({ id: i }));
     expect(olderThan(l("c", "b"), l("b", "a"))).toEqual(l("a"));
@@ -149,6 +186,15 @@ describe("the calendar", () => {
     expect(second.events.length).toBeGreaterThan(20);
   });
 
+  it("says that videos are missing, for a month past the latest page", async () => {
+    w.ytLeftOut = new Set([id(60), id(61)]);
+    const m = month(175);
+    expect((await read(m)).warnings).toEqual([
+      "YouTube Main: 2 older videos are missing: YouTube left them out of its list",
+    ]);
+    expect((await read(month(0))).warnings).toEqual([]);
+  });
+
   it("drops an old video deleted since, once its details are a day old", async () => {
     const m = month(120);
     const n = (await read(m)).events.length;
@@ -164,7 +210,9 @@ describe("the calendar", () => {
     await env.DB.prepare("UPDATE settings SET value = ?1 WHERE key = 'yt_uploads:main'")
       .bind(JSON.stringify(aged))
       .run();
-    expect((await read(m)).events).toHaveLength(n - 1);
+    const after = await read(m);
+    expect(after.events).toHaveLength(n - 1);
+    expect(after.warnings).toEqual([]); // deleted, not missing
   });
 });
 
@@ -186,6 +234,21 @@ describe("the dashboard's Videos page", () => {
     expect(await get("?older=main")).toEqual([150, true]);
     expect(await get("?older=main")).toEqual([180, false]);
     expect(await get()).toEqual([180, false]);
+  });
+
+  it("says when YouTube left videos out", async () => {
+    w.ytLeftOut = new Set([id(60)]);
+    const cookie = `bongsu_admin=${await createSession(env.DB, nowS, { app: "dashboard", userId: "owner" })}`;
+    const warnings = async () => {
+      const r = await adminRoutes(w.fetch).request(
+        "https://bongsu.test/admin-api/videos?older=main",
+        { headers: { Cookie: cookie } },
+        e,
+      );
+      return ((await r.json()) as { warnings: string[] }).warnings;
+    };
+    expect(await warnings()).toEqual([]); // more to read first
+    expect(await warnings()).toEqual(["YouTube Main: 1 older video is missing: YouTube left it out of its list"]);
   });
 });
 

@@ -138,6 +138,7 @@ video's release time). Search by title, filter by kind or state, and click **Pub
 YouTube now** reads the channel at once instead of waiting for the hourly refresh. A scheduled video has **Change date**: pick the date and time,
 then **Save**. It moves the release time only; it never makes a video public. The list starts with the latest videos:
 **Load older**, under it, adds the 100 before them, and the search and the filters cover what is listed.
+A note says so when YouTube [left older videos out of its list](youtube.md#quota).
 
 ![Videos](assets/app/videos-light.png)
 

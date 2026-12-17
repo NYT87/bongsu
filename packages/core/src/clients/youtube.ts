@@ -183,11 +183,12 @@ export class YouTube {
   }
 
   /** A page of the channel's uploads playlist, newest first: 50 video ids, and the token of the next page (null: the
-   *  last one). `list` is the playlist, when known (else one more call finds it). 1 quota unit a call. */
+   *  last one). `total`: how many videos YouTube counts in the whole playlist. `list` is the playlist, when known (else
+   *  one more call finds it). 1 quota unit a call. */
   async uploadIds(
     list: string | null = null,
     token: string | null = null,
-  ): Promise<{ list: string | null; ids: string[]; next: string | null }> {
+  ): Promise<{ list: string | null; ids: string[]; next: string | null; total: number | null }> {
     const h = await this.auth();
     let of = list;
     if (!of) {
@@ -196,15 +197,24 @@ export class YouTube {
       of =
         ((await ch.json()) as { items?: { contentDetails: { relatedPlaylists: { uploads: string } } }[] }).items?.[0]
           ?.contentDetails.relatedPlaylists.uploads ?? null;
-      if (!of) return { list: null, ids: [], next: null };
+      if (!of) return { list: null, ids: [], next: null, total: null };
     }
     const pi = await this.fetcher(
       `${API}/playlistItems?part=contentDetails&maxResults=50&playlistId=${of}${token ? `&pageToken=${encodeURIComponent(token)}` : ""}`,
       { headers: h },
     );
     if (!pi.ok) throw new YouTubeRefused(pi.status, `youtube playlistItems.list: ${pi.status}`);
-    const j = (await pi.json()) as { items?: { contentDetails: { videoId: string } }[]; nextPageToken?: string };
-    return { list: of, ids: (j.items ?? []).map((i) => i.contentDetails.videoId), next: j.nextPageToken ?? null };
+    const j = (await pi.json()) as {
+      items?: { contentDetails: { videoId: string } }[];
+      nextPageToken?: string;
+      pageInfo?: { totalResults?: number };
+    };
+    return {
+      list: of,
+      ids: (j.items ?? []).map((i) => i.contentDetails.videoId),
+      next: j.nextPageToken ?? null,
+      total: j.pageInfo?.totalResults ?? null,
+    };
   }
 
   /** Up to 50 videos by id, in that order, with their public or scheduled time (a missing one: deleted). 1 quota unit. */
