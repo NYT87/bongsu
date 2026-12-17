@@ -1,5 +1,18 @@
 # @bongsu/api
 
+## 0.11.3
+
+### Patch Changes
+
+- fb644d3: Uploading stats takes any video of the workspace's YouTube channels, not only the ones Bongsu has listed, and adds it to
+  the calendar and the Videos page.
+- 3116142: The calendar and the Videos page say when YouTube left older videos of a channel out of its list, instead of showing the
+  list as complete.
+- Updated dependencies [fb644d3]
+- Updated dependencies [2c89948]
+- Updated dependencies [3116142]
+  - @bongsu/core@0.11.3
+
 ## 0.11.2
 
 ### Patch Changes
