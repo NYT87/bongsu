@@ -49,6 +49,41 @@ export interface IgComment {
   timestamp: string;
 }
 
+/** One of the account's posts, as Instagram lists them. */
+export interface IgMedia {
+  id: string;
+  media_type?: string; // IMAGE | VIDEO | CAROUSEL_ALBUM
+  permalink?: string;
+  timestamp?: string;
+  caption?: string;
+}
+interface IgMediaPage {
+  data?: IgMedia[];
+  paging?: { cursors?: { after?: string }; next?: string };
+}
+export const IG_POSTS_PAGE = 100;
+// shortcut: 300 posts a month at most; read more pages if an account ever posts more
+const IG_POSTS_PAGES = 3;
+const POST_FIELDS = "id,media_type,permalink,timestamp";
+
+/** Every page of a listing. Instagram's reference gives captions to Facebook Login only: refused, it reads without. */
+export async function readPosts(page: (fields: string, after?: string) => Promise<IgMediaPage>): Promise<IgMedia[]> {
+  const out: IgMedia[] = [];
+  let fields = `${POST_FIELDS},caption`;
+  let after: string | undefined;
+  for (let n = 0; n < IG_POSTS_PAGES; n++) {
+    const r = await page(fields, after).catch((e) => {
+      if (n > 0 || !(e instanceof InstagramError) || !/\bcaption\b/i.test(e.message)) throw e;
+      fields = POST_FIELDS;
+      return page(fields, after);
+    });
+    out.push(...(r.data ?? []));
+    after = r.paging?.cursors?.after;
+    if (!after || (r.data?.length ?? 0) < IG_POSTS_PAGE) break;
+  }
+  return out;
+}
+
 export interface InstagramApi {
   readonly id: "instagram-graph" | "instagram-composio";
   /** Whether a Trial Reel can go out this way (Composio: only for its default Instagram connection). */
@@ -60,6 +95,8 @@ export interface InstagramApi {
   /** Publishes a FINISHED container; returns the media id. */
   publish(containerId: string): Promise<string>;
   media(mediaId: string): Promise<{ permalink?: string; timestamp?: string }>;
+  /** The account's posts published between two instants (unix seconds), however they were published; no stories. */
+  posts(since: number, until: number): Promise<IgMedia[]>;
   comment(mediaId: string, text: string): Promise<void>;
   reply(commentId: string, text: string): Promise<void>;
   comments(mediaId: string): Promise<IgComment[]>;

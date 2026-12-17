@@ -2,7 +2,15 @@
 // who already use Composio. A Trial Reel needs trial_params, which Composio's tools don't take, so it goes through the
 // raw Graph call in Composio's workbench, which only reaches the default Instagram connection (clients/composio.ts).
 import { Composio, ComposioError, idOf } from "../clients/composio";
-import { type ContainerParams, type IgComment, type InstagramApi, InstagramError, refusesLocation } from "./instagram";
+import {
+  type ContainerParams,
+  IG_POSTS_PAGE,
+  type IgComment,
+  type InstagramApi,
+  InstagramError,
+  readPosts,
+  refusesLocation,
+} from "./instagram";
 import { TRIAL_MIN_FOLLOWERS } from "./instagram-graph";
 import type { Grant } from "./types";
 
@@ -75,6 +83,19 @@ export class ComposioInstagram implements InstagramApi {
       ig_media_id: mediaId,
       fields: "id,permalink,timestamp",
     });
+  }
+
+  posts(since: number, until: number) {
+    return readPosts((fields, after) =>
+      this.exec("INSTAGRAM_GET_IG_USER_MEDIA", {
+        ig_user_id: this.igUserId,
+        fields,
+        since,
+        until,
+        limit: IG_POSTS_PAGE,
+        ...(after ? { after } : {}),
+      }),
+    );
   }
 
   async comment(mediaId: string, text: string) {

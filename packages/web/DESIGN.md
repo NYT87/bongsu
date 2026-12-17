@@ -342,7 +342,8 @@ One row look for every list of items: Today, Needs you, Next 3 days, Queue and t
   The status word stays in the row for screen readers (visually hidden) and as its tooltip.
 - **Line 2:** the time in the text colour and semibold ("Today · 18:00 GMT+9", or just "18:00 GMT+9" under a day heading; the zone is the workspace's),
   then the channel dot + channel label, @account and the project ("Lisbon (Aug)") in muted text.
-- The whole row opens the item in the app (a YouTube row opens its video page); a pressed row darkens 5%. A posted or
+- The whole row opens the item in the app (a YouTube row opens its video page; an Instagram post published some other
+  way has no page, only its icon); a pressed row darkens 5%. A posted or
   public row also carries a 44px platform icon (Instagram or YouTube, outline style, 26px glyph), vertically centred on
   the row's right; the title and meta stop 56px short of it, so a long title clips before the icon. It opens the
   real post or video: only the

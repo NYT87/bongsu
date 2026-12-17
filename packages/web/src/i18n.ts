@@ -291,8 +291,8 @@ export const en = {
   "calendar.todaySuffix": ", today",
   "calendar.nothing": "nothing",
   "calendar.cellWaiting": { one: "; {n} needs approval", other: "; {n} need approval" },
-  "calendar.checkYoutube": "Check YouTube now",
-  "calendar.youtubeHourly": "YouTube updates on its own every hour.",
+  "calendar.checkYoutube": "Check for new posts",
+  "calendar.youtubeHourly": "YouTube and Instagram are read again every hour.",
 
   // the item page
   "item.heldMsg": "On hold: it won't go out until you release it. The approval is kept.",
