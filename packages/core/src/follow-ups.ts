@@ -113,6 +113,16 @@ export async function proposeFollowUps(env: Env, deps: StepDeps): Promise<{ prop
       .bind(a.workspaceId, a.id, rule.since, nowS - METRICS_STOP_S, rule.withinHours * 3600, rule.threshold)
       .all<Hit>();
     for (const h of hits.results) {
+      // a draft scheduleDraft would always refuse isn't proposed: a photo or carousel for YouTube, or a YouTube video
+      // with its subtitle and thumbnail files for a platform that takes the video alone (the owner can't remove files)
+      if (to?.platform === "youtube" && h.format !== "video") continue;
+      const approval =
+        rule.action === "repost"
+          ? (await latestApprovalsFor(env.DB, [{ workspaceId: a.workspaceId, key: h.item_key }])).get(
+              approvalRef(a.workspaceId, h.item_key),
+            )
+          : undefined;
+      if (to && to.platform !== "youtube" && h.format === "video" && (approval?.media.length ?? 0) > 1) continue;
       const mark = markOf(a.workspaceId, h.item_key);
       if (marks.has(mark.slice(FOLLOW_UP_MARK.length))) continue;
       // claimed before anything is written: a post is proposed once, even if a later step fails
@@ -135,9 +145,6 @@ export async function proposeFollowUps(env: Env, deps: StepDeps): Promise<{ prop
         proposed.push(h.item_key);
         continue;
       }
-      const approval = (await latestApprovalsFor(env.DB, [{ workspaceId: a.workspaceId, key: h.item_key }])).get(
-        approvalRef(a.workspaceId, h.item_key),
-      );
       let media = approval?.media ?? [];
       const note = [
         `${rule.metric} reached ${h.best} within ${rule.withinHours} h of ${title} on @${a.handle}: proposed by the account's follow-up rule`,
@@ -150,7 +157,7 @@ export async function proposeFollowUps(env: Env, deps: StepDeps): Promise<{ prop
         .first();
       if (moved && media.some((m) => m.store !== "drive" && !m.store.startsWith("drive-"))) {
         media = [];
-        note.push("its media moved to _posted/: add the files again");
+        note.push("its media moved to _posted/: refuse this draft and upload the files as a new one");
       }
       const id = `d_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
       await env.DB.prepare(
@@ -163,8 +170,9 @@ export async function proposeFollowUps(env: Env, deps: StepDeps): Promise<{ prop
           JSON.stringify({
             title,
             // scheduleDraft reads the project's bare name; the original's own key is taken, so the name is new
-            folder: lastSeg(h.folder ?? ""),
-            name: `${lastSeg(h.name ?? "")}.${rule.to}`.slice(0, 80),
+            folder: lastSeg(h.folder ?? "") || undefined,
+            // the suffix is kept whole: the base is cut, so a long name still gets a key of its own
+            name: `${lastSeg(h.name ?? "") || id}`.slice(0, 79 - (rule.to ?? "").length) + `.${rule.to}`,
             caption: h.caption,
             media,
             note: note.join(". "),

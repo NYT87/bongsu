@@ -226,6 +226,56 @@ describe("follow-up drafts", () => {
     const p = JSON.parse((await drafts())[0].payload);
     expect(p.media).toEqual([]);
     expect(p.note).toContain("_posted/");
+    // as the note and the docs say, such a draft can't be scheduled
+    await expect(
+      scheduleDraft(
+        e,
+        w.fetch,
+        (await drafts())[0].id,
+        { date: "2026-11-30", time: "10:00" },
+        Math.floor(NOW.getTime() / 1000),
+        "UTC",
+        "default",
+        "owner@test",
+      ),
+    ).rejects.toThrow("no media files");
+  });
+
+  it("proposes no photo for a YouTube channel, nor a video with its extra files for Instagram", async () => {
+    await setRule(rule({ to: "main" }));
+    await post("reel:A/a", s(0), [{ at: s(20), views: 12000 }]);
+    await env.DB.prepare("UPDATE plan_items SET format = 'photo'").run();
+    expect((await run()).proposed).toEqual([]);
+    await env.DB.prepare("DELETE FROM settings WHERE key LIKE 'followup:%'").run();
+    await setRule(rule());
+    await env.DB.prepare("UPDATE plan_items SET format = 'video'").run();
+    await env.DB.prepare("UPDATE approvals SET media = ?1")
+      .bind(
+        JSON.stringify([
+          { store: "drive", id: "v", checksum: "c" },
+          { store: "drive", id: "t", checksum: "c" },
+        ]),
+      )
+      .run();
+    expect((await run()).proposed).toEqual([]);
+    expect(await drafts()).toEqual([]);
+  });
+
+  it("keeps the account suffix of a long name, and names an imported post after its draft", async () => {
+    await setRule(rule());
+    await post("reel:A/a", s(0), [{ at: s(20), views: 12000 }]);
+    await env.DB.prepare("UPDATE plan_items SET name = ?1").bind("n".repeat(80)).run();
+    await run();
+    const long = JSON.parse((await drafts())[0].payload);
+    expect(long.name).toHaveLength(80);
+    expect(long.name.endsWith(".demo_running")).toBe(true);
+    await env.DB.prepare("DELETE FROM drafts").run();
+    await env.DB.prepare("DELETE FROM settings WHERE key LIKE 'followup:%'").run();
+    await env.DB.prepare("DELETE FROM plan_items").run();
+    await run();
+    const bare = JSON.parse((await drafts())[0].payload);
+    expect(bare.folder).toBeUndefined();
+    expect(bare.name).toMatch(/^d_\w+\.demo_running$/);
   });
 
   it("spends no step calls but the notification", async () => {
