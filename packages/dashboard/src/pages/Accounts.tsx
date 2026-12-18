@@ -330,6 +330,7 @@ function FollowUpSettings({
         <button
           type="button"
           className="ds-btn ds-btn--sm"
+          disabled={repost && !rule.to}
           onClick={() =>
             save({
               followUp: {
@@ -554,7 +555,7 @@ export function Accounts({ go }: Props) {
             key={a.id}
             account={a}
             platform={data.platforms.find((p) => p.id === a.platform)}
-            accounts={data.accounts}
+            accounts={data.accounts.filter((b) => data.platforms.find((p) => p.id === b.platform)?.formats.length)}
             shared={data.accounts.some((b) => b.id !== a.id && b.connection && b.connection.id === a.connection?.id)}
             reload={reload}
             go={go}
