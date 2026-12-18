@@ -731,7 +731,7 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     const plan = reel ? await getItem(c.env.DB, r.key, me(c).workspaceId) : null;
     const sw = plan ? await trialFor(c.env.DB, plan) : null;
     let trial: Record<string, unknown> | null = null;
-    if (sw?.capable) {
+    if (sw && (sw.capable || sw.explicit)) {
       const [t, job] = await Promise.all([
         c.env.DB.prepare(
           "SELECT permalink, published_at, at FROM trial_posts WHERE item_key = ?1 AND workspace_id = ?2",
@@ -967,7 +967,8 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
       const b = await body(c);
       const key = String(b.key ?? "");
       if (await isPosted(c.env.DB, me(c).workspaceId, key)) throw new ops.ApiError(409, "it was already published");
-      const mode = b.mode ?? null;
+      // `on` is the pre-modes body, still sent by a PWA cached from before the deploy
+      const mode = b.mode ?? (typeof b.on === "boolean" ? trialModeOf(b.on) : null);
       if (mode !== null && trialModeOf(mode) !== mode) throw new ops.ApiError(400, "mode is regular, trial or both");
       const i = await getItem(c.env.DB, key, me(c).workspaceId);
       if (!i) throw new ops.ApiError(404, `${key} isn't planned`);

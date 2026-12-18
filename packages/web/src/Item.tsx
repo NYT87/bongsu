@@ -804,7 +804,7 @@ function LocationCard({ keyId, location, onSaved }: { keyId: string; location: s
   );
 }
 
-/** This Reel's Trial Reels choice (regular, Trial Reel only, both): its own, or the account's default, or the account's default (set on the account's page). */
+/** This Reel's Trial Reels choice (regular, Trial Reel only, both): its own, or the account's default (set on the account's page). */
 export function TrialCard({
   keyId,
   account,
@@ -842,7 +842,7 @@ export function TrialCard({
             { value: "trial", text: t("trial.trialOnly") },
             { value: "both", text: t("trial.both") },
           ]}
-          onChange={save}
+          onChange={(m) => !busy && save(m)}
         />
         <p className="muted small">{t("trial.note")}</p>
         <p className="muted small">

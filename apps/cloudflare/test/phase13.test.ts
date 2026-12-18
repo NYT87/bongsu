@@ -374,6 +374,60 @@ describe("Trial Reels", () => {
     expect(notes[0].body).not.toMatch(/may already be public/);
   });
 
+  it("a stored `trial: true` on an account without Trial Reels still approves and posts, with no copy", async () => {
+    const call = await signedIn();
+    const post = async (path: string, b: unknown) =>
+      (await call(path, { method: "POST", body: JSON.stringify(b) })).json() as Promise<Record<string, unknown>>;
+    const { key, folder, base } = await seedReel(w, { approve: false }); // demo_travel
+    w.drivePut(`UPLOADS/${folder}/exports/shorts/instagram/${base}.mp4`, {
+      md5: "a".repeat(32),
+      mimeType: "video/mp4",
+    });
+    await env.DB.prepare(
+      "UPDATE plan_items SET options = json_set(options, '$.trial', json('true')) WHERE item_key = ?1",
+    )
+      .bind(key)
+      .run();
+    const o = await post("/app-api/approve/options", { key });
+    expect(
+      await post("/app-api/approve/verify", { challengeId: o.challengeId, response: { id: "cred1" } }),
+    ).toMatchObject({ approved: true });
+    await run(6);
+    expect((await jobs()).map((j) => [j.item_key, j.state])).toEqual([[key, "done"]]);
+    expect(w.raw).toEqual([]);
+  });
+
+  it("a Trial-only choice on an account without Trial Reels blocks approval, and the page can undo it", async () => {
+    const call = await signedIn();
+    const post = (path: string, b: unknown) => call(path, { method: "POST", body: JSON.stringify(b) });
+    const { key, folder, base } = await seedReel(w, { approve: false });
+    w.drivePut(`UPLOADS/${folder}/exports/shorts/instagram/${base}.mp4`, {
+      md5: "a".repeat(32),
+      mimeType: "video/mp4",
+    });
+    await env.DB.prepare("UPDATE plan_items SET options = json_set(options, '$.trial', 'trial') WHERE item_key = ?1")
+      .bind(key)
+      .run();
+    const o = await post("/app-api/approve/options", { key });
+    expect(o.status).toBe(409);
+    expect(JSON.stringify(await o.json())).toMatch(/Trial Reels aren't possible/);
+    const item = (await (await call(`/app-api/item?key=${encodeURIComponent(key)}`)).json()) as {
+      trial: { mode: string } | null;
+    };
+    expect(item.trial).toMatchObject({ mode: "trial" });
+    expect((await post("/app-api/item/trial", { key, mode: null })).status).toBe(200);
+    expect((await post("/app-api/approve/options", { key })).status).toBe(200);
+  });
+
+  it("the old `{ on }` body still sets the switch", async () => {
+    const call = await signedIn();
+    const { key } = await seedReel(w, { account: "demo_running", approve: false });
+    const r = (await (
+      await call("/app-api/item/trial", { method: "POST", body: JSON.stringify({ key, on: false }) })
+    ).json()) as { mode: string };
+    expect(r.mode).toBe("regular");
+  });
+
   it("switched on after approval: the Reel goes out, the copy nobody approved doesn't (#93)", async () => {
     const call = await signedIn();
     const post = async (path: string, b: unknown) =>

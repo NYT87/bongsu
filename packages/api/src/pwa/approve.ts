@@ -259,7 +259,8 @@ export async function resolveItem(
   const media = files.map((f) => ({ store: f.store, id: f.id, checksum: f.checksum, mime: f.mime, name: f.name }));
   const opts = itemOptions(i);
   const tf = await trialFor(env.DB, i);
-  if (tf.explicit && tf.mode !== "regular" && !tf.capable)
+  // only a Trial-only choice changes what goes out; `both` here posts the regular Reel with no copy
+  if (tf.explicit && tf.mode === "trial" && !tf.capable)
     problems.push(`Trial Reels aren't possible on ${i.account}: choose regular`);
   const r: Resolved = {
     key,
