@@ -21,6 +21,7 @@ import { defaultIds, mediaStores, storeRows } from "@bongsu/core/media/index";
 import { isVideo, type MediaStore } from "@bongsu/core/media/store";
 import { effectivePrefs, isNoteGroup, setPref } from "@bongsu/core/notify-prefs";
 import { platform, platforms } from "@bongsu/core/platforms/index";
+import { trialModeOf } from "@bongsu/core/platforms/instagram";
 import { describePlatform, OptionsError, validateOptions } from "@bongsu/core/platforms/types";
 import { youtubeSettings } from "@bongsu/core/platforms/youtube";
 import { connectSpecs } from "@bongsu/core/providers/index";
@@ -730,7 +731,7 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     const plan = reel ? await getItem(c.env.DB, r.key, me(c).workspaceId) : null;
     const sw = plan ? await trialFor(c.env.DB, plan) : null;
     let trial: Record<string, unknown> | null = null;
-    if (sw?.capable) {
+    if (sw && (sw.capable || sw.explicit)) {
       const [t, job] = await Promise.all([
         c.env.DB.prepare(
           "SELECT permalink, published_at, at FROM trial_posts WHERE item_key = ?1 AND workspace_id = ?2",
@@ -743,6 +744,8 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
       ]);
       trial = {
         on: sw.on,
+        capable: sw.capable,
+        mode: sw.mode,
         byDefault: sw.byDefault,
         explicit: sw.explicit,
         state: t ? "published" : (job?.state ?? "planned"),
@@ -958,17 +961,26 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
   );
 
   // The location from a pasted Instagram location link or a place id.
-  // Trial Reels: one Reel's switch (true/false, or null for the account's default) and the account's default.
+  // Trial Reels: one Reel's mode (regular, trial, both, or null for the account's default) and the account's default.
   app.post(
     `${P}/item/trial`,
     wrap(async (c) => {
       const b = await body(c);
       const key = String(b.key ?? "");
       if (await isPosted(c.env.DB, me(c).workspaceId, key)) throw new ops.ApiError(409, "it was already published");
-      const on = b.on === null || b.on === undefined ? null : !!b.on;
-      const r = await setOption(c, key, "trial", on);
+      // `on` is the pre-modes body, still sent by a PWA cached from before the deploy
+      const mode = b.mode ?? (typeof b.on === "boolean" ? trialModeOf(b.on) : null);
+      if (mode !== null && trialModeOf(mode) !== mode) throw new ops.ApiError(400, "mode is regular, trial or both");
+      const i = await getItem(c.env.DB, key, me(c).workspaceId);
+      if (!i) throw new ops.ApiError(404, `${key} isn't planned`);
+      // only a Reel (a video, or a post not yet decided) can go out as a Trial Reel
+      if ((mode === "trial" || mode === "both") && i.format && i.format !== "video")
+        throw new ops.ApiError(409, "Trial Reels are for Reels only");
+      if ((mode === "trial" || mode === "both") && !(await trialFor(c.env.DB, i)).capable)
+        throw new ops.ApiError(409, "Trial Reels aren't possible on this account");
+      const r = await setOption(c, key, "trial", mode);
       if (!r) throw new ops.ApiError(404, `${key} isn't planned`);
-      await audit(c, "item_trial", key, { on });
+      await audit(c, "item_trial", key, { mode });
       return { key, ...(await trialFor(c.env.DB, r)) };
     }),
   );

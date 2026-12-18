@@ -110,6 +110,16 @@ describe("approving from a CLI token", () => {
     expect(await approvals()).toBe(1);
   });
 
+  it("shows how the Reel goes out, since Trial Reel only is a different post", async () => {
+    expect((await show(key)).trial_mode).toBe("regular"); // demo_travel: no Trial Reels, nothing to choose
+    await env.DB.prepare("UPDATE plan_items SET account = 'demo_running' WHERE item_key = ?1").bind(key).run();
+    expect((await show(key)).trial_mode).toBe("both"); // the account's default
+    await env.DB.prepare("UPDATE plan_items SET options = ?2 WHERE item_key = ?1")
+      .bind(key, JSON.stringify({ trial: "trial" }))
+      .run();
+    expect((await show(key)).trial_mode).toBe("trial");
+  });
+
   it("refuses an editor's token: editors edit, they don't approve", async () => {
     const shown = await show(key);
     await setRole("editor");

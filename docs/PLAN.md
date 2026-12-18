@@ -234,7 +234,7 @@ A hosted, multi-customer Bongsu is not a goal now (D11). The design only avoids 
 | | Dashboard | PWA |
 |---|---|---|
 | For | setting up and managing (what scripts and manual steps do today) | the daily work, mostly on the phone |
-| Pages | setup wizard, connections, OAuth apps, accounts (capabilities, Trial Reels default, caption rules), videos (YouTube release dates), media store, instance settings, phones and passkeys, agent keys, CLI tokens, audit; later workspaces, members, invites | today, calendar, queue, drafts, item page (texts, cover, location, per-Reel Trial switch, approve), comments, this device's notifications |
+| Pages | setup wizard, connections, OAuth apps, accounts (capabilities, Trial Reels default, caption rules), videos (YouTube release dates), media store, instance settings, phones and passkeys, agent keys, CLI tokens, audit; later workspaces, members, invites | today, calendar, queue, drafts, item page (texts, cover, location, per-Reel Trial Reels choice (regular, Trial Reel only, both), approve), comments, this device's notifications |
 | Sign-in | email + passkey | a passkey registered from the dashboard |
 | Session | shorter; connecting accounts, keys, members and passkeys need a fresh passkey check | long-lived on the phone; approving needs a fresh passkey check (as today) |
 | Package | `packages/dashboard` | `packages/web` |

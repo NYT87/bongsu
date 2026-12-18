@@ -169,7 +169,9 @@ Times are stored in UTC. An agent key works in its workspace's time zone (`get_s
 
 A planned item is a post to one account: `format` is one of its platform's formats (Instagram: `video`, `image`,
 `carousel`, `story`), or left out for a post whose media decide at approval (one image, several = a carousel, one
-video). `options` holds the platform's choices for the post (Instagram: `location`, `coverMs`, `trial`); unknown
+video). `options` holds the platform's choices for the post (Instagram: `location`, `coverMs`, `trial`: `regular`, `trial`
+(a Trial Reel only) or `both`, unset for the account's default; `true` and `false` still work, as both and regular, and
+an account that can't post Trial Reels refuses the other two; changing it voids the approval); unknown
 options and values are refused (400). The older `kind` (`reel` / `post`) and top-level `location` still work. Item
 keys are opaque ids: use them as returned.
 

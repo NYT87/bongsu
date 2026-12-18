@@ -22,7 +22,6 @@ import {
   platformName,
   Segmented,
   Stale,
-  Switch,
   useLoad,
   useShared,
   utcToZone,
@@ -473,7 +472,15 @@ export function ItemPage({
         <LocationCard keyId={keyId} location={item.location ?? null} onSaved={reload} />
       )}
       {!item.posted && feature(item.platform, "trial") && item.trial && (
-        <TrialCard keyId={keyId} account={item.account} trial={item.trial} onSaved={reload} />
+        <TrialCard
+          keyId={keyId}
+          account={item.account}
+          trial={item.trial}
+          onSaved={() => {
+            setDone(null); // the choice is part of what was approved
+            reload();
+          }}
+        />
       )}
       {moved && (
         <p className="ds-alert ds-alert--ok small" role="status">
@@ -805,8 +812,8 @@ function LocationCard({ keyId, location, onSaved }: { keyId: string; location: s
   );
 }
 
-/** This Reel's Trial Reel switch: its own choice, or the account's default (set on the account's page). */
-function TrialCard({
+/** This Reel's Trial Reels choice (regular, Trial Reel only, both): its own, or the account's default (set on the account's page). */
+export function TrialCard({
   keyId,
   account,
   trial,
@@ -819,11 +826,11 @@ function TrialCard({
 }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const save = async (on: boolean | null) => {
+  const save = async (mode: NonNullable<Item["trial"]>["mode"] | null) => {
     setBusy(true);
     setErr(null);
     try {
-      await api("item/trial", { key: keyId, on });
+      await api("item/trial", { key: keyId, mode });
       onSaved();
     } catch (e) {
       setErr(e instanceof HttpError ? friendly(e) : (e as Error).message);
@@ -835,8 +842,18 @@ function TrialCard({
     <div className="ds-card form">
       <div className="ds-card__body">
         <h2>{t("results.trial")}</h2>
-        <Switch on={trial.on} disabled={busy} onChange={(on) => save(on)} label={t("trial.also")} />
+        <Segmented
+          label={t("trial.choice")}
+          value={trial.mode}
+          options={[
+            { value: "regular", text: t("trial.regular") },
+            { value: "trial", text: t("trial.trialOnly") },
+            { value: "both", text: t("trial.both") },
+          ]}
+          onChange={(m) => !busy && save(m)}
+        />
         <p className="muted small">{t("trial.note")}</p>
+        {!trial.capable && trial.mode === "both" && <p className="muted small">{t("trial.unavailable")}</p>}
         <p className="muted small">
           {trial.explicit ? (
             <>
@@ -844,7 +861,7 @@ function TrialCard({
               <a className="link" href={`#/stats/instagram/${encodeURIComponent(account)}`}>
                 @{account}
               </a>
-              {t("trial.defaultIs", { state: trial.byDefault ? t("trial.on") : t("trial.off") })}{" "}
+              {t("trial.defaultIs", { state: t(trial.byDefault === "both" ? "trial.both" : "trial.regular") })}{" "}
               <button className="ds-btn ds-btn--link ds-btn--inline" disabled={busy} onClick={() => save(null)}>
                 {t("common.useDefault")}
               </button>

@@ -2,6 +2,7 @@
 // every fingerprint still matches (texts by sha256, media by store, id and checksum). Stored in the approvals table;
 // made by a passkey approval in the app, never with an API key.
 import type { MediaRef } from "../media/store";
+import { trialModeOf } from "../platforms/instagram";
 
 export type { MediaRef };
 
@@ -56,11 +57,13 @@ export function canonicalJson(v: unknown): string {
 
 /** The fingerprint of the post options an approval covers: Instagram's location and cover frame (the trial switch
  *  and a YouTube video's settings have their own). Always a hash, so null in the column only means an older approval. */
-export const optionsSha = (o: { location?: unknown; coverMs?: unknown }) =>
+export const optionsSha = (o: { location?: unknown; coverMs?: unknown; trial?: unknown }) =>
   sha256Hex(
     canonicalJson({
       location: typeof o.location === "string" && o.location ? o.location : null,
       coverMs: typeof o.coverMs === "number" ? o.coverMs : null,
+      // Only a Trial Reel only is hashed (so approvals from before the modes keep their hash); both rides in approvals.trial.
+      ...(trialModeOf(o.trial) === "trial" ? { trialOnly: true } : {}),
     }),
   );
 

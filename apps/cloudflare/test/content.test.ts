@@ -41,7 +41,7 @@ describe("planning with format and options", () => {
     expect(r.json).toMatchObject({ key: "reel:20261101_TRIP/short1_bridge", due: "2026-11-01 18:00 Asia/Seoul" });
     expect(await row("reel:20261101_TRIP/short1_bridge")).toEqual({
       format: "video",
-      options: JSON.stringify({ location: "111", coverMs: 2300, trial: false }),
+      options: JSON.stringify({ location: "111", coverMs: 2300, trial: "regular" }), // a boolean is stored as its mode
     });
     const s = await post("/v1/plan", { ...base, name: "posts/story1", format: "story", time: "09:00" });
     expect(s.json.key).toBe("post:20261101_TRIP/story1");
@@ -65,6 +65,17 @@ describe("planning with format and options", () => {
     expect((await post("/v1/plan", { ...base, name: "x4", format: "video", options: { coverMs: -5 } })).status).toBe(
       400,
     );
+  });
+
+  it("Trial Reels need an account that posts them; a boolean means both or regular", async () => {
+    const no = await post("/v1/plan", { ...base, name: "x5", format: "video", options: { trial: "both" } });
+    expect(no.status).toBe(400);
+    expect(no.json.error).toMatch(/aren't possible/);
+    const ok = await post("/v1/plan", { ...base, account: "demo_running", name: "x6", format: "video" });
+    expect(ok.status).toBe(200);
+    const up = await post("/v1/plan/update", { key: ok.json.key, options: { trial: true } });
+    expect(up.status).toBe(200);
+    expect((await row(String(ok.json.key)))?.options).toBe(JSON.stringify({ trial: "both" }));
   });
 
   it("the older kind and location still work", async () => {

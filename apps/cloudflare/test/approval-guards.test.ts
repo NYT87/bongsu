@@ -85,12 +85,12 @@ describe("a folder post's files are compared with the approved selection", () =>
 
 describe("the location and cover frame are part of the approval", () => {
   const KEY = "bongsu_planplanplanplanplanplanpl";
-  async function seed() {
+  async function seed(account?: string) {
     await env.DB.prepare("DELETE FROM api_keys").run();
     await env.DB.prepare("INSERT INTO api_keys (id, name, key_hash, scopes) VALUES ('k', 'agent', ?1, ?2)")
       .bind(await sha256Hex(KEY), JSON.stringify(["read", "plan"]))
       .run();
-    const r = await seedReel(w, { approve: false });
+    const r = await seedReel(w, { approve: false, account });
     await approve(r.key, {
       due: "2026-10-20 18:00",
       caption: "A caption\n\nWhere next?\n\n#travel",
@@ -117,14 +117,15 @@ describe("the location and cover frame are part of the approval", () => {
   for (const [what, change] of [
     ["location", { location: "222" }],
     ["cover frame", { options: { location: "111", coverMs: 9000 } }],
+    ["Trial Reels choice", { options: { location: "111", trial: "trial" } }],
   ] as const)
     it(`is refused when an agent changed the ${what} after approval`, async () => {
-      const key = await seed();
+      const key = await seed("demo_running"); // an account that posts Trial Reels
       expect((await agentUpdate({ key, ...change })).status).toBe(200);
       await tick(await testEnv(env), { fetch: w.fetch, now: AT });
       expect(await jobs().then((j) => [j[0].state, j[0].last_error])).toEqual([
         "refused",
-        "the location or cover frame changed after approval: approve again",
+        "the location, cover frame or Trial Reels choice changed after approval: approve again",
       ]);
       expect(w.calls.filter((c) => c.slug === "INSTAGRAM_POST_IG_USER_MEDIA")).toEqual([]);
     });
