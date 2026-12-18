@@ -51,6 +51,7 @@ import {
 } from "@bongsu/core/platforms/types";
 import { youtubeAnalytics } from "@bongsu/core/providers/youtube";
 import { moveRelease, releaseStatus } from "@bongsu/core/release";
+import { revokeItemLinks } from "@bongsu/core/share";
 import { jsonList } from "@bongsu/core/sql";
 import { channelUploads, findUploads } from "@bongsu/core/uploads";
 import { callerZone, memberName, memberNames, workspaceSettings } from "@bongsu/core/workspaces";
@@ -1007,12 +1008,14 @@ export async function planRemove(c: OpCtx, key: string) {
   if (!(await getItem(c.env.DB, key, c.caller.workspaceId))) throw new ApiError(404, `${key} isn't planned`);
   if (await getPosted(c.env.DB, c.caller.workspaceId, key))
     throw new ApiError(409, `${key} was published: it stays as history`);
-  const r = await c.env.DB.prepare(
-    "DELETE FROM plan_items WHERE item_key = ?1 AND workspace_id = ?2 RETURNING item_key",
-  )
-    .bind(key, c.caller.workspaceId)
-    .first();
-  if (!r) throw new ApiError(404, `${key} isn't planned`);
+  const [removed] = await c.env.DB.batch<{ item_key: string }>([
+    c.env.DB.prepare("DELETE FROM plan_items WHERE item_key = ?1 AND workspace_id = ?2 RETURNING item_key").bind(
+      key,
+      c.caller.workspaceId,
+    ),
+    ...revokeItemLinks(c.env.DB, c.caller.workspaceId, key, Math.floor(c.now.getTime() / 1000)),
+  ]);
+  if (!removed.results.length) throw new ApiError(404, `${key} isn't planned`);
   await audit(c, "plan_remove", key, {});
   return { key, removed: true };
 }

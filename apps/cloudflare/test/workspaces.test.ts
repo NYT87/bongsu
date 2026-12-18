@@ -543,6 +543,53 @@ describe("the owner's apps follow the signed-in user's workspace (Phase 4b)", ()
     expect(await resolveItem(await testEnv(env), w.fetch, key, "UTC", "default")).not.toBeNull();
   });
 
+  it("preview links stay in their workspace: another's member can't make, list or revoke them, and comments land in A", async () => {
+    const { key } = await seedReel(w, { date: "2026-10-30" }); // A's
+    const e = await testEnv(env);
+    const asB = async (path: string, body?: unknown, who = "bea") => {
+      const token = await createSession(env.DB, Math.floor(Date.now() / 1000), { app: "pwa", userId: who });
+      return appRoutes(w.fetch).request(
+        `https://scheduler.test${path}`,
+        {
+          method: body === undefined ? "GET" : "POST",
+          headers: { "Content-Type": "application/json", Cookie: `bongsu_session=${token}` },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        },
+        e,
+      );
+    };
+    expect((await asB("/app-api/item/share", { key })).status).toBe(404);
+    expect((await asB(`/app-api/item/share?key=${encodeURIComponent(key)}`)).status).toBe(404);
+    const made = (await (await asB("/app-api/item/share", { key }, "owner")).json()) as { id: string; url: string };
+    expect((await asB("/app-api/item/share/revoke", { id: made.id })).status).toBe(404);
+    // B plans the same key with another caption: A's link shows A's
+    await env.DB.prepare(
+      "INSERT INTO plan_items (item_key, format, account, folder, name, due_at, options, hold, sort, created_at, updated_at, workspace_id) VALUES (?1, 'video', 'b_shop', 'b/CONTENT/x', 'short1_x', 1, '{}', 0, 0, 0, 0, 'b')",
+    )
+      .bind(key)
+      .run();
+    const token = made.url.split("#/share/")[1];
+    const pub = appRoutes(w.fetch);
+    const view = await pub.request(`https://scheduler.test/app-api/share/${token}`, {}, e);
+    expect(((await view.json()) as { caption: string }).caption).toContain("A caption");
+    await pub.request(
+      `https://scheduler.test/app-api/share/${token}/comments`,
+      { method: "POST", body: JSON.stringify({ text: "hi" }) },
+      e,
+    );
+    expect((await env.DB.prepare("SELECT workspace_id FROM share_comments").first())?.workspace_id).toBe("default");
+    const mine = (await (
+      await asB(`/app-api/item/share?key=${encodeURIComponent(key)}`, undefined, "owner")
+    ).json()) as {
+      comments: unknown[];
+    };
+    expect(mine.comments).toHaveLength(1);
+    const notes = await env.DB.prepare("SELECT workspace_id FROM audit WHERE action = 'notify' AND target = ?1")
+      .bind(key)
+      .all();
+    expect(notes.results.map((r) => r.workspace_id)).toEqual(["default"]);
+  });
+
   it("the dashboard's content list never shows another workspace's items", async () => {
     // workspace A (default) has something for every filter: next, held, missed, failed, posted, a draft
     const now = Math.floor(Date.now() / 1000);

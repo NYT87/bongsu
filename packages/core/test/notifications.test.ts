@@ -214,6 +214,7 @@ describe("where a notification opens", () => {
 
 describe("every builder has a group", () => {
   const notes = {
+    previewComment: N.previewComment(KEY, "Lisbon", "Ada", "Nice"),
     jobVerdict: N.jobVerdict(KEY, "done", null),
     jobFailed: N.jobFailed(KEY, "boom"),
     jobRefused: N.jobRefused(KEY, "no"),
@@ -268,7 +269,7 @@ describe("every builder has a group", () => {
         "videoKept",
       ],
       published: ["published", "publishedTrial", "commented", "dryRunPublish", "dryRunComment", "results"],
-      inbox: ["newDrafts", "newComments", "releaseMoved"],
+      inbox: ["newDrafts", "newComments", "releaseMoved", "previewComment"],
       digest: ["digest"],
     };
     for (const [group, names] of Object.entries(expected))

@@ -7,6 +7,11 @@ const utf8 = (s: string) => new TextEncoder().encode(s);
 const hmacKey = (secret: string, use: "sign" | "verify") =>
   crypto.subtle.importKey("raw", utf8(secret), { name: "HMAC", hash: "SHA-256" }, false, [use]);
 
+export async function hmacHex(secret: string, data: string): Promise<string> {
+  const sig = await crypto.subtle.sign("HMAC", await hmacKey(secret, "sign"), utf8(data));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export async function signedLink(
   base: string,
   secret: string,
@@ -15,8 +20,7 @@ export async function signedLink(
   ext: string,
   exp: number,
 ): Promise<string> {
-  const sig = await crypto.subtle.sign("HMAC", await hmacKey(secret, "sign"), utf8(`${store}/${id}.${exp}`));
-  const hex = [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const hex = await hmacHex(secret, `${store}/${id}.${exp}`);
   return `${base.replace(/\/$/, "")}/m/${store}/${id}.${ext}?exp=${exp}&sig=${hex}`;
 }
 
@@ -30,7 +34,7 @@ export async function mediaUrl(
   return signedLink(o.base, o.secret, store.id, o.id, o.video ? "mp4" : "jpg", o.nowS + o.ttlS);
 }
 
-async function validSig(secret: string, signed: string, sig: string): Promise<boolean> {
+export async function validSig(secret: string, signed: string, sig: string): Promise<boolean> {
   if (!/^[0-9a-f]{64}$/.test(sig)) return false;
   const bytes = Uint8Array.from(sig.match(/../g)!, (h) => parseInt(h, 16));
   return crypto.subtle.verify("HMAC", await hmacKey(secret, "verify"), bytes, utf8(signed)); // constant-time

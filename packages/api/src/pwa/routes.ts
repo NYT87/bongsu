@@ -1,6 +1,7 @@
 // The owner's app API under /app-api . The app itself is static (packages/web, Workers
 // assets) and talks only to these routes, same origin. Sign-in is a passkey (the first one registered with a
 // one-time code made in the dashboard's Devices & passkeys); approving needs a fresh passkey assertion every time.
+// `/share/:token` (preview a planned item, comment on it) is signed out and read-only: a link never approves.
 
 import { findAccount, listAccounts } from "@bongsu/core/accounts";
 import { auditDetail, noEmail } from "@bongsu/core/audit-safe";
@@ -13,12 +14,13 @@ import { dueFrom, getItem, getPosted, isPosted, itemOptions, trialFor, WhenError
 import type { Db } from "@bongsu/core/db";
 import type { Env } from "@bongsu/core/env";
 import { sha256Hex } from "@bongsu/core/formats/approved";
-import { zoneDate, zoneStamp } from "@bongsu/core/formats/time";
+import { utcIso, zoneDate, zoneStamp } from "@bongsu/core/formats/time";
 import { withIconUrls } from "@bongsu/core/icon";
 import { MemberError } from "@bongsu/core/invites";
 import { mediaUrl } from "@bongsu/core/media";
 import { defaultIds, mediaStores, storeRows } from "@bongsu/core/media/index";
 import { isVideo, type MediaStore } from "@bongsu/core/media/store";
+import { notifier } from "@bongsu/core/notify";
 import { effectivePrefs, isNoteGroup, setPref } from "@bongsu/core/notify-prefs";
 import { platform, platforms } from "@bongsu/core/platforms/index";
 import { describePlatform, OptionsError, validateOptions } from "@bongsu/core/platforms/types";
@@ -27,6 +29,16 @@ import { connectSpecs } from "@bongsu/core/providers/index";
 import { isPushEndpoint, sendPush } from "@bongsu/core/push";
 import { moveRelease, releaseStatus } from "@bongsu/core/release";
 import { isRole, mayConnect } from "@bongsu/core/roles";
+import {
+  addShareComment,
+  createShareLink,
+  revokeShareLink,
+  ShareError,
+  shareComments,
+  shareFor,
+  shareLinks,
+} from "@bongsu/core/share";
+import { previewComment } from "@bongsu/core/texts/notifications";
 import { mayBeLive } from "@bongsu/core/tick";
 import { uploadProgress } from "@bongsu/core/upload-progress";
 import {
@@ -397,6 +409,65 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     }),
   );
 
+  // Preview links: signed out and read-only. The workspace comes from the link's row, never from input; these routes
+  // read the item and insert comments, and write no approval, job, plan item or setting, and set no cookie.
+  const GONE = { error: "this preview link doesn't work any more" };
+  const linkOf = (c: C) => shareFor(c.env.DB, c.env.MEDIA_SIGNING_KEY, c.req.param("token") ?? "", nowS());
+  app.get(`${P}/share/:token`, async (c) => {
+    const link = await linkOf(c);
+    if (!link) return c.json(GONE, 404);
+    const tz = await workspaceZone(c.env.DB, link.workspaceId);
+    const r = await resolveItem(c.env, fetcher, link.key, tz, link.workspaceId);
+    if (!r) return c.json(GONE, 404);
+    const stores = await mediaStores(c.env, fetcher, link.workspaceId);
+    const media = await Promise.all(
+      r.media.map(async (m) => {
+        const store = stores.for(m);
+        return { url: store ? await preview(c, store, m) : null, mime: m.mime, name: m.name };
+      }),
+    );
+    return c.json({
+      key: r.key,
+      title: r.title,
+      label: r.label,
+      platform: r.platform,
+      account: r.account,
+      format: r.format,
+      due: r.due,
+      due_at: r.dueAt === null ? null : utcIso(r.dueAt),
+      zone: tz,
+      caption: r.caption,
+      comment: r.comment,
+      comment2: r.comment2,
+      alt: r.alt,
+      youtube: r.youtube?.texts ?? null,
+      media,
+      comments: await shareComments(c.env.DB, link.workspaceId, link.key, link.id),
+      expires: zoneStamp(link.expiresAt, tz),
+    });
+  });
+  app.post(`${P}/share/:token/comments`, async (c) => {
+    const link = await linkOf(c);
+    if (!link) return c.json(GONE, 404);
+    const b = await body(c);
+    try {
+      const comment = await addShareComment(c.env.DB, link, { name: b.name as string, text: b.text as string }, nowS());
+      // saved already: a failure to notify must not answer with an error and invite a duplicate
+      try {
+        const tz = await workspaceZone(c.env.DB, link.workspaceId);
+        const r = await resolveItem(c.env, fetcher, link.key, tz, link.workspaceId);
+        await notifier(c.env, fetcher, nowS()).send(
+          previewComment(link.key, r?.title ?? link.key, comment.name, comment.text),
+          link.workspaceId,
+        );
+      } catch {}
+      return c.json({ comment });
+    } catch (e) {
+      if (e instanceof ShareError) return c.json({ error: e.message }, e.status);
+      throw e;
+    }
+  });
+
   // ---- everything else needs a session, and a workspace to work in, except for switching to one: someone whose
   // session works nowhere (an instance admin in none) picks one there, as the dashboard's `session` area allows.
   // Tagged by the router, before the check reads it.
@@ -706,6 +777,39 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     `${P}/video/metrics`,
     wrap((c) => ops.videoMetrics(opctx(c), { video: c.req.query("video") ?? "", ...metricsQuery(c) })),
   );
+
+  // A preview link of an item (its page): made, listed and revoked by the people who plan; never by an agent.
+  app.get(`${P}/item/share`, async (c) => {
+    const key = c.req.query("key") ?? "";
+    const w = me(c).workspaceId;
+    if (!(await getItem(c.env.DB, key, w))) return c.json({ error: "this item isn't in the plan any more" }, 404);
+    return c.json({
+      links: await shareLinks(c.env.DB, c.env.MEDIA_SIGNING_KEY, origin(c), w, key, nowS()),
+      comments: await shareComments(c.env.DB, w, key),
+    });
+  });
+  app.post(`${P}/item/share`, async (c) => {
+    const key = String((await body(c)).key ?? "");
+    if (!/^(reel|post):/.test(key) || !(await getItem(c.env.DB, key, me(c).workspaceId)))
+      return c.json({ error: "this item isn't in the plan any more" }, 404);
+    const link = await createShareLink(
+      c.env.DB,
+      c.env.MEDIA_SIGNING_KEY,
+      origin(c),
+      { workspaceId: me(c).workspaceId, key, userId: userOf(c) },
+      nowS(),
+    );
+    if (!link) return c.json({ error: "this item isn't in the plan any more" }, 404);
+    await audit(c, "share_create", key, { id: link.id });
+    return c.json(link);
+  });
+  app.post(`${P}/item/share/revoke`, async (c) => {
+    const id = String((await body(c)).id ?? "");
+    if (!(await revokeShareLink(c.env.DB, me(c).workspaceId, id, nowS())))
+      return c.json({ error: "no such link" }, 404);
+    await audit(c, "share_revoke", id, {});
+    return c.json({ revoked: true });
+  });
 
   // One item as it would be published, with short-lived links to preview its media.
   app.get(`${P}/item`, async (c) => {

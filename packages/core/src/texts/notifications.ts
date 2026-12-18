@@ -225,3 +225,9 @@ export const releaseMoved = (title: string, from: string, to: string, by: string
   title: `Release moved: ${title}`,
   text: `from ${from} to ${to}, by ${by}`,
 });
+export const previewComment = (key: string, title: string, name: string | null, text: string): Note => ({
+  group: "inbox",
+  title: `New comment on the preview of ${title}`,
+  text: `${name ?? "Someone"}: ${text}`,
+  target: key,
+});

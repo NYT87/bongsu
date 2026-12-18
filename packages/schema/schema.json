@@ -2003,6 +2003,100 @@
           ]
         }
       ]
+    },
+    "share_links": {
+      "description": "A read-only preview link to one plan item, for people without an account; signed, expires, revocable.",
+      "columns": {
+        "id": {
+          "type": "id",
+          "notNull": true
+        },
+        "workspace_id": {
+          "type": "id",
+          "notNull": true,
+          "references": "workspaces.id"
+        },
+        "item_key": {
+          "type": "text",
+          "notNull": true
+        },
+        "created_by": {
+          "type": "text",
+          "description": "the person who made it (user id)"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "notNull": true
+        },
+        "expires_at": {
+          "type": "timestamp",
+          "notNull": true
+        },
+        "revoked_at": {
+          "type": "timestamp",
+          "description": "NULL: the link is live"
+        }
+      },
+      "primaryKey": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "share_links_item",
+          "columns": [
+            "workspace_id",
+            "item_key"
+          ]
+        }
+      ]
+    },
+    "share_comments": {
+      "description": "A comment a visitor left through a share link.",
+      "columns": {
+        "id": {
+          "type": "id",
+          "notNull": true
+        },
+        "workspace_id": {
+          "type": "id",
+          "notNull": true,
+          "references": "workspaces.id"
+        },
+        "item_key": {
+          "type": "text",
+          "notNull": true
+        },
+        "link_id": {
+          "type": "id",
+          "notNull": true,
+          "references": "share_links.id"
+        },
+        "name": {
+          "type": "text",
+          "description": "what the visitor typed; NULL: none"
+        },
+        "body": {
+          "type": "text",
+          "notNull": true
+        },
+        "created_at": {
+          "type": "timestamp",
+          "notNull": true
+        }
+      },
+      "primaryKey": [
+        "id"
+      ],
+      "indexes": [
+        {
+          "name": "share_comments_item",
+          "columns": [
+            "workspace_id",
+            "item_key",
+            "created_at"
+          ]
+        }
+      ]
     }
   }
 }

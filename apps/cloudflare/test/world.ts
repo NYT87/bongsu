@@ -1243,7 +1243,16 @@ export function serveLinks(w: World, e: Env, now: () => Date) {
 
 export const Q = "channels/vlogs/INSTAGRAM";
 export const MD5 = "0123456789abcdef0123456789abcdef";
-export const PLAN_TABLES = ["plan_items", "approvals", "posted", "shorts_comments", "shorts_commented", "settings"];
+export const PLAN_TABLES = [
+  "share_comments",
+  "share_links",
+  "plan_items",
+  "approvals",
+  "posted",
+  "shorts_comments",
+  "shorts_commented",
+  "settings",
+];
 
 /** The dashboard's bootstrap makes an instance admin in no workspace (the first run, first-run.test.ts): the tests'
  *  bootstrapped user also works in `default`, as its admin. Their id. */
