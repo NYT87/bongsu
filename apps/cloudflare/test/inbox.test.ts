@@ -588,7 +588,10 @@ describe("moving posted media aside", () => {
       .bind(source)
       .run();
     expect((await cleanMedia(await testEnv(env), { fetch: w.fetch, now: NOW })).moved).toBe(0);
-    await env.DB.prepare("UPDATE repeats SET next_at = NULL").run(); // the series ended
+    await env.DB.prepare("UPDATE repeats SET next_at = NULL").run(); // the series ended, a copy still unposted
+    await env.DB.prepare("DELETE FROM posted WHERE item_key = ?1").bind(copy).run();
+    expect((await cleanMedia(await testEnv(env), { fetch: w.fetch, now: NOW })).moved).toBe(0);
+    await posted(copy, "2026-10-19T01:00:00Z");
     expect((await cleanMedia(await testEnv(env), { fetch: w.fetch, now: NOW })).moved).toBe(2);
   });
 

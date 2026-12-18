@@ -190,7 +190,7 @@ days or weeks, until a date or a number of times (one of the two is needed, so a
 **Drafts** 3 days before its time, with the same texts and media; **Schedule** it there and approve it with your passkey
 like any item: a copy is never approved for you. The original's location, cover frame and Trial Reel choice aren't
 carried over: set them on the copy if you want them. Instagram may show an exact repost to fewer people, so change the
-caption. The files of a post in a series stay out of `_posted/` until the series ends or you press **Stop repeating**.
+caption. The files of a post in a series stay out of `_posted/` until the series ends and its last copy is posted, or you press **Stop repeating** and the copies made are posted. On an S3 store a post whose files were already moved to `_posted/` (a day after it was published) can't be repeated: upload it again as a new draft.
 
 An approved item whose time passed by more than 6 hours (for instance because the instance was down) isn't posted late.
 It waits for you: post it by hand, or move the date and approve again.

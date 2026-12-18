@@ -95,6 +95,7 @@ export async function makeRepeats(env: Env, deps: StepDeps): Promise<{ made: num
       comment2: r.comment2,
       alt: r.alt,
       media,
+      // shortcut: on the rule's zone; a member in another zone sees the form read it on theirs, when it matters store `at`
       date: zoneDate(at, r.tz),
       time: zoneClock(at, r.tz),
       repeat_of: r.item_key,

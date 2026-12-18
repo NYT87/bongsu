@@ -1,6 +1,6 @@
 // Media cleanup, in the inbox's cron run: a day after an item is posted its media moves from <folder>/<project>/... to
 // <folder>/_posted/ (the folder of the item's workspace) in the store it's in. Move only: nothing is trashed or deleted here; the owner empties _posted/ by
-// hand. Some stores give a moved file a new id (S3), which is fine: nothing reads an id after this. If a store refuses
+// hand. S3 gives a moved file a new id, which is fine: nothing reads an id after this. If a store refuses
 // a move, that's recorded once, notified, never retried.
 import { BudgetSpent, canAfford, noteFetch, type StepDeps } from "./budget";
 import { approvalRef, contentPaths, getItem, latestApprovalsFor } from "./data";
@@ -10,6 +10,7 @@ import { type MediaStores, mediaStores } from "./media/index";
 import type { MediaStore } from "./media/store";
 import { MediaRefused } from "./media/store";
 import { notifier } from "./notify";
+import { REPEAT_LEAD_S } from "./repeats";
 import { cleanupRefused } from "./texts/notifications";
 import { workspaceSettings } from "./workspaces";
 
@@ -44,17 +45,21 @@ export async function cleanMedia(env: Env, deps: StepDeps): Promise<{ moved: num
   const refusedIn = new Map<string, string[]>();
   let budget = FILES_PER_RUN;
 
-  // A series in progress keeps its files where they are: S3 and local stores give a moved file a new id, and the
-  // copies still point at the old one.
+  // A series keeps its files where they are while it makes copies and until the last one is posted (a draft not yet
+  // scheduled counts for the lead time after the last copy was made): S3 gives a moved file a new id, and the copies
+  // still point at the old one.
   // Posted over a day ago and not handled yet: the files from its approval (or, without one, its media path).
   const due = await env.DB.prepare(
     `SELECT p.item_key, p.workspace_id FROM posted p WHERE COALESCE(p.published_at, p.at) <= ?1
        AND NOT EXISTS (SELECT 1 FROM media_cleanup d WHERE d.workspace_id = p.workspace_id AND d.item_key = p.item_key)
-       AND NOT EXISTS (SELECT 1 FROM repeats r WHERE r.workspace_id = p.workspace_id AND r.next_at IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM repeats r WHERE r.workspace_id = p.workspace_id
+         AND (r.next_at IS NOT NULL OR r.updated_at > ?2
+           OR EXISTS (SELECT 1 FROM plan_items c WHERE c.workspace_id = r.workspace_id AND c.repeat_of = r.item_key
+             AND NOT EXISTS (SELECT 1 FROM posted q WHERE q.workspace_id = c.workspace_id AND q.item_key = c.item_key)))
          AND (r.item_key = p.item_key OR r.item_key = (SELECT i.repeat_of FROM plan_items i WHERE i.workspace_id = p.workspace_id AND i.item_key = p.item_key)))
        ORDER BY COALESCE(p.published_at, p.at) LIMIT 4`,
   )
-    .bind(nowS - MOVE_AFTER_S)
+    .bind(nowS - MOVE_AFTER_S, nowS - MOVE_AFTER_S - REPEAT_LEAD_S)
     .all<{ item_key: string; workspace_id: string }>();
   if (due.results.length) {
     try {

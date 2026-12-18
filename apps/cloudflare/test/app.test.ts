@@ -929,6 +929,7 @@ describe("repeating a published post (#247)", () => {
   /** A published, app-made post (one photo) with its texts. */
   async function seed(o: { published?: boolean; format?: string | null; account?: string } = {}) {
     await signUp();
+    await seedMediaStore();
     FILE.id = w.drivePut("UPLOADS/inbox/20260901_DEMO/rocks.jpg", { md5: MD5, mimeType: "image/jpeg" });
     await env.DB.prepare(
       `INSERT INTO plan_items (item_key, format, account, folder, name, due_at, options, hold, sort, created_at, updated_at, workspace_id, content, caption, comment, comment2, alt, media)
@@ -967,7 +968,30 @@ describe("repeating a published post (#247)", () => {
     };
     expect(item).toMatchObject({ repeatable: true, repeat: { everyDays: 14, times: 3, made: 0 } });
     expect(await (await repeat({ every: null })).json()).toEqual({ key: KEY, repeat: null });
-    expect(await rule()).toBeNull();
+    expect(await rule()).toMatchObject({ next_at: null }); // the row stays, ended: cleanup holds the files
+  });
+
+  it("refuses a post whose files cleanup moved in a store that renames them", async () => {
+    await seed();
+    await env.DB.prepare(
+      "INSERT INTO media_cleanup (store, media_id, item_key, moved_at, workspace_id) VALUES ('s3', 'k', ?1, 1, 'default')",
+    )
+      .bind(KEY)
+      .run();
+    expect((await repeat({ every: 1, times: 2 })).status).toBe(409);
+    expect(
+      ((await (await call(`/app-api/item?key=${encodeURIComponent(KEY)}`)).json()) as { repeatable: boolean })
+        .repeatable,
+    ).toBe(false);
+    await env.DB.prepare("DELETE FROM media_cleanup WHERE item_key = ?1").bind(KEY).run(); // the db outlives a test
+  });
+
+  it("refuses a post whose first file is gone from its store", async () => {
+    await seed();
+    await env.DB.prepare("UPDATE plan_items SET media = ?1 WHERE item_key = ?2")
+      .bind(JSON.stringify([{ store: "drive", id: "nope" }]), KEY)
+      .run();
+    expect((await repeat({ every: 1, times: 2 })).status).toBe(409);
   });
 
   it("refuses a Story and a YouTube video", async () => {

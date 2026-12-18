@@ -28,7 +28,7 @@ import { withIconUrls } from "@bongsu/core/icon";
 import { MemberError } from "@bongsu/core/invites";
 import { mediaUrl } from "@bongsu/core/media";
 import { defaultIds, mediaStores, storeRows } from "@bongsu/core/media/index";
-import { isVideo, type MediaStore } from "@bongsu/core/media/store";
+import { isVideo, isVideo, type MediaRef, type MediaStore, type MediaStore } from "@bongsu/core/media/store";
 import { notifier } from "@bongsu/core/notify";
 import { effectivePrefs, isNoteGroup, setPref } from "@bongsu/core/notify-prefs";
 import { platform, platforms } from "@bongsu/core/platforms/index";
@@ -844,12 +844,23 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
   });
 
   /** Why a repeat can't be set on the item (null: it can): a published, app-made Instagram post with media. */
-  const repeatProblem = async (c: C, i: NonNullable<Awaited<ReturnType<typeof getItem>>>) => {
+  const repeatProblem = async (c: C, i: NonNullable<Awaited<ReturnType<typeof getItem>>>, live = false) => {
     if (!(await isPosted(c.env.DB, me(c).workspaceId, i.item_key)))
       return { status: 409, message: "only a published post can repeat" };
     const acc = await findAccount(c.env.DB, i.account, me(c).workspaceId);
     if (i.content !== "db" || !i.media || platform(acc?.platform ?? "")?.id === "youtube" || i.format === "story")
       return { status: 400, message: "only a post made in the app, not a YouTube video or a Story, can repeat" };
+    // S3 ids are keys: cleanup's move to _posted/ renamed them (Drive ids survive a move)
+    const moved = await c.env.DB.prepare(
+      "SELECT 1 AS x FROM media_cleanup WHERE workspace_id = ?1 AND item_key = ?2 AND moved_at IS NOT NULL AND store <> 'drive' LIMIT 1",
+    )
+      .bind(me(c).workspaceId, i.item_key)
+      .first();
+    // the POST also asks the store: the files may be gone for another reason
+    const ref = live ? (JSON.parse(i.media) as MediaRef[])[0] : null;
+    const store = ref ? (await mediaStores(c.env, fetcher, me(c).workspaceId)).for(ref) : null;
+    if (moved || (ref && (!store || !(await store.stat(ref.id)))))
+      return { status: 409, message: "its media was moved to _posted/: upload it again as a new draft" };
     return null;
   };
 
@@ -1165,11 +1176,16 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
       const i = await getItem(c.env.DB, key, ws);
       if (!i) throw new ops.ApiError(404, `${key} isn't planned`);
       if (b.every === null) {
-        await c.env.DB.prepare("DELETE FROM repeats WHERE workspace_id = ?1 AND item_key = ?2").bind(ws, key).run();
+        // the row stays, ended: cleanup holds the files until the copies made are posted
+        await c.env.DB.prepare(
+          "UPDATE repeats SET next_at = NULL, updated_at = ?3 WHERE workspace_id = ?1 AND item_key = ?2",
+        )
+          .bind(ws, key, nowS())
+          .run();
         await audit(c, "item_repeat", key, { off: true });
         return { key, repeat: null };
       }
-      const problem = await repeatProblem(c, i);
+      const problem = await repeatProblem(c, i, true);
       if (problem) throw new ops.ApiError(problem.status, problem.message);
       const everyDays = Number(b.every) * (b.unit === "weeks" ? 7 : 1);
       if (!Number.isInteger(everyDays) || everyDays < 1 || everyDays > 365)
