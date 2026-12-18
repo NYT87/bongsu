@@ -213,15 +213,12 @@ describe("follow-up drafts", () => {
     expect(ap?.n).toBe(0);
   });
 
-  it("leaves the media out when an S3 store moved it", async () => {
+  it("leaves out media that is not in a Drive store, even before the move", async () => {
     await setRule(rule());
     await post("reel:A/a", s(0), [{ at: s(20), views: 12000 }]);
     await env.DB.prepare("UPDATE approvals SET media = ?1")
       .bind(JSON.stringify([{ store: "s3", id: "k", checksum: "c" }]))
       .run();
-    await env.DB.prepare(
-      "INSERT INTO media_cleanup (store, media_id, item_key, moved_at, workspace_id) VALUES ('s3', 'k', 'reel:A/a', 1, 'default')",
-    ).run();
     await run();
     const p = JSON.parse((await drafts())[0].payload);
     expect(p.media).toEqual([]);
