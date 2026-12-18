@@ -125,6 +125,31 @@ describe("a preview link", () => {
     expect((await c("the 50th")).status).toBe(200);
     expect((await c("one more")).status).toBe(429);
   });
+
+  it("stops working when its workspace is archived, and drops comments when the item is removed", async () => {
+    const { key } = await seedReel(w);
+    const t = tokenOf((await link(key)).url);
+    expect((await call(`/app-api/share/${t}/comments`, { text: "hi" }, false)).status).toBe(200);
+    expect(await count("SELECT COUNT(*) AS n FROM share_comments")).toBe(1);
+    await env.DB.prepare("UPDATE workspaces SET archived_at = 1 WHERE id = 'default'").run();
+    try {
+      expect((await call(`/app-api/share/${t}`, undefined, false)).status).toBe(404);
+      expect((await call(`/app-api/share/${t}/comments`, { text: "again" }, false)).status).toBe(404);
+    } finally {
+      await env.DB.prepare("UPDATE workspaces SET archived_at = NULL WHERE id = 'default'").run();
+    }
+    const { planRemove } = await import("@bongsu/api/agent/ops");
+    await planRemove(
+      { env: e, fetch: w.fetch, now: new Date(), caller: { id: "t", name: "t", scopes: [], workspaceId: "default" } },
+      key,
+    );
+    expect(await count("SELECT COUNT(*) AS n FROM share_comments")).toBe(0);
+  });
+
+  it("makes no link for an item that isn't planned", async () => {
+    const r = await call("/app-api/item/share", { key: "reel:nothing" });
+    expect(r.status).toBe(404);
+  });
 });
 
 describe("a preview link never approves", () => {
