@@ -839,6 +839,8 @@ New networks on the 2.10 interfaces: a platform file, a provider, its fake, a do
       each network's limit and the cut items are named back; all the items or none. Agents still plan per account.
 - [x] YouTube uploads (Shorts and videos) through `start` / `check` / `finish`, beside the existing comments, with
       titles, translations, subtitles and a thumbnail. (Done 2026-11-06, #31.)
+- [x] Repeat a published post on a cycle (#247): each copy a draft 3 days ahead, approved on its own; media held from
+      `_posted/` while the series runs.
 
 ---
 

@@ -149,6 +149,12 @@ describe("notification builders", () => {
       title: "3 new drafts from the inbox",
       text: "a/b, c/d, e/f: review in the app.",
     });
+    expect(N.repeatDrafts(["a (repeat 1)"])).toMatchObject({
+      title: "a repeat is ready to schedule",
+      text: "a (repeat 1): schedule and approve in the app.",
+      target: "drafts",
+    });
+    expect(N.repeatDrafts(["a", "b"]).title).toBe("2 repeats are ready to schedule");
     expect(N.newComments(["@x: hi"], 1)).toMatchObject({ title: "New comment", text: "@x: hi", target: "comments" });
     expect(N.newComments(["@x: hi", "@y: yo"], 2)).toMatchObject({ title: "2 new comments", text: "@x: hi\n@y: yo" });
     expect(N.cleanupRefused(["a.mp4: locked", "b.jpg: read-only"])).toMatchObject({
@@ -243,6 +249,7 @@ describe("every builder has a group", () => {
     commented: N.commented("x", KEY),
     digest: N.digest("t", "x"),
     newDrafts: N.newDrafts(["a"]),
+    repeatDrafts: N.repeatDrafts(["a"]),
     newComments: N.newComments(["a"], 1),
     cleanupRefused: N.cleanupRefused(["a"]),
     results: N.results(["a"], KEY),
@@ -282,7 +289,7 @@ describe("every builder has a group", () => {
         "videoKept",
       ],
       published: ["published", "publishedTrial", "commented", "dryRunPublish", "dryRunComment", "results"],
-      inbox: ["newDrafts", "newComments", "releaseMoved", "previewComment"],
+      inbox: ["newDrafts", "repeatDrafts", "newComments", "releaseMoved", "previewComment"],
       digest: ["digest"],
     };
     for (const [group, names] of Object.entries(expected))

@@ -15,6 +15,7 @@ import { acquire, release } from "./lock";
 import { checkStores, STORES_UNIT_CALLS } from "./media/manage";
 import { METRICS_UNIT_CALLS, sampleMetrics } from "./metrics";
 import { CONNECTIONS_UNIT_CALLS, refreshConnections } from "./providers/refresh";
+import { makeRepeats } from "./repeats";
 import { postResults, RESULTS_UNIT_CALLS } from "./results";
 import { tick } from "./tick";
 import { sweepUploads } from "./unused-uploads";
@@ -178,6 +179,7 @@ export async function runSchedule(
  *  new comments, the connections and the media stores. */
 export const UPKEEP_STEPS: readonly (readonly [string, (env: Env, deps: StepDeps) => Promise<unknown>])[] = [
   ["inbox", scanInbox],
+  ["repeats", makeRepeats], // repeat copies as drafts, a few days ahead (database only)
   // posted media → <folder>/_posted/, then uploads no draft used, a week on → <folder>/_unused/ (move only); one step,
   // so the uploads take none of the inbox's room, only what the posted media leave
   [
@@ -198,6 +200,7 @@ export const UPKEEP_STEPS: readonly (readonly [string, (env: Env, deps: StepDeps
  *  (a test's) keeps one call. */
 export const UPKEEP_UNIT_CALLS: Readonly<Record<string, number>> = {
   inbox: INBOX_UNIT_CALLS,
+  repeats: 0, // database only: keeps none of the inbox's calls
   // one move, not a first move's cost (CLEANUP_TARGET_CALLS more, for finding _posted/): kept for every run, that
   // would take the inbox's room; cleanup's own check still counts it, so a store's first move waits for a run with
   // calls to spare and an item is never half moved

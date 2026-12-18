@@ -44,10 +44,15 @@ export async function cleanMedia(env: Env, deps: StepDeps): Promise<{ moved: num
   const refusedIn = new Map<string, string[]>();
   let budget = FILES_PER_RUN;
 
+  // A series in progress keeps its files where they are: S3 and local stores give a moved file a new id, and the
+  // copies still point at the old one.
   // Posted over a day ago and not handled yet: the files from its approval (or, without one, its media path).
   const due = await env.DB.prepare(
     `SELECT p.item_key, p.workspace_id FROM posted p WHERE COALESCE(p.published_at, p.at) <= ?1
-       AND NOT EXISTS (SELECT 1 FROM media_cleanup d WHERE d.workspace_id = p.workspace_id AND d.item_key = p.item_key) ORDER BY COALESCE(p.published_at, p.at) LIMIT 4`,
+       AND NOT EXISTS (SELECT 1 FROM media_cleanup d WHERE d.workspace_id = p.workspace_id AND d.item_key = p.item_key)
+       AND NOT EXISTS (SELECT 1 FROM repeats r WHERE r.workspace_id = p.workspace_id AND r.next_at IS NOT NULL
+         AND (r.item_key = p.item_key OR r.item_key = (SELECT i.repeat_of FROM plan_items i WHERE i.workspace_id = p.workspace_id AND i.item_key = p.item_key)))
+       ORDER BY COALESCE(p.published_at, p.at) LIMIT 4`,
   )
     .bind(nowS - MOVE_AFTER_S)
     .all<{ item_key: string; workspace_id: string }>();

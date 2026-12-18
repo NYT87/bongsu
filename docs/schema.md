@@ -424,6 +424,7 @@ The plan: every post to publish, with its time, texts, media and options.
 | `texts_by` | text | yes |  |  |
 | `workspace_id` | text | no | "default" | part of the primary key |
 | `texts` | json | yes |  | a YouTube video's title, languages, tags and translations (JSON); NULL: none |
+| `repeat_of` | text | yes |  | the source item (its key) a repeat copy was made from; NULL: not a copy |
 
 Primary key: (workspace_id, item_key).
 Index `plan_items_workspace_due`: (workspace_id, due_at).
@@ -526,6 +527,27 @@ One-time recovery codes (sha256), for signing in after every passkey is lost.
 | `used_at` | timestamp | yes |  |  |
 
 Index `recovery_codes_user`: (user_id).
+
+## `repeats`
+
+A published item put back in the plan on a cycle: each copy is made as a draft ahead of its time and needs its own approval.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `workspace_id` | text | no |  | part of the primary key |
+| `item_key` | text | no |  | part of the primary key; the source item |
+| `every_days` | int | no |  | 1–365 |
+| `tz` | text | no |  | the zone the cycle keeps its local time in |
+| `until_at` | timestamp | yes |  | no copy due after it; NULL: no end date |
+| `times` | int | yes |  | copies in all; NULL: no count |
+| `made` | int | no | 0 |  |
+| `next_at` | timestamp | yes |  | the next copy's due time; NULL: ended |
+| `created_by` | text | yes |  | users.id |
+| `created_at` | timestamp | no |  |  |
+| `updated_at` | timestamp | no |  |  |
+
+Primary key: (workspace_id, item_key).
+Index `repeats_next`: (next_at).
 
 ## `sessions`
 
