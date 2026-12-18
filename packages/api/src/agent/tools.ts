@@ -272,6 +272,21 @@ export const TOOLS: Tool[] = [
     run: (c, a) => ops.createDraft(c, a),
   },
   {
+    name: "start_upload",
+    scope: "draft",
+    description:
+      "Where to send a file for a draft: an image, a video or a subtitle file (<lang>.srt or .vtt), up to 1 GB. It goes into this workspace's media store, in its _uploads folder. Send the bytes yourself with an HTTP PUT to uploadUrl, with the headers given: a tool call can't carry them. When chunked (Google Drive), send pieces of a multiple of 256 KiB with Content-Range: bytes <first>-<last>/<size>; 308 asks for the next, and the last answer is the file as JSON, with its id. Otherwise (S3) one PUT, and id is given here. Put the ids in create_draft's media. A file no draft uses is moved to _unused after 7 days.",
+    inputSchema: obj(
+      {
+        name: { type: "string", description: "the file's name, with its extension" },
+        size: { type: "number", description: "in bytes" },
+        mimeType: { type: "string", description: "e.g. video/mp4; may be left out for a subtitle file" },
+      },
+      ["name", "size"],
+    ),
+    run: (c, a) => ops.startAgentUpload(c, a),
+  },
+  {
     name: "withdraw_draft",
     scope: "draft",
     description: "Withdraw an open draft of this workspace (any, not only the ones this key created).",

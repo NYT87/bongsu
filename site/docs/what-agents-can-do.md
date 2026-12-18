@@ -9,7 +9,7 @@ passkey, and approving also with their own CLI token ([`bongsu approve`](cli.md)
 | Scope | What the agent can do |
 |---|---|
 | `read` | See the accounts, status, queue, items, jobs, notifications and drafts, and the stats (`get_metrics`, `get_account_metrics`, `list_performance`) |
-| `draft` | Propose a draft (`create_draft`) and withdraw any open draft of the workspace (`withdraw_draft`) |
+| `draft` | Propose a draft (`create_draft`), send its media to your storage (`start_upload`), and withdraw any open draft of the workspace (`withdraw_draft`) |
 | `plan` | Add, change and remove plan items and their texts (`plan_add`, `plan_update`, `plan_remove`), add a YouTube Short to the comment list (`shorts_add`), record a post or comment you made by hand (`record_posted`, `record_commented`) |
 | `pause` | Pause publishing (`pause_scheduler`). Resuming is yours |
 | `reschedule` | Move a scheduled YouTube video's release date to a later time (`youtube_reschedule`); a video Bongsu uploads also needs `plan`. Not given by default |
@@ -43,6 +43,10 @@ An agent that isn't sure can propose instead of planning: `create_draft` (its fi
 refuse it from **Drafts** in the app ([The phone app](the-app.md#drafts)). Nothing in Drafts is published until you
 schedule and approve it. A key can withdraw an open draft with `withdraw_draft`: any open draft of its workspace,
 including ones it didn't create (yours, the inbox's or another key's), never one of another workspace.
+
+A draft's media can come from the agent too: `start_upload` (or `bongsu upload`) puts a file in your workspace's
+`_uploads/` folder, in your own storage, and the draft names it. Files no draft ends up using move to `_unused/` after
+7 days, for you to empty ([Uploading media](api-reference.md#uploading-media)).
 
 ## Texts
 

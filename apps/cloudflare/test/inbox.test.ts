@@ -6,6 +6,7 @@ import { inboxTexts, nextWorkspaces, scanInbox } from "@bongsu/core/inbox";
 import { clearFolderCache } from "@bongsu/core/media/drive";
 import { saveStore } from "@bongsu/core/media/manage";
 import { createWorkspace } from "@bongsu/core/people";
+import { sweepUploads } from "@bongsu/core/unused-uploads";
 import { workspaceSettings } from "@bongsu/core/workspaces";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -635,5 +636,45 @@ describe("moving posted media aside", () => {
     ]);
     expect(w.notifications.at(-1)?.title).toBe("Media cleanup: the store refused");
     expect((await cleanMedia(await testEnv(env), { fetch: w.fetch, now: NOW })).refused).toEqual([]);
+  });
+});
+
+describe("uploads no draft used", () => {
+  it("move to _unused/ after a week, unless an open draft or a plan item names them; once a day", async () => {
+    await env.DB.batch(
+      ["DELETE FROM drafts", "DELETE FROM settings WHERE key LIKE 'unused_uploads:%'"].map((q) => env.DB.prepare(q)),
+    );
+    const put = (name: string, modified = "2026-10-01T00:00:00Z") =>
+      w.drivePut(`UPLOADS/_uploads/${name}`, { md5: MD5, mimeType: "video/mp4", modified });
+    const old = put("old.mp4");
+    const drafted = put("drafted.mp4");
+    const refused = put("refused.mp4");
+    const planned = put("planned.mp4");
+    const recent = put("recent.mp4", "2026-10-15T00:00:00Z"); // five days old
+    const draft = (id: string, status: string, file: string) =>
+      env.DB.prepare(
+        "INSERT INTO drafts (id, kind, account, payload, source, created_by, status, created_at, updated_at, workspace_id) VALUES (?1, 'reel', 'demo_travel', ?2, 'api', 'key:k', ?3, 0, 0, 'default')",
+      )
+        .bind(id, JSON.stringify({ media: [{ store: "drive", id: file }] }), status)
+        .run();
+    await draft("d_open", "draft", drafted);
+    await draft("d_refused", "refused", refused);
+    const k = await planItem({ folder: "vlogs/CONTENT/20260823_LISBON", name: "short9_u" });
+    await env.DB.prepare("UPDATE plan_items SET media = ?1 WHERE item_key = ?2")
+      .bind(JSON.stringify([{ store: "drive", id: planned }]), k)
+      .run();
+    const e = await testEnv(env);
+    expect(await sweepUploads(e, { fetch: w.fetch, now: NOW })).toEqual({ moved: 2 });
+    const where = (id: string) => w.drive.get(w.drive.get(id)?.parent ?? "")?.name;
+    expect([old, refused].map(where)).toEqual(["_unused", "_unused"]);
+    expect([drafted, planned, recent].map(where)).toEqual(["_uploads", "_uploads", "_uploads"]);
+    expect(w.drive.get(w.drive.get(old)?.parent ?? "")?.parent).toBe(
+      w.drive.get(w.drive.get(recent)?.parent ?? "")?.parent,
+    );
+    // the same day: not looked at again
+    const queries = w.driveQueries;
+    const later = new Date(NOW.getTime() + 3600_000);
+    expect(await sweepUploads(e, { fetch: w.fetch, now: later })).toEqual({ moved: 0 });
+    expect(w.driveQueries).toBe(queries);
   });
 });

@@ -1,9 +1,10 @@
 import { env, exports } from "cloudflare:workers";
 import { withinRate } from "@bongsu/api/agent/auth";
 import { TOOLS } from "@bongsu/api/agent/tools";
+import { createApp } from "@bongsu/api/app";
 import { sha256Hex } from "@bongsu/core/formats/approved";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { clearPlan, seedAccounts, seedReel, World } from "./world";
+import { clearPlan, MD5, seedAccounts, seedReel, seedS3Store, testEnv, World } from "./world";
 
 const KEY_READ = "bongsu_readreadreadreadreadreadre";
 const KEY_ALL = "bongsu_allallallallallallallallal";
@@ -172,6 +173,59 @@ describe("drafts and pause", () => {
       await (await req("/v1/pause", KEY_ALL, { method: "POST", body: JSON.stringify({ reason: "again" }) })).json(),
     ).toMatchObject({ already: true });
     expect(await (await req("/v1/status", KEY_READ)).json()).toMatchObject({ paused: true });
+  });
+});
+
+describe("uploads from an agent", () => {
+  let e: Awaited<ReturnType<typeof testEnv>>;
+  // through the app with the test's media store credentials, which the deployed worker's environment lacks
+  const post = (path: string, b: unknown, key = KEY_ALL) =>
+    createApp(w.fetch).request(
+      `https://scheduler.test${path}`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify(b),
+      },
+      e,
+    );
+  const start = (b: unknown, key = KEY_ALL) => post("/v1/uploads", b, key);
+  beforeEach(async () => {
+    e = await testEnv(env); // the Drive store, the default
+  });
+
+  it("answers where to send a file, in the workspace's _uploads, and its id goes in a draft", async () => {
+    await seedS3Store(); // another store, not the default: asking for it changes nothing
+    expect((await start({ name: "a.mp4", mimeType: "video/mp4", size: 10 }, KEY_READ)).status).toBe(403);
+    expect((await start({ name: "a.txt", mimeType: "text/plain", size: 10 })).status).toBe(400);
+    expect((await start({ name: "a.mp4", mimeType: "video/mp4", size: 1024 ** 3 + 1 })).status).toBe(400);
+    const r = await start({ name: "a.mp4", mimeType: "video/mp4", size: 1234, store: "s3", folder: "elsewhere" });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ method: "PUT", chunked: true, store: "drive", id: null });
+    const folder = w.drive.get(w.uploads[0].parents[0]);
+    expect([folder?.name, w.drive.get(folder?.parent ?? "")?.name]).toEqual(["_uploads", "UPLOADS"]);
+    // the bytes went to Google; the last answer named the file
+    const id = w.drivePut("UPLOADS/_uploads/a.mp4", { md5: MD5, mimeType: "video/mp4" });
+    const d = await post("/v1/drafts", { kind: "reel", account: "demo_travel", caption: "Idea", media: [id] });
+    expect(d.status).toBe(200);
+  });
+
+  it("is a tool for MCP clients, which send the bytes themselves", async () => {
+    const r = (await (
+      await post("/mcp", {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "start_upload", arguments: { name: "b.jpg", mimeType: "image/jpeg", size: 99 } },
+      })
+    ).json()) as { result: { isError?: boolean; structuredContent: { uploadUrl: string } } };
+    expect(r.result.isError).toBeFalsy();
+    expect(r.result.structuredContent.uploadUrl).toMatch(/^https:\/\/www\.googleapis\.com\/upload\/drive\//);
+  });
+
+  it("is refused without a store that takes uploads", async () => {
+    await env.DB.prepare("DELETE FROM media_store").run();
+    expect((await start({ name: "a.mp4", mimeType: "video/mp4", size: 10 })).status).toBe(503);
   });
 });
 

@@ -17,6 +17,11 @@ export const mediaPath = (folder: string, rest = ""): string => {
   return r ? `${folder}/${r}` : folder;
 };
 
+/** Where uploads from the app and the agent API land in a workspace's folder (the inbox scan skips `_` folders), and
+ *  where the ones no draft used are moved after a week. */
+export const uploadsPath = (folder: string) => mediaPath(folder, "_uploads");
+export const unusedPath = (folder: string) => mediaPath(folder, "_unused");
+
 /** The trimmed name when it can be a folder: 1 to 60 letters, digits, `-`, `_` and spaces, not `.` or `..`. */
 export function checkFolderName(name: string): string {
   const n = name.trim();

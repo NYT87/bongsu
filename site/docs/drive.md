@@ -57,7 +57,8 @@ OAuth apps**, and **Add Google Drive** appears in Settings → Media.
 | `UPLOADS/<channel>/CONTENT/<project>/posts/<post>/` | a planned photo, carousel or Story: the folder's images and videos, in name order |
 | `UPLOADS/inbox/<project>/` | drop media here (with an optional `<name>.txt` caption) to get a draft in the app |
 | `UPLOADS/_posted/` | where posted media moves a day after it went out; empty it by hand when you like |
-| `UPLOADS/_uploads/` | files uploaded from the app: a folder Bongsu makes on first use |
+| `UPLOADS/_uploads/` | files uploaded from the app or by an agent: a folder Bongsu makes on first use |
+| `UPLOADS/_unused/` | uploads no draft used, moved here after 7 days; empty it by hand when you like |
 
 Planned items given by path (the first two rows) are looked up in the **default** store; drafts from the inbox and
 from the app remember the store their files are in. Each workspace's inbox

@@ -121,6 +121,7 @@ taken), nothing is scheduled and you're told which account it was.
 **New draft** adds one from the phone: choose files, a project, a name and the texts, then **Upload and create
 draft**. The files go from the phone straight to Drive, so the button only appears when uploads are set up (see
 [Google Drive](drive.md)). They land in the workspace's media folder, under `_uploads/`, and the page names the folder to drop files in for the inbox.
+An upload no draft ends up using (a draft refused, say) moves to `_unused/` after 7 days.
 
 ![Drafts](assets/app/drafts-light.png)
 

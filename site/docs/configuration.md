@@ -246,7 +246,8 @@ key prefixes (under its folder, if it has one), the server's media directory.
 | `<folder>/<project>/…` | media of plan items (looked up in the workspace's default store) |
 | `<folder>/inbox/<project>/` | drop files here to get drafts (every store's inbox is read) |
 | `<folder>/_posted/` | posted media is moved here, in the store it's in |
-| `<folder>/_uploads/` | files uploaded from the app, in the store picked for the upload |
+| `<folder>/_uploads/` | files uploaded from the app, in the store picked for the upload, or by an agent (the default store) |
+| `<folder>/_unused/` | uploads no draft used, moved here after 7 days; empty it by hand when you like |
 
 `<folder>` is the workspace's media folder: the workspace's id (`w_…`) unless another name was given when it was made
 (`UPLOADS` for a workspace kept from before folders had names), editable by its admins in Settings → Media. Bongsu

@@ -1,6 +1,7 @@
 // Workspace isolation (Phase 3): an agent key only sees and changes its own workspace's plan, drafts, jobs and
 // accounts; the scheduler serves every workspace, each in its own time zone.
 import { env, exports } from "cloudflare:workers";
+import { createApp } from "@bongsu/api/app";
 import { adminRoutes } from "@bongsu/api/dashboard/routes";
 import { resolveItem } from "@bongsu/api/pwa/approve";
 import { appRoutes } from "@bongsu/api/pwa/routes";
@@ -197,6 +198,28 @@ describe("an agent key in workspace B", () => {
         "DELETE FROM users WHERE id = 'ytb'",
       ].map((q) => env.DB.prepare(q)),
     );
+  });
+
+  it("an agent's upload lands in its own workspace's folder", async () => {
+    // through the app with the test's media store credentials, which the deployed worker's environment lacks
+    const e = await testEnv(env);
+    const start = (key: string) =>
+      createApp(w.fetch).request(
+        "https://scheduler.test/v1/uploads",
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ name: "x.mp4", mimeType: "video/mp4", size: 10 }),
+        },
+        e,
+      );
+    expect((await start(KEY_B)).status).toBe(200);
+    expect((await start(KEY_A)).status).toBe(200);
+    const where = w.uploads.map((u) => {
+      const f = w.drive.get(u.parents[0]);
+      return `${w.drive.get(f?.parent ?? "")?.name}/${f?.name}`;
+    });
+    expect(where).toEqual(["b/_uploads", "UPLOADS/_uploads"]);
   });
 
   it("can't move workspace A's YouTube video", async () => {
