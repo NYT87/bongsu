@@ -55,6 +55,24 @@ export function followUpRule(a: Pick<Account, "settings">): FollowUpRule | null 
   return null;
 }
 
+/** What scheduleDraft takes as a project's name; a source folder that doesn't fit falls back to its default. */
+const PROJECT = /^[A-Za-z0-9_.-]{1,80}$/;
+
+/** Whether the post's completed job went out as a video (a single-video folder post has no plan format). */
+async function wasReel(env: Env, ws: string, key: string, account: string): Promise<boolean> {
+  const j = await env.DB.prepare(
+    "SELECT payload FROM jobs WHERE workspace_id = ?1 AND item_key = ?2 AND account = ?3 AND kind != 'comment' LIMIT 1",
+  )
+    .bind(ws, key, account)
+    .first<{ payload: unknown }>();
+  try {
+    const p = typeof j?.payload === "string" ? JSON.parse(j.payload) : j?.payload;
+    return (p as { reel?: boolean } | null)?.reel === true;
+  } catch {
+    return false;
+  }
+}
+
 export const draftKind = (format: string | null, mediaCount: number): "reel" | "carousel" | "photo" =>
   format === "video" ? "reel" : mediaCount > 1 ? "carousel" : "photo";
 
@@ -106,7 +124,8 @@ export async function proposeFollowUps(env: Env, deps: StepDeps): Promise<{ prop
          LEFT JOIN plan_items p ON p.workspace_id = x.workspace_id AND p.item_key = x.item_key
         WHERE x.workspace_id = ?1 AND x.account = ?2 AND x.media_id IS NOT NULL
           AND COALESCE(x.published_at, x.at) >= ?3 AND COALESCE(x.published_at, x.at) > ?4
-          AND m.taken_at <= COALESCE(x.published_at, x.at) + ?5
+          AND m.taken_at >= COALESCE(x.published_at, x.at) AND m.taken_at <= COALESCE(x.published_at, x.at) + ?5
+          ${rule.action === "comment" ? "AND x.source = 'scheduler'" : ""}
         GROUP BY x.item_key, x.media_id, x.published_at, x.at, p.format, p.caption, p.title, p.name, p.folder
        HAVING MAX(m.${rule.metric}) >= ?6`,
     )
@@ -124,66 +143,84 @@ export async function proposeFollowUps(env: Env, deps: StepDeps): Promise<{ prop
           )
         : new Map<string, { media: { store: string }[] }>();
     for (const h of fresh) {
+      // a single-video post has no plan format: the job recorded that it went out as a video
+      if (h.format == null && (await wasReel(env, a.workspaceId, h.item_key, a.id))) h.format = "video";
       // a draft scheduleDraft would always refuse isn't proposed: a photo or carousel for YouTube, or a YouTube video
       // with its subtitle and thumbnail files for a platform that takes the video alone (the owner can't remove files)
       if (to?.platform === "youtube" && h.format !== "video") continue;
       const approval = approvals.get(approvalRef(a.workspaceId, h.item_key));
       if (to && to.platform !== "youtube" && h.format === "video" && (approval?.media.length ?? 0) > 1) continue;
+      const count = approval?.media.length ?? 0;
+      // a repost the target would refuse at approval: no video there, no images, or more files than it takes
+      const t = platform(to?.platform ?? "");
+      if (to && h.format === "video" && !t?.formats.includes("video")) continue;
+      if (
+        to &&
+        h.format !== "video" &&
+        (!t?.formats.some((f) => f === "image" || f === "carousel") || count > (t?.limits.mediaMax ?? 0))
+      )
+        continue;
       const mark = markOf(a.workspaceId, h.item_key);
-      // claimed before anything is written: a post is proposed once, even if a later step fails
+      // claimed before anything is written, so two runs can't both propose; released if the write fails
       const claimed = await env.DB.prepare(
         "INSERT INTO settings (key, value, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO NOTHING RETURNING key",
       )
         .bind(mark, String(nowS), nowS)
         .first();
       if (!claimed) continue;
-      const title = h.title ?? h.item_key;
-      if (rule.action === "comment") {
-        const queued = await env.DB.prepare(
-          "INSERT INTO shorts_comments (video_id, channel, file, label, sort, text, created_at, workspace_id) VALUES (?1, ?2, '', ?3, (SELECT COALESCE(MAX(sort), 0) + 1 FROM shorts_comments WHERE workspace_id = ?5), ?4, ?6, ?5) ON CONFLICT (workspace_id, video_id) DO NOTHING RETURNING video_id",
+      try {
+        const title = h.title ?? h.item_key;
+        if (rule.action === "comment") {
+          const queued = await env.DB.prepare(
+            "INSERT INTO shorts_comments (video_id, channel, file, label, sort, text, created_at, workspace_id) VALUES (?1, ?2, '', ?3, (SELECT COALESCE(MAX(sort), 0) + 1 FROM shorts_comments WHERE workspace_id = ?5), ?4, ?6, ?5) ON CONFLICT (workspace_id, video_id) DO NOTHING RETURNING video_id",
+          )
+            .bind(h.media_id, a.id, title, rule.text, a.workspaceId, nowS)
+            .first();
+          // already listed (waiting or commented): nothing new to propose, the mark stays spent
+          if (!queued) continue;
+          tell(a.workspaceId, `${title} on @${a.handle}`, `comment:${h.media_id}`);
+          proposed.push(h.item_key);
+          continue;
+        }
+        let media = approval?.media ?? [];
+        const note = [
+          `${rule.metric} reached ${h.best} within ${rule.withinHours} h of ${title} on @${a.handle}: proposed by the account's follow-up rule`,
+        ];
+        // S3 and local stores give a moved file a new id (the cleanup moves it a day after posting): only Drive's refs
+        // survive, so any other ref is left out rather than proposed and broken later
+        if (media.some((m) => m.store !== "drive" && !m.store.startsWith("drive-"))) {
+          media = [];
+          note.push("its media is not in a Drive store and moves to _posted/: upload the files as a new draft");
+        }
+        const id = `d_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+        await env.DB.prepare(
+          "INSERT INTO drafts (id, kind, account, payload, source, created_by, status, created_at, updated_at, workspace_id) VALUES (?1, ?2, ?3, ?4, 'api', 'follow-up', 'draft', ?5, ?5, ?6)",
         )
-          .bind(h.media_id, a.id, title, rule.text, a.workspaceId, nowS)
-          .first();
-        // already listed (waiting or commented): nothing new to propose, the mark stays spent
-        if (!queued) continue;
-        tell(a.workspaceId, `${title} on @${a.handle}`, `comment:${h.media_id}`);
+          .bind(
+            id,
+            draftKind(h.format, media.length),
+            rule.to,
+            JSON.stringify({
+              title,
+              // scheduleDraft reads the project's bare name; the original's own key is taken, so the name is new
+              folder: PROJECT.test(lastSeg(h.folder ?? "")) ? lastSeg(h.folder ?? "") : undefined,
+              // the suffix is kept whole: the base is cut, so a long name still gets a key of its own
+              name: `${lastSeg(h.name ?? "") || id}`.slice(0, 79 - (rule.to ?? "").length) + `.${rule.to}`,
+              caption: h.caption,
+              media,
+              note: note.join(". "),
+            }),
+            nowS,
+            a.workspaceId,
+          )
+          .run();
+        tell(a.workspaceId, `${title} on @${a.handle}`, "drafts");
         proposed.push(h.item_key);
-        continue;
+      } catch (e) {
+        // the write failed: release the mark so a later run proposes it again
+        await env.DB.prepare("DELETE FROM settings WHERE key = ?1").bind(mark).run();
+        throw e;
       }
-      let media = approval?.media ?? [];
-      const note = [
-        `${rule.metric} reached ${h.best} within ${rule.withinHours} h of ${title} on @${a.handle}: proposed by the account's follow-up rule`,
-      ];
-      // S3 and local stores give a moved file a new id (the cleanup moves it a day after posting): only Drive's refs
-      // survive, so any other ref is left out rather than proposed and broken later
-      if (media.some((m) => m.store !== "drive" && !m.store.startsWith("drive-"))) {
-        media = [];
-        note.push("its media is not in a Drive store and moves to _posted/: upload the files as a new draft");
-      }
-      const id = `d_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
-      await env.DB.prepare(
-        "INSERT INTO drafts (id, kind, account, payload, source, created_by, status, created_at, updated_at, workspace_id) VALUES (?1, ?2, ?3, ?4, 'api', 'follow-up', 'draft', ?5, ?5, ?6)",
-      )
-        .bind(
-          id,
-          draftKind(h.format, media.length),
-          rule.to,
-          JSON.stringify({
-            title,
-            // scheduleDraft reads the project's bare name; the original's own key is taken, so the name is new
-            folder: lastSeg(h.folder ?? "") || undefined,
-            // the suffix is kept whole: the base is cut, so a long name still gets a key of its own
-            name: `${lastSeg(h.name ?? "") || id}`.slice(0, 79 - (rule.to ?? "").length) + `.${rule.to}`,
-            caption: h.caption,
-            media,
-            note: note.join(". "),
-          }),
-          nowS,
-          a.workspaceId,
-        )
-        .run();
-      tell(a.workspaceId, `${title} on @${a.handle}`, "drafts");
-      proposed.push(h.item_key);
     }
   }
 

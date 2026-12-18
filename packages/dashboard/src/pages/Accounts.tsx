@@ -307,9 +307,11 @@ function FollowUpSettings({
               <select
                 className="ds-control ds-control--select"
                 {...p}
-                value={rule.to}
+                value={others.some((b) => b.id === rule.to) ? rule.to : ""}
                 onChange={(e) => set("to", e.target.value)}
               >
+                {/* a chosen account that's no longer eligible shows blank, and Save waits for a pick */}
+                {!others.some((b) => b.id === rule.to) && <option value="" />}
                 {others.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
@@ -330,7 +332,7 @@ function FollowUpSettings({
         <button
           type="button"
           className="ds-btn ds-btn--sm"
-          disabled={repost && !rule.to}
+          disabled={repost && !others.some((b) => b.id === rule.to)}
           onClick={() =>
             save({
               followUp: {
