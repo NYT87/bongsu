@@ -1,8 +1,8 @@
 // The Settings tab: you, notifications, time zone, connections, media stores and the version.
 
 import { startAuthentication } from "@simplewebauthn/browser";
-import { useEffect, useMemo, useState } from "react";
-import { api, type NoteGroup, type NotifyPrefs, notifyPrefs, setNotifyPref } from "./api";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api, type NoteGroup, type NotifyPrefs, notifyPrefs, type SnippetsAnswer, setNotifyPref } from "./api";
 import {
   BRAND,
   badge,
@@ -241,6 +241,122 @@ function ThemeCard({ me }: { me: Me }) {
             <span>{error}</span>
           </p>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** The workspace's reusable texts (core/snippets.ts): add, change and delete; they are copied in where inserted. */
+export function SnippetsCard() {
+  const { data, reload } = useLoad<SnippetsAnswer>("snippets");
+  const [id, setId] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [text, setText] = useState("");
+  const [account, setAccount] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const form = useRef({ id, name, text, account });
+  form.current = { id, name, text, account };
+  if (!data) return null;
+  const clear = () => {
+    setId(null);
+    setName("");
+    setText("");
+    setAccount("");
+  };
+  const save = () => {
+    setBusy(true);
+    const sent = { id, name, text, account };
+    return api("snippets", { ...(id ? { id } : {}), name, text, account: account || null })
+      .then(() => {
+        setErr(null);
+        // edits made while it was saving are newer than what was saved: keep them
+        if (JSON.stringify(sent) === JSON.stringify(form.current)) clear();
+        reload();
+      })
+      .catch((e: Error) => setErr(e.message))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <div className="ds-card">
+      <div className="ds-card__body">
+        <h2>{t("snippets.title")}</h2>
+        <p className="muted small">{t("snippets.note")}</p>
+        {data.snippets.length === 0 ? (
+          <p className="muted small">{t("snippets.none")}</p>
+        ) : (
+          <ul className="small">
+            {data.snippets.map((s) => (
+              <li key={s.id}>
+                <strong>{s.name}</strong> <span className="muted">{s.account ?? t("snippets.allAccounts")}</span>
+                <div className="muted">{s.text.length > 80 ? `${s.text.slice(0, 80)}…` : s.text}</div>
+                <div className="row">
+                  <button
+                    className="ds-btn ds-btn--secondary ds-btn--lg"
+                    onClick={() => {
+                      setId(s.id);
+                      setName(s.name);
+                      setText(s.text);
+                      setAccount(s.account ?? "");
+                    }}
+                  >
+                    {t("snippets.edit")}
+                  </button>
+                  <ConfirmButton
+                    label={t("snippets.delete")}
+                    confirm={t("snippets.deleteConfirm")}
+                    detail={t("snippets.deleteDetail")}
+                    onConfirm={() =>
+                      api(`snippets/${s.id}`, undefined, "DELETE")
+                        .then(() => {
+                          setErr(null);
+                          if (id === s.id) clear();
+                          reload();
+                        })
+                        .catch((e: Error) => setErr(e.message))
+                    }
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <label>
+          {t("snippets.name")}
+          <input className="ds-control" value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label>
+          {t("snippets.account")}
+          <select
+            className="ds-control ds-control--select"
+            value={account}
+            onChange={(e) => setAccount(e.target.value)}
+          >
+            <option value="">{t("snippets.allAccounts")}</option>
+            {data.accounts.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {t("snippets.text")}
+          <textarea
+            className="ds-control ds-control--area"
+            rows={3}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </label>
+        {err && (
+          <p className="ds-alert small ds-alert--danger" role="alert">
+            <span>{err}</span>
+          </p>
+        )}
+        <button className="ds-btn ds-btn--primary ds-btn--lg" disabled={busy} onClick={save}>
+          {t("snippets.save")}
+        </button>
       </div>
     </div>
   );
@@ -609,6 +725,7 @@ export function SettingsPage({ me, onSignOut }: { me: Me; onSignOut: () => void 
         </div>
       </div>
       {me.connects && <ConnectCard />}
+      <SnippetsCard />
       <TimeZoneCard me={me} />
       <ThemeCard me={me} />
       <MediaStoresCard />

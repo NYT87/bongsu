@@ -51,6 +51,7 @@ import {
 } from "@bongsu/core/platforms/types";
 import { youtubeAnalytics } from "@bongsu/core/providers/youtube";
 import { moveRelease, releaseStatus } from "@bongsu/core/release";
+import { listSnippets } from "@bongsu/core/snippets";
 import { jsonList } from "@bongsu/core/sql";
 import { channelUploads, findUploads } from "@bongsu/core/uploads";
 import { callerZone, memberName, memberNames, workspaceSettings } from "@bongsu/core/workspaces";
@@ -190,6 +191,10 @@ interface QueueItem {
 }
 
 export const FILTER = /^[A-Za-z0-9_.-]{1,80}$/;
+
+export async function listSnippetsOp(c: OpCtx, a: { account?: string }) {
+  return { snippets: await listSnippets(c.env.DB, c.caller.workspaceId, a.account) };
+}
 
 export async function listAccountsOp(c: OpCtx) {
   const all = await listAccounts(c.env.DB, { workspaceId: c.caller.workspaceId });

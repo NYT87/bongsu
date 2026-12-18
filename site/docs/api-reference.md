@@ -83,6 +83,7 @@ checkout instead.
 | `list_jobs` | read | `GET /v1/jobs?days=` |
 | `list_notifications` | read | `GET /v1/notifications?limit=` |
 | `list_drafts` | read | `GET /v1/drafts?status=` |
+| `list_snippets` | read | `GET /v1/snippets?account=` |
 | `create_draft` | draft | `POST /v1/drafts` |
 | `start_upload` | draft | `POST /v1/uploads` |
 | `withdraw_draft` | draft | `POST /v1/drafts/<id>/withdraw` |

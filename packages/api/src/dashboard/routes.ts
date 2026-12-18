@@ -1503,6 +1503,7 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
       if (left?.n)
         throw new AdminError(409, `it still has ${left.n} item(s) or draft(s) to publish: remove or move them first`);
       await c.env.DB.prepare("DELETE FROM accounts WHERE id = ?1 AND workspace_id = ?2").bind(id, ws(c)).run();
+      await c.env.DB.prepare("DELETE FROM snippets WHERE account = ?1 AND workspace_id = ?2").bind(id, ws(c)).run();
       const conn =
         acc.connection && !(await connectionAccounts(c.env.DB, acc.connection.id)) ? acc.connection.id : null;
       const gone = conn ? await removeConnection(c.env, fetcher, conn, ws(c)) : null;

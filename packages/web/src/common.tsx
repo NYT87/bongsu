@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { api, HttpError, type QueueItem, type YouTubeSettings, type YouTubeTexts } from "./api";
+import { api, HttpError, type QueueItem, type Snippet, type YouTubeSettings, type YouTubeTexts } from "./api";
 import { guideUrl } from "./guides";
 import { dateLocale, t } from "./i18n";
 
@@ -186,8 +186,10 @@ export function useLoad<T>(path: string | null, deps: unknown[] = []) {
       setData(hit.data);
       setAt(hit.at || null);
     }
+    const scope = CACHE_SCOPE;
     api<T>(path)
       .then((d) => {
+        if (scope !== CACHE_SCOPE) return; // a workspace switch while it was loading: not this workspace's answer
         setData(d);
         cachePut(path, d);
         setAt(Date.now());
@@ -754,5 +756,42 @@ export function ConfirmButton({
         </button>
       </div>
     </div>
+  );
+}
+
+/** Marks a field as touched: a prefilled field that was never focused reports a cursor at 0, which is no choice. */
+export const markUsed = (e: { currentTarget: HTMLElement }) => {
+  e.currentTarget.dataset.used = "1";
+};
+
+/** `text` put into `value` where the field's cursor (or selection) is, at the end without a field or before the field
+ *  was used. A field keeps its selection when it loses focus, so it is still there when the picker is used. */
+export const insertAt = (value: string, el: HTMLTextAreaElement | HTMLInputElement | null, text: string) => {
+  const used = el?.dataset.used ? el : null;
+  const s = used?.selectionStart ?? value.length;
+  const e = used?.selectionEnd ?? s;
+  return value.slice(0, s) + text + value.slice(e);
+};
+
+/** Picks a snippet to insert into the field above it; resets after each pick. Nothing when there are none. */
+export function SnippetPicker({ snippets, onPick }: { snippets: Snippet[]; onPick: (text: string) => void }) {
+  if (!snippets.length) return null;
+  return (
+    <select
+      className="ds-control ds-control--select"
+      aria-label={t("snippets.insert")}
+      value=""
+      onChange={(e) => {
+        const s = snippets.find((x) => x.id === e.target.value);
+        if (s) onPick(s.text);
+      }}
+    >
+      <option value="">{t("snippets.insert")}</option>
+      {snippets.map((s) => (
+        <option key={s.id} value={s.id}>
+          {s.name}
+        </option>
+      ))}
+    </select>
   );
 }

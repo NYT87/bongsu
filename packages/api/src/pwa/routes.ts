@@ -27,6 +27,7 @@ import { connectSpecs } from "@bongsu/core/providers/index";
 import { isPushEndpoint, sendPush } from "@bongsu/core/push";
 import { moveRelease, releaseStatus } from "@bongsu/core/release";
 import { isRole, mayConnect } from "@bongsu/core/roles";
+import { deleteSnippet, listSnippets, saveSnippet, snippetProblem } from "@bongsu/core/snippets";
 import { mayBeLive } from "@bongsu/core/tick";
 import { uploadProgress } from "@bongsu/core/upload-progress";
 import {
@@ -1199,6 +1200,34 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     if (typeof b.enabled !== "boolean") return c.json({ error: "enabled is true or false" }, 400);
     await setPref(c.env.DB, who.workspaceId, who.userId, who.role, b.grp, b.enabled, nowS());
     return c.json({ groups: await effectivePrefs(c.env.DB, who.workspaceId, who.userId, who.role) });
+  });
+
+  // Reusable texts (core/snippets.ts): copied into a text on the client, so nothing here touches an approval.
+  const snippetsBody = async (c: C) => ({
+    snippets: await listSnippets(c.env.DB, me(c).workspaceId),
+    accounts: (await listAccounts(c.env.DB, { workspaceId: me(c).workspaceId, all: true })).map((a) => a.id),
+  });
+  app.get(`${P}/snippets`, async (c) => c.json(await snippetsBody(c)));
+  app.post(`${P}/snippets`, async (c) => {
+    const b = await body(c);
+    const problem = snippetProblem(b);
+    if (problem) return c.json({ error: problem }, 400);
+    const workspaceId = me(c).workspaceId;
+    const acc = b.account == null ? null : await findAccount(c.env.DB, b.account as string, workspaceId);
+    if (b.account != null && !acc) return c.json({ error: "no such account" }, 400);
+    const id = await saveSnippet(
+      c.env.DB,
+      workspaceId,
+      { id: b.id as string | undefined, name: b.name as string, text: b.text as string, account: acc?.id ?? null },
+      nowS(),
+    );
+    if (!id) return c.json({ error: "no such snippet" }, 404);
+    return c.json(await snippetsBody(c));
+  });
+  app.delete(`${P}/snippets/:id`, async (c) => {
+    if (!(await deleteSnippet(c.env.DB, me(c).workspaceId, c.req.param("id"))))
+      return c.json({ error: "no such snippet" }, 404);
+    return c.json(await snippetsBody(c));
   });
 
   return app;
