@@ -6,10 +6,11 @@ import { adminRoutes } from "@bongsu/api/dashboard/routes";
 import { resolveItem } from "@bongsu/api/pwa/approve";
 import { appRoutes } from "@bongsu/api/pwa/routes";
 import { createSession, markVerified, setSessionWorkspace } from "@bongsu/api/pwa/session";
-import { upsertConnection } from "@bongsu/core/accounts";
+import { setAccountSettings, upsertConnection } from "@bongsu/core/accounts";
 import { encryptSecret } from "@bongsu/core/crypto";
 import { addApproval } from "@bongsu/core/data";
 import type { Env } from "@bongsu/core/env";
+import { proposeFollowUps } from "@bongsu/core/follow-ups";
 import { sha256Hex } from "@bongsu/core/formats/approved";
 import { iconByHash, removeIcon, setIcon } from "@bongsu/core/icon";
 import { notifier } from "@bongsu/core/notify";
@@ -76,6 +77,59 @@ beforeEach(async () => {
 });
 afterEach(() => {
   globalThis.fetch = origFetch;
+});
+
+describe("follow-up drafts across workspaces", () => {
+  it("the same key over the threshold only in B drafts in B only, and tells B only", async () => {
+    const e = await testEnv(env); // first: it resets the accounts' settings
+    await upsertAccount(
+      env.DB,
+      {
+        id: "b_two",
+        workspaceId: "b",
+        platform: "instagram",
+        handle: "b_two",
+        externalId: "17841400000000098",
+        connectionId: "c_b",
+      },
+      0,
+    );
+    await env.DB.batch(
+      ["DELETE FROM post_metrics", "DELETE FROM drafts", "DELETE FROM settings WHERE key LIKE 'followup:%'"].map((q) =>
+        env.DB.prepare(q),
+      ),
+    );
+    const rule = { metric: "views", threshold: 100, withinHours: 24, action: "repost", since: 0 };
+    await setAccountSettings(env.DB, "demo_travel", { followUp: { ...rule, to: "demo_running" } }, 0);
+    await setAccountSettings(env.DB, "b_shop", { followUp: { ...rule, to: "b_two" } }, 0);
+    const now = Math.floor(Date.now() / 1000);
+    for (const [ws, account, views] of [
+      ["default", "demo_travel", 5],
+      ["b", "b_shop", 500],
+    ] as const) {
+      await env.DB.prepare(
+        "INSERT INTO posted (item_key, account, media_id, source, published_at, workspace_id) VALUES ('reel:x/y', ?1, 'm', 'scheduler', ?2, ?3)",
+      )
+        .bind(account, now - 3600, ws)
+        .run();
+      await env.DB.prepare(
+        "INSERT INTO post_metrics (item_key, account, platform, media_id, taken_at, views, workspace_id) VALUES ('reel:x/y', ?1, 'instagram', 'm', ?2, ?3, ?4)",
+      )
+        .bind(account, now - 1800, views, ws)
+        .run();
+    }
+    await proposeFollowUps(e, { fetch: w.fetch, now: new Date() });
+    const d = await env.DB.prepare("SELECT workspace_id, account FROM drafts").all();
+    expect(d.results).toEqual([{ workspace_id: "b", account: "b_two" }]);
+    const marks = await env.DB.prepare("SELECT key FROM settings WHERE key LIKE 'followup:%'").all();
+    expect(marks.results).toEqual([{ key: "followup:b:reel:x/y" }]);
+    // later tests count B's accounts and samples
+    await env.DB.batch(
+      ["DELETE FROM accounts WHERE id = 'b_two'", "DELETE FROM post_metrics", "DELETE FROM posted"].map((q) =>
+        env.DB.prepare(q),
+      ),
+    );
+  });
 });
 
 describe("an agent key in workspace B", () => {
@@ -1005,6 +1059,9 @@ describe("the owner's apps follow the signed-in user's workspace (Phase 4b)", ()
       (await send("bea", "dashboard", "/admin-api/accounts/demo_travel", { youtube: { category: "10" } })).status,
     ).toBe(404);
     expect((await send("bea", "dashboard", "/admin-api/invites/inviteA000000000/revoke")).status).toBe(404);
+    // a follow-up rule can't name another workspace's account to repost to
+    const cross = { metric: "views", threshold: 5, withinHours: 24, action: "repost", to: "demo_travel" };
+    expect((await send("bea", "dashboard", "/admin-api/accounts/b_shop", { followUp: cross })).status).toBe(400);
     expect(await role("default", "dan")).toBe("editor");
     expect(
       await env.DB.prepare("SELECT revoked_at FROM invites WHERE token_hash = 'inviteA000000000hash'").first(

@@ -703,6 +703,8 @@ of the project (2.6).
 - [x] Stats for agents: `get_metrics`, `get_account_metrics` and `list_performance` as MCP tools and `/v1` routes
       (`read` scope), so an agent pulls the series and does the performance analysis itself (#140). (Done 2026-11-02,
       #140.)
+- [x] Follow-up drafts when a post performs well: a per-account rule (metric, threshold, hours; repost or YouTube
+      comment) proposes a draft from the stored samples, once per post (#248).
 
 ### Phase 10: Pre-release review and publishing (1 session)
 
