@@ -14,6 +14,7 @@ import {
   ICON,
   insertAt,
   MeCtx,
+  markUsed,
   nice,
   SetupNote,
   SnippetPicker,
@@ -102,6 +103,7 @@ export function TextsForm({
               {yt ? t("yt.description") : t("item.caption")}
               <textarea
                 ref={capRef}
+                onFocus={markUsed}
                 className="ds-control ds-control--area"
                 rows={6}
                 value={texts.caption}
@@ -117,6 +119,7 @@ export function TextsForm({
               {t("item.selfComment")} <span className="muted small">{t("texts.commentHint")}</span>
               <textarea
                 ref={comRef}
+                onFocus={markUsed}
                 className="ds-control ds-control--area"
                 rows={2}
                 value={texts.comment}
