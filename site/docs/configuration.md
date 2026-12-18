@@ -64,7 +64,7 @@ draft. It lives in `accounts.settings.followUp`, e.g.
 `{"metric": "views", "threshold": 10000, "withinHours": 48, "action": "repost", "to": "demo_running"}`. It reads only
 the samples Bongsu already took, so it costs no extra calls, and it counts only posts published after the rule was
 saved. A rule fires once per post, even if the draft is refused or the rule edited. The action is `repost` (a draft
-for another account of the workspace, with the post's caption and its approved files) or `comment` (YouTube only: a
+for another account of the workspace, with the post's caption and its approved files) or `comment` (YouTube only, for videos Bongsu published: a
 Shorts comment with the rule's `text` joins the queue). It only drafts: you schedule and approve it as always. After
 the media move, an S3 or local store has renamed the files, so a late repost comes without them: add them again.
 
