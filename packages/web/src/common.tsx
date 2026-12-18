@@ -761,11 +761,17 @@ export function ConfirmButton({
   );
 }
 
-/** `text` put into `value` where the field's cursor (or selection) is, at the end without a field. A field keeps its
- *  selection when it loses focus, so it is still there when the picker is used. */
+/** Marks a field as touched: a prefilled field that was never focused reports a cursor at 0, which is no choice. */
+export const markUsed = (e: { currentTarget: HTMLElement }) => {
+  e.currentTarget.dataset.used = "1";
+};
+
+/** `text` put into `value` where the field's cursor (or selection) is, at the end without a field or before the field
+ *  was used. A field keeps its selection when it loses focus, so it is still there when the picker is used. */
 export const insertAt = (value: string, el: HTMLTextAreaElement | HTMLInputElement | null, text: string) => {
-  const s = el?.selectionStart ?? value.length;
-  const e = el?.selectionEnd ?? s;
+  const used = el?.dataset.used ? el : null;
+  const s = used?.selectionStart ?? value.length;
+  const e = used?.selectionEnd ?? s;
   return value.slice(0, s) + text + value.slice(e);
 };
 

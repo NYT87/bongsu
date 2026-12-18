@@ -4,7 +4,7 @@ import { LANG, tagsLength } from "@bongsu/core/formats/youtube-texts";
 import { isSubtitle, SUBTITLE, THUMBNAIL } from "@bongsu/core/platforms/youtube";
 import { useRef, useState } from "react";
 import type { Item, Snippet, YouTubeSettings, YouTubeTexts } from "./api";
-import { insertAt, Segmented, SnippetPicker, Switch } from "./common";
+import { insertAt, markUsed, Segmented, SnippetPicker, Switch } from "./common";
 import { dateLocale, t } from "./i18n";
 import { YT_DESCRIPTION_MAX, YT_TAGS_MAX, YT_TITLE_MAX } from "./youtube-form";
 import { isYtCategory, YT_CATEGORIES } from "./yt-categories";
@@ -77,6 +77,7 @@ export function YtTitle({
         {t("yt.title")} <span className="muted small">{t("yt.titleHint")}</span>
         <input
           ref={field}
+          onFocus={markUsed}
           className="ds-control"
           value={value.texts.title}
           onChange={(e) => onChange({ ...value, texts: { ...value.texts, title: e.target.value } })}

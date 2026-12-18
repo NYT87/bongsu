@@ -97,6 +97,7 @@ describe("inserting a snippet into the texts", () => {
       "Sign-off",
     ]);
     const caption = screen.getByLabelText(/Caption/) as HTMLTextAreaElement;
+    fireEvent.focus(caption);
     caption.setSelectionRange(7, 7);
     fireEvent.change(picker, { target: { value: "sn_1" } });
     expect(caption.value).toBe("Lisbon  Thanks for watching!turbines!");
@@ -127,7 +128,7 @@ describe("inserting a snippet into the texts", () => {
     });
     const pickers = await screen.findAllByLabelText("Insert snippet…");
     const title = screen.getByLabelText(/^Title/) as HTMLInputElement;
-    title.setSelectionRange(5, 5);
+    title.setSelectionRange(0, 0);
     fireEvent.change(pickers[0], { target: { value: "sn_1" } });
     expect(title.value).toBe("Hello Thanks for watching!");
   });

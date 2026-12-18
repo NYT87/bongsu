@@ -246,8 +246,6 @@ function ThemeCard({ me }: { me: Me }) {
   );
 }
 
-/** The zone the app shows and takes times in: the user's own or the workspace's. Plans are stored in UTC, so changing
- *  it moves nothing; the app reloads to show every time in the new zone. */
 /** The workspace's reusable texts (core/snippets.ts): add, change and delete; they are copied in where inserted. */
 export function SnippetsCard() {
   const { data, reload } = useLoad<SnippetsAnswer>("snippets");
@@ -356,6 +354,8 @@ export function SnippetsCard() {
   );
 }
 
+/** The zone the app shows and takes times in: the user's own or the workspace's. Plans are stored in UTC, so changing
+ *  it moves nothing; the app reloads to show every time in the new zone. */
 function TimeZoneCard({ me }: { me: Me }) {
   const zones = useMemo((): string[] => {
     try {
