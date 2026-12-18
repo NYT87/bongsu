@@ -5,7 +5,7 @@
 import { type Account, listAccounts } from "./accounts";
 import { noteFetch, type StepDeps } from "./budget";
 import { METRICS_STOP_S } from "./constants";
-import { approvalRef, latestApprovalsFor } from "./data";
+import { approvalRef, lastSeg, latestApprovalsFor } from "./data";
 import type { Env } from "./env";
 import { settingsLike } from "./metrics";
 import { notifier } from "./notify";
@@ -79,6 +79,10 @@ export async function proposeFollowUps(env: Env, deps: StepDeps): Promise<{ prop
   });
   const proposed: string[] = [];
   if (!ruled.length) return { proposed };
+  // the query ignores posts older than this, so a pruned mark can't fire again
+  await env.DB.prepare("DELETE FROM settings WHERE key LIKE ?1 AND updated_at < ?2")
+    .bind(`${FOLLOW_UP_MARK}%`, nowS - METRICS_STOP_S)
+    .run();
   const marks = await settingsLike(env, FOLLOW_UP_MARK);
   /** What each workspace's notification says: the lines and its target. */
   const told = new Map<string, { lines: string[]; target: string }>();
@@ -120,11 +124,13 @@ export async function proposeFollowUps(env: Env, deps: StepDeps): Promise<{ prop
       if (!claimed) continue;
       const title = h.title ?? h.item_key;
       if (rule.action === "comment") {
-        await env.DB.prepare(
-          "INSERT INTO shorts_comments (video_id, channel, file, label, sort, text, created_at, workspace_id) VALUES (?1, ?2, '', ?3, (SELECT COALESCE(MAX(sort), 0) + 1 FROM shorts_comments WHERE workspace_id = ?5), ?4, ?6, ?5) ON CONFLICT (workspace_id, video_id) DO NOTHING",
+        const queued = await env.DB.prepare(
+          "INSERT INTO shorts_comments (video_id, channel, file, label, sort, text, created_at, workspace_id) VALUES (?1, ?2, '', ?3, (SELECT COALESCE(MAX(sort), 0) + 1 FROM shorts_comments WHERE workspace_id = ?5), ?4, ?6, ?5) ON CONFLICT (workspace_id, video_id) DO NOTHING RETURNING video_id",
         )
           .bind(h.media_id, a.id, title, rule.text, a.workspaceId, nowS)
-          .run();
+          .first();
+        // already listed (waiting or commented): nothing new to propose, the mark stays spent
+        if (!queued) continue;
         tell(a.workspaceId, `${title} on @${a.handle}`, `comment:${h.media_id}`);
         proposed.push(h.item_key);
         continue;
@@ -156,8 +162,9 @@ export async function proposeFollowUps(env: Env, deps: StepDeps): Promise<{ prop
           rule.to,
           JSON.stringify({
             title,
-            folder: h.folder,
-            name: h.name,
+            // scheduleDraft reads the project's bare name; the original's own key is taken, so the name is new
+            folder: lastSeg(h.folder ?? ""),
+            name: `${lastSeg(h.name ?? "")}.${rule.to}`.slice(0, 80),
             caption: h.caption,
             media,
             note: note.join(". "),

@@ -1,6 +1,7 @@
 // Follow-up drafts (#248): an account's rule proposes a draft from the stored samples, once per post, and never
 // approves, schedules or publishes anything itself.
 import { env } from "cloudflare:workers";
+import { scheduleDraft } from "@bongsu/api/pwa/schedule";
 import { setAccountSettings } from "@bongsu/core/accounts";
 import { addApproval } from "@bongsu/core/data";
 import { proposeFollowUps } from "@bongsu/core/follow-ups";
@@ -56,7 +57,7 @@ async function post(
     .bind(key, account, o.mediaId ?? "m-1", published, ws)
     .run();
   await env.DB.prepare(
-    "INSERT INTO plan_items (item_key, format, account, folder, name, caption, due_at, options, hold, sort, created_at, updated_at, workspace_id, title) VALUES (?1, 'video', ?2, 'A', 'a', 'the caption', ?3, '{}', 0, 1, 0, 0, ?4, 'A/a')",
+    "INSERT INTO plan_items (item_key, format, account, folder, name, caption, due_at, options, hold, sort, created_at, updated_at, workspace_id, title) VALUES (?1, 'video', ?2, 'inbox/A', 'a', 'the caption', ?3, '{}', 0, 1, 0, 0, ?4, 'inbox/A/a')",
   )
     .bind(key, account, published, ws)
     .run();
@@ -163,6 +164,53 @@ describe("follow-up drafts", () => {
     expect(c).toEqual({ video_id: "abcdefghijk", channel: "main", text: "Thanks for watching!" });
     expect(await count("approvals")).toBe(0);
     expect(await count("shorts_commented")).toBe(0);
+  });
+
+  it("proposes no comment for a video already in the Shorts list", async () => {
+    await setRule(rule({ action: "comment", to: undefined, text: "Thanks for watching!" }), "main");
+    await env.DB.prepare(
+      "INSERT INTO posted (item_key, account, media_id, source, published_at) VALUES ('reel:A/v', 'main', 'abcdefghijk', 'scheduler', ?1)",
+    )
+      .bind(s(0))
+      .run();
+    await env.DB.prepare(
+      "INSERT INTO post_metrics (item_key, account, platform, media_id, taken_at, views) VALUES ('reel:A/v', 'main', 'youtube', 'abcdefghijk', ?1, 20000)",
+    )
+      .bind(s(10))
+      .run();
+    await env.DB.prepare(
+      "INSERT INTO shorts_comments (video_id, channel, file, label, sort, text, created_at) VALUES ('abcdefghijk', 'main', '', 'x', 1, 'old', 0)",
+    ).run();
+    expect((await run()).proposed).toEqual([]);
+    expect(w.notifications).toHaveLength(0);
+    expect((await env.DB.prepare("SELECT text FROM shorts_comments").first())?.text).toBe("old");
+  });
+
+  it("a proposed repost can be scheduled for the target account, and waits for approval", async () => {
+    await setRule(rule());
+    await post("reel:A/a", s(0), [{ at: s(20), views: 12000 }]);
+    const vid = w.drivePut("UPLOADS/inbox/A/a.mp4", { md5: "x", mimeType: "video/mp4" });
+    await env.DB.prepare("UPDATE approvals SET media = ?1")
+      .bind(JSON.stringify([{ store: "drive", id: vid, checksum: "c" }]))
+      .run();
+    await run();
+    const [d] = await drafts();
+    const r = await scheduleDraft(
+      e,
+      w.fetch,
+      d.id,
+      { date: "2026-11-30", time: "10:00", caption: "the caption" },
+      Math.floor(NOW.getTime() / 1000),
+      "UTC",
+      "default",
+      "owner@test",
+    );
+    expect(r.keys).toHaveLength(1);
+    expect(r.key).not.toBe("reel:A/a");
+    const item = await env.DB.prepare("SELECT account FROM plan_items WHERE item_key = ?1").bind(r.key).first();
+    expect(item?.account).toBe("demo_running");
+    const ap = await env.DB.prepare("SELECT COUNT(*) AS n FROM approvals WHERE item_key = ?1").bind(r.key).first();
+    expect(ap?.n).toBe(0);
   });
 
   it("leaves the media out when an S3 store moved it", async () => {
