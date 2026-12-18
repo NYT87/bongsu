@@ -2,9 +2,9 @@
 
 import { LANG, tagsLength } from "@bongsu/core/formats/youtube-texts";
 import { isSubtitle, SUBTITLE, THUMBNAIL } from "@bongsu/core/platforms/youtube";
-import { useState } from "react";
-import type { Item, YouTubeSettings, YouTubeTexts } from "./api";
-import { Segmented, Switch } from "./common";
+import { useRef, useState } from "react";
+import type { Item, Snippet, YouTubeSettings, YouTubeTexts } from "./api";
+import { insertAt, Segmented, SnippetPicker, Switch } from "./common";
 import { dateLocale, t } from "./i18n";
 import { YT_DESCRIPTION_MAX, YT_TAGS_MAX, YT_TITLE_MAX } from "./youtube-form";
 import { isYtCategory, YT_CATEGORIES } from "./yt-categories";
@@ -61,17 +61,33 @@ export const Counter = ({ n, max }: { n: number; max: number }) => (
   </span>
 );
 
-export function YtTitle({ value, onChange }: { value: YtState; onChange: (v: YtState) => void }) {
+export function YtTitle({
+  value,
+  onChange,
+  snippets = [],
+}: {
+  value: YtState;
+  onChange: (v: YtState) => void;
+  snippets?: Snippet[];
+}) {
+  const field = useRef<HTMLInputElement>(null);
   return (
     <>
       <label>
         {t("yt.title")} <span className="muted small">{t("yt.titleHint")}</span>
         <input
+          ref={field}
           className="ds-control"
           value={value.texts.title}
           onChange={(e) => onChange({ ...value, texts: { ...value.texts, title: e.target.value } })}
         />
       </label>
+      <SnippetPicker
+        snippets={snippets}
+        onPick={(x) =>
+          onChange({ ...value, texts: { ...value.texts, title: insertAt(value.texts.title, field.current, x) } })
+        }
+      />
       <Counter n={value.texts.title.length} max={YT_TITLE_MAX} />
     </>
   );

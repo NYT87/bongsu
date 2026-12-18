@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { api, HttpError, type QueueItem, type YouTubeSettings, type YouTubeTexts } from "./api";
+import { api, HttpError, type QueueItem, type Snippet, type YouTubeSettings, type YouTubeTexts } from "./api";
 import { guideUrl } from "./guides";
 import { dateLocale, t } from "./i18n";
 
@@ -754,5 +754,36 @@ export function ConfirmButton({
         </button>
       </div>
     </div>
+  );
+}
+
+/** `text` put into `value` where the field's cursor (or selection) is, at the end without a field. A field keeps its
+ *  selection when it loses focus, so it is still there when the picker is used. */
+export const insertAt = (value: string, el: HTMLTextAreaElement | HTMLInputElement | null, text: string) => {
+  const s = el?.selectionStart ?? value.length;
+  const e = el?.selectionEnd ?? s;
+  return value.slice(0, s) + text + value.slice(e);
+};
+
+/** Picks a snippet to insert into the field above it; resets after each pick. Nothing when there are none. */
+export function SnippetPicker({ snippets, onPick }: { snippets: Snippet[]; onPick: (text: string) => void }) {
+  if (!snippets.length) return null;
+  return (
+    <select
+      className="ds-control ds-control--select"
+      aria-label={t("snippets.insert")}
+      value=""
+      onChange={(e) => {
+        const s = snippets.find((x) => x.id === e.target.value);
+        if (s) onPick(s.text);
+      }}
+    >
+      <option value="">{t("snippets.insert")}</option>
+      {snippets.map((s) => (
+        <option key={s.id} value={s.id}>
+          {s.name}
+        </option>
+      ))}
+    </select>
   );
 }

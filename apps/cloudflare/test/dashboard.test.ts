@@ -598,10 +598,20 @@ describe("signed in", () => {
     // a disabled account sharing the connection keeps it
     await env.DB.prepare("UPDATE accounts SET connection_id = 'c_demo_running' WHERE id = 'demo_cycling'").run();
     const connection = () => env.DB.prepare("SELECT 1 FROM connections WHERE id = 'c_demo_running'").first();
+    await env.DB.batch(
+      [
+        "INSERT INTO snippets (id, workspace_id, account, name, body, created_at, updated_at) VALUES ('sn_run', 'default', 'demo_running', 'Run', 'x', 0, 0)",
+        "INSERT INTO snippets (id, workspace_id, account, name, body, created_at, updated_at) VALUES ('sn_all', 'default', NULL, 'All', 'x', 0, 0)",
+      ].map((q) => env.DB.prepare(q)),
+    );
     expect((await call("/admin-api/accounts/demo_running/remove", {})).json).toMatchObject({
       removed: true,
       connectionRemoved: false,
     });
+    // its own snippets went with it; a workspace-wide one stays
+    const left2 = await env.DB.prepare("SELECT id FROM snippets WHERE id IN ('sn_run', 'sn_all')").all();
+    expect(left2.results).toEqual([{ id: "sn_all" }]);
+    await env.DB.prepare("DELETE FROM snippets").run();
     expect(await connection()).not.toBeNull();
     // the one demo_cycling left reaches no account: the only kind Connections removes
     expect((await call("/admin-api/connections/c_demo_running/remove", {})).status).toBe(400);
