@@ -24,4 +24,4 @@ touches:
 A repeat rule (table `repeats`) makes each copy as a plain draft 3 days ahead (upkeep step `repeats`, database only), never a plan item, so it needs scheduling and a passkey approval like any draft. The first copy is due beyond the lead window so re-saving a rule never remakes a copy. `plan_items.repeat_of` marks a scheduled copy; `cleanMedia` skips the source and its copies while the rule is active.
 
 ## Watch out
-S3 and local stores give a moved file a new id, so moving the source's files to `_posted/` would break every later copy: the cleanup hold is load-bearing. `drafts.source` has a CHECK (api/pwa/drive/pc), so copies use 'pwa'.
+S3 gives a moved file a new id, so moving the source's files to `_posted/` would break every later copy: the cleanup hold is load-bearing. `drafts.source` has a CHECK (api/pwa/drive/pc), so copies use 'pwa'.
