@@ -109,6 +109,7 @@ export function apiRoutes(fetcher: typeof fetch) {
   rest("get", "/v1/notifications", "list_notifications", async (c) => ({ limit: num(q(c, "limit")) }));
   rest("get", "/v1/drafts", "list_drafts", async (c) => ({ status: q(c, "status") }));
   rest("post", "/v1/drafts", "create_draft", body);
+  rest("post", "/v1/uploads", "start_upload", body);
   rest("post", "/v1/drafts/:id/withdraw", "withdraw_draft", async (c) => ({ id: c.req.param("id") ?? "" }));
   rest("post", "/v1/youtube/reschedule", "youtube_reschedule", body);
   rest("post", "/v1/metrics", "ingest_metrics", body);

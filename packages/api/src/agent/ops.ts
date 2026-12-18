@@ -55,6 +55,7 @@ import { jsonList } from "@bongsu/core/sql";
 import { channelUploads, findUploads } from "@bongsu/core/uploads";
 import { callerZone, memberName, memberNames, workspaceSettings } from "@bongsu/core/workspaces";
 import { bongsuVideos } from "@bongsu/core/youtube-videos";
+import { startUpload, UploadError } from "../pwa/uploads";
 import type { Caller } from "./auth";
 
 export class ApiError extends Error {
@@ -748,6 +749,18 @@ export async function createDraft(c: OpCtx, body: Record<string, unknown>) {
     .run();
   await audit(c, "draft_create", id, { kind, account });
   return { id, status: "draft", note: "A draft is a proposal: the owner reviews and approves it; a key can't." };
+}
+
+/** start_upload: where to send one file's bytes, straight to the workspace's default media store, as the app's uploads
+ *  do: into its folder's _uploads, whatever else the caller asks. The file's id then goes in create_draft's media. */
+export async function startAgentUpload(c: OpCtx, body: Record<string, unknown>) {
+  try {
+    const { name, size, mimeType } = body;
+    return await startUpload(c.env, c.fetch, { name, size, mimeType }, c.caller.workspaceId);
+  } catch (e) {
+    if (e instanceof UploadError) throw new ApiError(e.status, e.message);
+    throw e;
+  }
 }
 
 export async function withdrawDraft(c: OpCtx, id: string) {

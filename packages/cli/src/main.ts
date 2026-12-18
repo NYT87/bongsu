@@ -11,6 +11,7 @@ import { schema } from "./commands/schema";
 import { stats } from "./commands/stats";
 import { status } from "./commands/status";
 import { texts } from "./commands/texts";
+import { upload } from "./commands/upload";
 import type { Command, Ctx } from "./ctx";
 
 const commands: Command[] = [
@@ -22,6 +23,7 @@ const commands: Command[] = [
   approve,
   stats,
   ingest,
+  upload,
   exportPlan,
   mcp,
   schema,

@@ -53,7 +53,7 @@ BONGSU_URL=https://bongsu.example.com BONGSU_TOKEN=bongsu_cli_… bongsu export 
 ## Commands
 
 Global options go before or after the command: `--workspace <name>`, `--json` (print the API's answer as JSON; for
-`queue`, `status`, `texts`, `approve`, `stats` and `ingest`), `--help`, `--version`. Exit codes: 0 done; 2 an unknown command or
+`queue`, `status`, `texts`, `approve`, `stats`, `ingest` and `upload`), `--help`, `--version`. Exit codes: 0 done; 2 an unknown command or
 option; 1 a command the CLI refuses or that fails (the reason is on stderr).
 
 | Command | What it does |
@@ -67,6 +67,7 @@ option; 1 a command the CLI refuses or that fails (the reason is on stderr).
 | `approve <key> [--yes]` | Shows what you are approving, then approves |
 | `stats <key> \| --account id [--daily] [--from d] [--to d]` | A post's metrics series, or an account's followers and views per day |
 | `ingest <file.json \| ->` | Uploads metrics samples collected elsewhere (needs the `metrics` scope) |
+| `upload <file>...` | Sends images, videos and subtitle files to the workspace's media store for a draft and prints their ids |
 | `export [--format json\|csv] [--texts]` | Every plan item, to stdout |
 | `mcp` | A stdio bridge to `/mcp` for MCP clients without HTTP |
 | `schema --dialect sqlite\|postgres` | The DDL for a fresh database |
@@ -130,6 +131,18 @@ bongsu ingest samples.json
 `stats` prints the series as a table (times in UTC); `--json` prints the API's answer. `ingest` sends a file shaped
 like [`ingest_metrics`](api-reference.md#stats) takes and says how many samples were added and how many were already
 there; a CLI token of an admin, an editor or a creator has the `metrics` scope.
+
+### upload
+
+```sh
+bongsu upload tram.mp4 en.srt
+bongsu --json upload cover.jpg
+```
+
+Sends each file to your workspace's default media store, into `<folder>/_uploads/`: straight to Google Drive (in
+pieces of 8 MiB) or S3, not through Bongsu. It prints each file's id: put them in a draft's `media`
+([`create_draft`](api-reference.md#uploading-media)). Images, videos and subtitle files (`<lang>.srt` or `.vtt`), up to
+1 GB each. A file no draft uses is moved to `_unused/` after 7 days. Needs the `draft` scope.
 
 ### export
 

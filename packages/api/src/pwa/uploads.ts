@@ -4,15 +4,15 @@
 
 import { instagramAccounts } from "@bongsu/core/accounts";
 import type { Env } from "@bongsu/core/env";
-import { mediaPath } from "@bongsu/core/media/folders";
+import { uploadsPath } from "@bongsu/core/media/folders";
 import { type MediaStores, mediaStores } from "@bongsu/core/media/index";
 import { assertOwns, MediaError } from "@bongsu/core/media/owns";
 import { isMedia, isVideo } from "@bongsu/core/media/store";
 import { isSubtitle, SUBTITLE_MAX, SUBTITLE_TOO_BIG, videoWithExtras } from "@bongsu/core/platforms/youtube";
 import { workspaceSettings } from "@bongsu/core/workspaces";
 
-/** Where the app's uploads land: the workspace's folder, `_uploads` (the inbox scan skips `_` folders). */
-export const appUploads = (folder: string) => mediaPath(folder, "_uploads");
+/** Where the app's uploads land: the workspace's folder, `_uploads`. */
+export const appUploads = uploadsPath;
 const NAME = /^[A-Za-z0-9_.-]{1,80}$/;
 
 export class UploadError extends Error {

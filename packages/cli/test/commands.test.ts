@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { postgresSchema } from "@bongsu/schema/postgres";
 import { sqliteSchema } from "@bongsu/schema/sqlite";
 import { describe, expect, it } from "vitest";
+import { CHUNK } from "../src/commands/upload";
 import { readConfig } from "../src/config";
 import { main } from "../src/main";
 import { fakeCtx } from "./fake";
@@ -701,5 +702,72 @@ describe("ingest", () => {
     ctx.cwd = dir;
     expect(await main(["ingest", "bad.json"], ctx)).toBe(1);
     expect(err.join("")).toContain("isn't JSON");
+  });
+});
+
+describe("upload", () => {
+  const dir = () => mkdtempSync(join(tmpdir(), "bongsu-upload-"));
+
+  it("sends a file in one PUT to S3 and prints its id", async () => {
+    const d = dir();
+    writeFileSync(join(d, "a.mp4"), "12345");
+    const { ctx, out, calls } = fakeCtx({
+      config,
+      responses: {
+        "POST /v1/uploads": {
+          uploadUrl: "https://s3.example.com/media/UPLOADS/_uploads/a-1.mp4",
+          method: "PUT",
+          headers: { "Content-Type": "video/mp4" },
+          chunked: false,
+          id: "s3-a",
+          store: "s3",
+        },
+        "PUT /media/UPLOADS/_uploads/a-1.mp4": {},
+      },
+    });
+    ctx.cwd = d;
+    expect(await main(["upload", "a.mp4"], ctx)).toBe(0);
+    expect(calls[0].body).toEqual({ name: "a.mp4", size: 5, mimeType: "video/mp4" });
+    expect(calls[1]).toMatchObject({ method: "PUT", url: "https://s3.example.com/media/UPLOADS/_uploads/a-1.mp4" });
+    expect(out.join("")).toBe("s3-a  a.mp4\n");
+  });
+
+  it("sends a file to Drive in pieces, going on from what it got, and prints JSON", async () => {
+    const d = dir();
+    writeFileSync(join(d, "big.mov"), new Uint8Array(CHUNK + 10));
+    const { ctx, out } = fakeCtx({
+      config,
+      responses: {
+        "POST /v1/uploads": {
+          uploadUrl: "https://www.googleapis.com/upload/drive/v3/files?upload_id=1",
+          method: "PUT",
+          headers: {},
+          chunked: true,
+          id: null,
+          store: "drive",
+        },
+      },
+    });
+    const ranges: string[] = [];
+    const api = ctx.fetch;
+    ctx.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      if (init?.method !== "PUT") return api(input, init);
+      ranges.push(new Headers(init.headers).get("content-range") ?? "");
+      // the first piece: Drive kept all but its last 10 bytes
+      return ranges.length === 1
+        ? new Response(null, { status: 308, headers: { Range: `bytes=0-${CHUNK - 11}` } })
+        : Response.json({ id: "drive-big" });
+    }) as typeof fetch;
+    ctx.cwd = d;
+    ctx.json = true;
+    expect(await main(["upload", "big.mov"], ctx)).toBe(0);
+    expect(ranges).toEqual([`bytes 0-${CHUNK - 1}/${CHUNK + 10}`, `bytes ${CHUNK - 10}-${CHUNK + 9}/${CHUNK + 10}`]);
+    expect(JSON.parse(out.join(""))).toEqual({ files: [{ file: "big.mov", id: "drive-big", store: "drive" }] });
+  });
+
+  it("refuses a file it can't send before uploading any", async () => {
+    const { ctx, calls } = fakeCtx({ config });
+    expect(await main(["upload", "a.mp4", "notes.txt"], ctx)).toBe(2);
+    expect(calls).toEqual([]);
   });
 });

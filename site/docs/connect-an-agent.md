@@ -85,6 +85,10 @@ you** with the approve bar ([The phone app](the-app.md#approving)): read the tex
 passkey. Until then nothing goes out. If the agent changes the caption afterwards, the post needs your approval again
 (see [What agents can do](what-agents-can-do.md#why-a-change-needs-a-new-approval)).
 
+To propose a post with new media, the agent sends the files first (`start_upload`, or `bongsu upload` from a
+terminal) and names them in `create_draft`: see [Uploading media](api-reference.md#uploading-media). The draft waits in
+**Drafts** in the app until you schedule and approve it.
+
 Reading the first answers also tells the agent the rules: an account can't have two posts in the same hour (it gets the
 free hours back), and `format` and `options` must fit the account's platform.
 

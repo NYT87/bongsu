@@ -17,6 +17,7 @@ import { METRICS_UNIT_CALLS, sampleMetrics } from "./metrics";
 import { CONNECTIONS_UNIT_CALLS, refreshConnections } from "./providers/refresh";
 import { postResults, RESULTS_UNIT_CALLS } from "./results";
 import { tick } from "./tick";
+import { sweepUploads } from "./unused-uploads";
 
 export type RunName = "instagram" | "shorts" | "upkeep";
 
@@ -173,11 +174,16 @@ export async function runSchedule(
 }
 
 /** The upkeep steps, in order: the inbox in each workspace's media folder, a few workspaces a run (drafts only:
- *  nothing is published), moving posted media aside, the daily digest, the 24 h results, the metrics, the followers,
+ *  nothing is published), moving posted media and unused uploads aside, the daily digest, the 24 h results, the metrics, the followers,
  *  new comments, the connections and the media stores. */
 export const UPKEEP_STEPS: readonly (readonly [string, (env: Env, deps: StepDeps) => Promise<unknown>])[] = [
   ["inbox", scanInbox],
-  ["cleanup", cleanMedia], // posted media → <folder>/_posted/ (move only)
+  // posted media → <folder>/_posted/, then uploads no draft used, a week on → <folder>/_unused/ (move only); one step,
+  // so the uploads take none of the inbox's room, only what the posted media leave
+  [
+    "cleanup",
+    async (env, deps) => ({ ...(await cleanMedia(env, deps)), unused: (await sweepUploads(env, deps)).moved }),
+  ],
   ["digest", dailyDigest], // once a day, at the workspace's digest hour
   ["results", postResults],
   ["metrics", sampleMetrics],
