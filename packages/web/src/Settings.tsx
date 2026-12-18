@@ -1,7 +1,7 @@
 // The Settings tab: you, notifications, time zone, connections, media stores and the version.
 
 import { startAuthentication } from "@simplewebauthn/browser";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type NoteGroup, type NotifyPrefs, notifyPrefs, type SnippetsAnswer, setNotifyPref } from "./api";
 import {
   BRAND,
@@ -254,6 +254,9 @@ export function SnippetsCard() {
   const [text, setText] = useState("");
   const [account, setAccount] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const form = useRef({ id, name, text, account });
+  form.current = { id, name, text, account };
   if (!data) return null;
   const clear = () => {
     setId(null);
@@ -261,14 +264,19 @@ export function SnippetsCard() {
     setText("");
     setAccount("");
   };
-  const save = () =>
-    api("snippets", { ...(id ? { id } : {}), name, text, account: account || null })
+  const save = () => {
+    setBusy(true);
+    const sent = { id, name, text, account };
+    return api("snippets", { ...(id ? { id } : {}), name, text, account: account || null })
       .then(() => {
         setErr(null);
-        clear();
+        // edits made while it was saving are newer than what was saved: keep them
+        if (JSON.stringify(sent) === JSON.stringify(form.current)) clear();
         reload();
       })
-      .catch((e: Error) => setErr(e.message));
+      .catch((e: Error) => setErr(e.message))
+      .finally(() => setBusy(false));
+  };
   return (
     <div className="ds-card">
       <div className="ds-card__body">
@@ -346,7 +354,7 @@ export function SnippetsCard() {
             <span>{err}</span>
           </p>
         )}
-        <button className="ds-btn ds-btn--primary ds-btn--lg" onClick={save}>
+        <button className="ds-btn ds-btn--primary ds-btn--lg" disabled={busy} onClick={save}>
           {t("snippets.save")}
         </button>
       </div>

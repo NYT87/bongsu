@@ -186,8 +186,10 @@ export function useLoad<T>(path: string | null, deps: unknown[] = []) {
       setData(hit.data);
       setAt(hit.at || null);
     }
+    const scope = CACHE_SCOPE;
     api<T>(path)
       .then((d) => {
+        if (scope !== CACHE_SCOPE) return; // a workspace switch while it was loading: not this workspace's answer
         setData(d);
         cachePut(path, d);
         setAt(Date.now());
