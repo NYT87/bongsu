@@ -16,6 +16,12 @@ export const steps: Step[] = [
         until_at: { type: "timestamp", description: "no copy due after it; NULL: no end date" },
         times: { type: "int", description: "copies in all; NULL: no count" },
         made: { type: "int", notNull: true, default: 0 },
+        anchor_at: {
+          type: "timestamp",
+          notNull: true,
+          description:
+            "the first cycle's due time: every copy is placed from it, so a daylight-saving change never sticks",
+        },
         next_at: { type: "timestamp", description: "the next copy's due time; NULL: ended" },
         created_by: { type: "text", description: "users.id" },
         created_at: { type: "timestamp", notNull: true },
@@ -28,6 +34,16 @@ export const steps: Step[] = [
   {
     addColumn: {
       table: "plan_items",
+      name: "repeat_of",
+      column: {
+        type: "text",
+        description: "the source item (its key) a repeat copy was made from; NULL: not a copy",
+      },
+    },
+  },
+  {
+    addColumn: {
+      table: "drafts",
       name: "repeat_of",
       column: {
         type: "text",

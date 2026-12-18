@@ -1023,6 +1023,12 @@ describe("repeating a published post (#247)", () => {
       repeat_of: KEY,
     });
     expect(d.payload).not.toHaveProperty("options"); // the location isn't carried over
+    expect(d.payload).toMatchObject({ due_at: first }); // an instant: the list shows it on the reader's clock
+    const listed = (await (await call("/app-api/drafts")).json()) as {
+      drafts: { payload: { date: string; time: string; due_at?: number } }[];
+    };
+    expect(listed.drafts[0].payload).toMatchObject({ date: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) });
+    expect(listed.drafts[0].payload.due_at).toBeUndefined();
     expect(await rule()).toMatchObject({ made: 1, next_at: first + 7 * DAY });
     await run(first + 7 * DAY - DAY);
     expect(await rule()).toMatchObject({ made: 2, next_at: null }); // times: 2
@@ -1061,8 +1067,8 @@ describe("repeating a published post (#247)", () => {
     const [d] = (await copies()) as unknown as { id: string; payload: Record<string, string> }[];
     const s = await post(`/app-api/drafts/${d.id}/schedule`, {
       account: "demo_travel",
-      date: d.payload.date,
-      time: d.payload.time,
+      date: "2026-12-01",
+      time: "18:00",
       caption: d.payload.caption,
       comment: "",
     });

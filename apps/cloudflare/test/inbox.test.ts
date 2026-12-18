@@ -583,7 +583,7 @@ describe("moving posted media aside", () => {
     await posted(source, "2026-10-19T00:00:00Z");
     await posted(copy, "2026-10-19T01:00:00Z");
     await env.DB.prepare(
-      "INSERT INTO repeats (workspace_id, item_key, every_days, tz, times, next_at, created_at, updated_at) VALUES ('default', ?1, 7, 'UTC', 3, 1, 0, 0)",
+      "INSERT INTO repeats (workspace_id, item_key, every_days, tz, times, anchor_at, next_at, created_at, updated_at) VALUES ('default', ?1, 7, 'UTC', 3, 0, 1, 0, 0)",
     )
       .bind(source)
       .run();
@@ -592,7 +592,32 @@ describe("moving posted media aside", () => {
     await env.DB.prepare("DELETE FROM posted WHERE item_key = ?1").bind(copy).run();
     expect((await cleanMedia(await testEnv(env), { fetch: w.fetch, now: NOW })).moved).toBe(0);
     await posted(copy, "2026-10-19T01:00:00Z");
+    // an open repeat draft holds them too
+    await env.DB.prepare(
+      "INSERT INTO drafts (id, kind, account, payload, source, created_by, status, created_at, updated_at, workspace_id, repeat_of) VALUES ('d_rep', 'photo', 'demo_travel', '{}', 'pwa', 'owner', 'draft', 0, 0, 'default', ?1)",
+    )
+      .bind(source)
+      .run();
+    expect((await cleanMedia(await testEnv(env), { fetch: w.fetch, now: NOW })).moved).toBe(0);
+    await env.DB.prepare("UPDATE drafts SET status = 'withdrawn'").run();
     expect((await cleanMedia(await testEnv(env), { fetch: w.fetch, now: NOW })).moved).toBe(2);
+  });
+
+  it("records every item that shares a file, moving it once", async () => {
+    await env.DB.batch(["DELETE FROM media_cleanup", "DELETE FROM posted"].map((s) => env.DB.prepare(s)));
+    const dir = "UPLOADS/vlogs/CONTENT/20260823_LISBON/exports/shorts/instagram";
+    const video = w.drivePut(`${dir}/short4_a.mp4`, { md5: MD5, mimeType: "video/mp4" });
+    const keys = [] as string[];
+    for (const name of ["short4_a", "short4_b", "short4_c"]) {
+      const k = await planItem({ folder: "vlogs/CONTENT/20260823_LISBON", name });
+      await approve(k, { due: "2026-10-19 19:00", caption: "c", comment: null, media: [{ driveId: video, md5: MD5 }] });
+      await posted(k, "2026-10-18T00:00:00Z");
+      keys.push(k);
+    }
+    expect((await cleanMedia(await testEnv(env), { fetch: w.fetch, now: NOW })).moved).toBe(1);
+    for (const k of keys)
+      expect(await env.DB.prepare("SELECT 1 FROM media_cleanup WHERE item_key = ?1").bind(k).first()).not.toBeNull();
+    expect((await cleanMedia(await testEnv(env), { fetch: w.fetch, now: NOW })).moved).toBe(0);
   });
 
   it("starts an item only when the run's calls cover all its moves, _posted/'s look up included", async () => {

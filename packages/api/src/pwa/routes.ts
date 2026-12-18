@@ -715,16 +715,21 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     const acc = await findAccount(c.env.DB, i.account, me(c).workspaceId);
     if (i.content !== "db" || !i.media || platform(acc?.platform ?? "")?.id === "youtube" || i.format === "story")
       return { status: 400, message: "only a post made in the app, not a YouTube video or a Story, can repeat" };
-    // S3 ids are keys: cleanup's move to _posted/ renamed them (Drive ids survive a move)
+    // S3 ids are keys: cleanup's move to _posted/ renamed them (Drive ids, the instance's or a workspace's own, and
+    // a local store's inodes survive a move)
     const moved = await c.env.DB.prepare(
-      "SELECT 1 AS x FROM media_cleanup WHERE workspace_id = ?1 AND item_key = ?2 AND moved_at IS NOT NULL AND store <> 'drive' LIMIT 1",
+      "SELECT 1 AS x FROM media_cleanup WHERE workspace_id = ?1 AND item_key = ?2 AND moved_at IS NOT NULL AND store NOT LIKE 'drive%' AND store NOT LIKE 'local%' LIMIT 1",
     )
       .bind(me(c).workspaceId, i.item_key)
       .first();
     // the POST also asks the store: the files may be gone for another reason
-    const ref = live ? (JSON.parse(i.media) as MediaRef[])[0] : null;
-    const store = ref ? (await mediaStores(c.env, fetcher, me(c).workspaceId)).for(ref) : null;
-    if (moved || (ref && (!store || !(await store.stat(ref.id)))))
+    const stores = live ? await mediaStores(c.env, fetcher, me(c).workspaceId) : null;
+    let gone = false;
+    for (const ref of live ? (JSON.parse(i.media) as MediaRef[]) : []) {
+      const store = stores?.for(ref);
+      if (!store || !(await store.stat(ref.id))) gone = true;
+    }
+    if (moved || gone)
       return { status: 409, message: "its media was moved to _posted/: upload it again as a new draft" };
     return null;
   };
@@ -1055,7 +1060,8 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
       const now = nowS();
       const posted = await getPosted(c.env.DB, ws, key);
       // From beyond the lead window: saving a rule again never remakes a copy, they were all due before it
-      const first = nextRepeat(i.due_at ?? posted?.published_at ?? now, everyDays, tz, now + REPEAT_LEAD_S);
+      const anchor = i.due_at ?? posted?.published_at ?? now;
+      const first = nextRepeat(anchor, everyDays, tz, now + REPEAT_LEAD_S);
       if (untilAt !== null && first > untilAt) throw new ops.ApiError(400, "no repeat falls before that date");
       const made =
         (
@@ -1065,12 +1071,13 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
         )?.made ?? 0;
       const next = times !== null && times <= made ? null : first;
       await c.env.DB.prepare(
-        `INSERT INTO repeats (workspace_id, item_key, every_days, tz, until_at, times, made, next_at, created_by, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, ?8, ?9, ?9)
+        `INSERT INTO repeats (workspace_id, item_key, every_days, tz, until_at, times, made, anchor_at, next_at, created_by, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?10, ?7, ?8, ?9, ?9)
          ON CONFLICT (workspace_id, item_key) DO UPDATE SET every_days = excluded.every_days, tz = excluded.tz,
-           until_at = excluded.until_at, times = excluded.times, next_at = excluded.next_at, updated_at = excluded.updated_at`,
+           until_at = excluded.until_at, times = excluded.times, anchor_at = excluded.anchor_at, next_at = excluded.next_at,
+           updated_at = excluded.updated_at`,
       )
-        .bind(ws, key, everyDays, tz, untilAt, times, next, userOf(c), now)
+        .bind(ws, key, everyDays, tz, untilAt, times, next, userOf(c), now, anchor)
         .run();
       await audit(c, "item_repeat", key, { every_days: everyDays, until, times });
       return {
