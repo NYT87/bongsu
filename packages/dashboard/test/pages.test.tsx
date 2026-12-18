@@ -612,6 +612,7 @@ describe("Accounts: a card per account, with its platform's settings", () => {
     trialReels: null,
     captionRules: null,
     youtube: null,
+    followUp: null,
     ...more,
   });
   const rules = { hashtagMax: 5, foldChars: 125, languageChecks: true };
@@ -620,7 +621,7 @@ describe("Accounts: a card per account, with its platform's settings", () => {
     name,
     accountNoun: "account",
     formats: [{ format: "x", plural }],
-    features: { comments: true },
+    features: { comments: true, commentOnExisting: id === "youtube" },
   });
   const routes = {
     "GET state": () => ({ body: state() }),
@@ -659,6 +660,49 @@ describe("Accounts: a card per account, with its platform's settings", () => {
     const bluesky = within(await card("demo_running"));
     expect(bluesky.getByText("Posts")).toBeTruthy();
     expect(bluesky.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("saves a follow-up rule whole, offers Comment on YouTube only, and turns it off", async () => {
+    const calls = fakeApi({ ...routes, "POST accounts/demo_travel": { body: { updated: true } } });
+    open("accounts");
+    const user = userEvent.setup();
+    const travel = within(await card("demo_travel"));
+    expect(Array.from((travel.getByLabelText("Action") as HTMLSelectElement).options).map((o) => o.text)).toEqual([
+      "Repost",
+    ]);
+    expect(
+      Array.from((within(await card("demo_vlogs")).getByLabelText("Action") as HTMLSelectElement).options).map(
+        (o) => o.text,
+      ),
+    ).toEqual(["Repost", "Comment"]);
+    await user.type(travel.getByLabelText("Threshold"), "10000");
+    await user.selectOptions(travel.getByLabelText("Repost to"), "demo_running");
+    await user.click(travel.getByRole("button", { name: "Save rule" }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([
+        { followUp: { metric: "views", threshold: 10000, withinHours: 48, action: "repost", to: "demo_running" } },
+      ]),
+    );
+  });
+
+  it("turns a saved follow-up rule off", async () => {
+    const saved = { metric: "likes", threshold: 50, withinHours: 24, action: "repost", to: "demo_running" };
+    const calls = fakeApi({
+      ...routes,
+      "GET accounts": () => {
+        const r = routes["GET accounts"]().body;
+        return {
+          body: { ...r, accounts: r.accounts.map((a) => (a.id === "demo_travel" ? { ...a, followUp: saved } : a)) },
+        };
+      },
+      "POST accounts/demo_travel": { body: { updated: true } },
+    });
+    open("accounts");
+    const user = userEvent.setup();
+    await user.click(within(await card("demo_travel")).getByRole("button", { name: "Turn off" }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([{ followUp: null }]),
+    );
   });
 
   it("saves one setting at a time, and shows a refusal in that account's card, with the saved value back", async () => {

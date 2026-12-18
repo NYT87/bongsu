@@ -532,6 +532,28 @@ describe("signed in", () => {
     expect(r.status).toBe(400);
   });
 
+  it("follow-up rules per account: saved whole with a start time, checked, cleared", async () => {
+    type Acc = { id: string; followUp: { since: number; to?: string } | null };
+    const rule = async (id: string) =>
+      ((await call("/admin-api/accounts")).json.accounts as Acc[]).find((x) => x.id === id)?.followUp;
+    const ok = { metric: "views", threshold: 10000, withinHours: 48, action: "repost", to: "demo_running" };
+    expect(await rule("demo_travel")).toBeNull();
+    expect((await call("/admin-api/accounts/demo_travel", { followUp: ok })).status).toBe(200);
+    expect(await rule("demo_travel")).toMatchObject({ ...ok, since: expect.any(Number) });
+    for (const [id, bad] of [
+      ["demo_travel", { ...ok, metric: "reach" }],
+      ["demo_travel", { ...ok, withinHours: 200 }],
+      ["demo_travel", { ...ok, to: "demo_travel" }],
+      ["demo_travel", { ...ok, action: "comment", text: "hi" }],
+      ["main", { ...ok, action: "comment", to: undefined, text: " " }],
+    ] as const)
+      expect((await call(`/admin-api/accounts/${id}`, { followUp: bad })).status).toBe(400);
+    const yt = { ...ok, action: "comment", to: undefined, text: "Thanks!" };
+    expect((await call("/admin-api/accounts/main", { followUp: yt })).status).toBe(200);
+    expect((await call("/admin-api/accounts/demo_travel", { followUp: null })).status).toBe(200);
+    expect(await rule("demo_travel")).toBeNull();
+  });
+
   it("caption rules per account: the defaults shown, an override stored, bad values refused, editors read-only", async () => {
     type Rules = { hashtagMax: number; foldChars: number; languageChecks: boolean };
     type Acc = { id: string; captionRules: (Rules & { defaults: Rules }) | null };

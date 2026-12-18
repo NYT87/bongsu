@@ -139,6 +139,7 @@ describe("notification builders", () => {
   });
 
   it("the runs' summaries count what they found", () => {
+    expect(actionsFor("comment:abcdefghijk").url).toBe("/#/item/comment%3Aabcdefghijk");
     expect(N.digest("Today", "2 posts")).toMatchObject({ title: "Today", text: "2 posts", target: "today" });
     expect(N.newDrafts(["a/b"])).toMatchObject({
       title: "new draft from the inbox",
@@ -229,6 +230,7 @@ describe("every builder has a group", () => {
     commented: N.commented("x", KEY),
     digest: N.digest("t", "x"),
     newDrafts: N.newDrafts(["a"]),
+    followUps: N.followUps(["a"], "drafts"),
     newComments: N.newComments(["a"], 1),
     cleanupRefused: N.cleanupRefused(["a"]),
     results: N.results(["a"], KEY),
@@ -268,7 +270,7 @@ describe("every builder has a group", () => {
         "videoKept",
       ],
       published: ["published", "publishedTrial", "commented", "dryRunPublish", "dryRunComment", "results"],
-      inbox: ["newDrafts", "newComments", "releaseMoved"],
+      inbox: ["newDrafts", "newComments", "releaseMoved", "followUps"],
       digest: ["digest"],
     };
     for (const [group, names] of Object.entries(expected))
