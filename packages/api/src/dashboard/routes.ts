@@ -38,6 +38,7 @@ import { type Cron, CronError, firings, matcher, nextFiring, parseCron } from "@
 import { CryptoError } from "@bongsu/core/crypto";
 import { dueFrom, WhenError, waitingApproval } from "@bongsu/core/data";
 import type { Env } from "@bongsu/core/env";
+import { FOLLOW_UP_METRICS, followUpRule } from "@bongsu/core/follow-ups";
 import { sha256Hex } from "@bongsu/core/formats/approved";
 import type { LintRules } from "@bongsu/core/formats/caption-lint";
 import { isTimeZone, utcIso, zoneStamp } from "@bongsu/core/formats/time";
@@ -1423,6 +1424,31 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
     }
     return next;
   };
+  const FOLLOW_UP_HELP =
+    "follow-up: metric views/likes/shares/follows, threshold 1–1000000000, withinHours 1–168, action repost (with to) or comment (with text)";
+  /** The whole rule (its fields depend on each other, and the dashboard saves them together); null turns it off. */
+  const parseFollowUp = (acc: Account, v: unknown, accounts: Account[]) => {
+    if (v === null) return null;
+    if (!v || typeof v !== "object" || Array.isArray(v)) throw new AdminError(400, FOLLOW_UP_HELP);
+    const o = v as Record<string, unknown>;
+    const { metric, threshold, withinHours, action } = o;
+    const whole = (n: unknown, max: number) => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= max;
+    if (!FOLLOW_UP_METRICS.includes(metric as never) || !whole(threshold, 1e9) || !whole(withinHours, 168))
+      throw new AdminError(400, FOLLOW_UP_HELP);
+    const base = { metric, threshold, withinHours, action, since: nowS() };
+    if (action === "repost") {
+      const to = accounts.find((a) => a.id === o.to && a.status === "active");
+      if (!to || to.id === acc.id || !platform(to.platform)?.formats.length)
+        throw new AdminError(400, "pick another active account of this workspace to repost to");
+      return { ...base, to: to.id };
+    }
+    if (action !== "comment") throw new AdminError(400, FOLLOW_UP_HELP);
+    if (!platform(acc.platform)?.features.commentOnExisting)
+      throw new AdminError(400, "this platform can't comment on a published post");
+    const text = typeof o.text === "string" ? o.text.trim() : "";
+    if (!text || text.length > 2000) throw new AdminError(400, "the comment's text: 1–2000 characters");
+    return { ...base, text };
+  };
   app.get(
     "/admin-api/accounts",
     wrap(async (c) => ({
@@ -1443,6 +1469,7 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
           : null,
         trialReels: platform(a.platform)?.features.trial ? { capable: trialCapable(a), on: trialDefaultOn(a) } : null,
         captionRules: accountCaptionRules(a),
+        followUp: followUpRule(a),
         youtube: accountYoutube(a),
       })),
     })),
@@ -1452,7 +1479,8 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
     wrap(async (c) => {
       const id = c.req.param("id") ?? "";
       const b = await body(c);
-      const acc = (await listAccounts(c.env.DB, { workspaceId: ws(c), all: true })).find((a) => a.id === id);
+      const accounts = await listAccounts(c.env.DB, { workspaceId: ws(c), all: true });
+      const acc = accounts.find((a) => a.id === id);
       if (!acc) throw new AdminError(404, "no such account");
       if ("trialReels" in b) {
         if (!trialCapable(acc)) throw new AdminError(409, "Trial Reels aren't possible on this account yet");
@@ -1462,6 +1490,8 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
         const captionRules = mergeCaptionRules(acc, parseCaptionRules(b.captionRules));
         await setAccountSettings(c.env.DB, id, { captionRules }, nowS());
       }
+      if ("followUp" in b)
+        await setAccountSettings(c.env.DB, id, { followUp: parseFollowUp(acc, b.followUp, accounts) }, nowS());
       if ("youtube" in b) await setAccountSettings(c.env.DB, id, { youtube: mergeYoutube(acc, b.youtube) }, nowS());
       if ("name" in b)
         await c.env.DB.prepare("UPDATE accounts SET display_name = ?1, updated_at = ?2 WHERE id = ?3")

@@ -186,6 +186,12 @@ export const newDrafts = (names: string[]): Note => ({
   text: `${names.join(", ")}: review in the app.`,
   target: "drafts",
 });
+export const followUps = (lines: string[], target: string): Note => ({
+  group: "inbox",
+  title: lines.length === 1 ? "a post is doing well: follow-up proposed" : `${lines.length} follow-ups proposed`,
+  text: `${lines.join("; ")}. Review and approve in the app.`,
+  target,
+});
 export const newComments = (lines: string[], total: number): Note => ({
   group: "inbox",
   title: total === 1 ? "New comment" : `${total} new comments`,
