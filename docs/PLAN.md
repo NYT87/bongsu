@@ -809,6 +809,7 @@ without a deployment per person. The data model is already there (Phase 3).
       `CRON_UPKEEP` (core's own cron matcher, one every-minute trigger on Cloudflare), the tick's lock and the
       Instagram wait following the interval, and `RUN_SUBREQUESTS` bounding each run's calls, shared among the upkeep
       steps in order; the dashboard's Scheduler section shows it all, read-only. (The inbox run renamed `upkeep`.)
+- [x] Preview links for people without an account: read-only, signed, expiring, revocable, with comments (#245)
 
 | Role | Can |
 |---|---|

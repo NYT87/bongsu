@@ -2,7 +2,7 @@
 
 import { startAuthentication } from "@simplewebauthn/browser";
 import { useEffect, useRef, useState } from "react";
-import { api, HttpError, type Item, type UploadProgress } from "./api";
+import { api, HttpError, type Item, type ItemShares, type UploadProgress } from "./api";
 import {
   badge,
   ConfirmButton,
@@ -96,6 +96,65 @@ export const BackLink = () => (
     </a>
   </p>
 );
+const unixZone = (s: number) => utcToZone(new Date(s * 1000).toISOString());
+
+/** Preview links of the item (#245): make one, copy it, revoke it; and what visitors commented through them. */
+export function ShareCard({ keyId }: { keyId: string }) {
+  const { data, reload, error } = useLoad<ItemShares>(`item/share?key=${encodeURIComponent(keyId)}`, [keyId]);
+  const [msg, setMsg] = useState<string | null>(null);
+  const act = async (path: string, body: unknown) => {
+    try {
+      setMsg(null);
+      await api(path, body);
+      reload();
+    } catch (e) {
+      setMsg(friendly(e as Error));
+    }
+  };
+  return (
+    <>
+      <h2>{t("item.share")}</h2>
+      <p className="muted small">{t("item.shareNote")}</p>
+      {(error || msg) && <p className="ds-alert ds-alert--danger small">{error ?? msg}</p>}
+      {data?.links.map((l) => (
+        <div key={l.id}>
+          <input className="ds-control" readOnly value={l.url} aria-label={t("item.shareLink")} />
+          <p className="muted small">{t("item.shareExpires", { when: unixZone(l.expires_at) })}</p>
+          <button
+            type="button"
+            className="ds-btn ds-btn--secondary"
+            onClick={() => navigator.clipboard?.writeText(l.url)}
+          >
+            {t("item.shareCopy")}
+          </button>{" "}
+          <button
+            type="button"
+            className="ds-btn ds-btn--secondary"
+            onClick={() => act("item/share/revoke", { id: l.id })}
+          >
+            {t("item.shareRevoke")}
+          </button>
+        </div>
+      ))}
+      <button type="button" className="ds-btn ds-btn--secondary" onClick={() => act("item/share", { key: keyId })}>
+        {t("item.shareCreate")}
+      </button>
+      {data && data.comments.length > 0 && (
+        <>
+          <h3>{t("share.comments")}</h3>
+          <ul className="small">
+            {data.comments.map((c) => (
+              <li key={c.id}>
+                <strong>{c.name ?? t("share.someone")}</strong> <span className="muted">{unixZone(c.at)}</span>:{" "}
+                <span>{c.text}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}
 
 export function ItemPage({
   keyId,
@@ -313,6 +372,7 @@ export function ItemPage({
         </>
       )}
       {yt && files && <YtSummary yt={yt} files={files} />}
+      {/^(reel|post):/.test(keyId) && <ShareCard keyId={keyId} />}
       {item.format !== "story" && <TextsOrigin item={item} />}
       {item.format !== "story" &&
         !item.posted &&

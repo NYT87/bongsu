@@ -190,3 +190,35 @@ export interface ChannelStats {
   /** A YouTube channel's: whether its connection holds the analytics scope; null for Instagram. */
   analytics: boolean | null;
 }
+
+/** What a preview link shows a visitor (core/share.ts): the item as planned, read-only, and their link's comments. */
+export interface ShareComment {
+  id: string;
+  name: string | null;
+  text: string;
+  at: number;
+}
+export interface SharePreview {
+  key: string;
+  title: string | null;
+  label: string;
+  platform: string;
+  account: string;
+  format: string;
+  due: string | null;
+  due_at: string | null;
+  zone: string;
+  caption: string;
+  comment: string | null;
+  comment2: string | null;
+  alt: string;
+  youtube: { title?: string; description?: string } | null;
+  media: { url: string | null; mime: string; name: string }[];
+  comments: ShareComment[];
+  expires: string;
+}
+/** An item's preview links and every visitor's comments, for its owner's page. */
+export interface ItemShares {
+  links: { id: string; url: string; expires_at: number }[];
+  comments: ShareComment[];
+}

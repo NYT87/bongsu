@@ -308,6 +308,24 @@ export const en = {
   "calendar.checkYoutube": "Check for new posts",
   "calendar.youtubeHourly": "YouTube and Instagram are read again every hour.",
 
+  // preview links (a visitor's page, and the item page's card)
+  "share.gone": "This preview link doesn't work any more",
+  "share.goneDetail": "It may have expired or been revoked: ask whoever sent it for a new one.",
+  "share.comments": "Comments",
+  "share.noComments": "No comments yet.",
+  "share.someone": "Someone",
+  "share.name": "Your name (optional)",
+  "share.comment": "Your comment",
+  "share.send": "Send comment",
+  "share.expires": "This link works until {when}.",
+  "item.share": "Preview link",
+  "item.shareNote": "A read-only page of this item for people without an account: they can comment, never approve.",
+  "item.shareLink": "Preview link address",
+  "item.shareExpires": "Works until {when}",
+  "item.shareCopy": "Copy",
+  "item.shareRevoke": "Revoke",
+  "item.shareCreate": "Create a preview link",
+
   // the item page
   "item.heldMsg": "On hold: it won't go out until you release it. The approval is kept.",
   "item.releasedMsg": "Released: it goes out at its time again.",

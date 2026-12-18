@@ -142,6 +142,14 @@ account's default is, and **Use the default** goes back to it. Changing the choi
 
 ![An item waiting for approval](assets/app/item-light.png)
 
+### Share a preview
+
+On the page of a Reel or post, **Create a preview link** makes an address anyone can open without an account. They
+see the texts, the media and the time, read-only, and can leave comments (with an optional name). A link works for 7
+days; **Revoke** ends it at once, and so does removing the item from the plan. Comments appear on the item page and
+arrive as a notification in the "inbox" group. The link never approves: only you do, with your passkey. Media
+addresses a visitor already loaded keep working for up to 6 hours after a revoke.
+
 ### Approving
 
 The approve bar at the bottom repeats the target and says what will happen: **Approve: publish** and the time. Tap it

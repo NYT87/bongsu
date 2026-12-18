@@ -51,6 +51,7 @@ import {
 } from "@bongsu/core/platforms/types";
 import { youtubeAnalytics } from "@bongsu/core/providers/youtube";
 import { moveRelease, releaseStatus } from "@bongsu/core/release";
+import { revokeItemLinks } from "@bongsu/core/share";
 import { listSnippets } from "@bongsu/core/snippets";
 import { jsonList } from "@bongsu/core/sql";
 import { channelUploads, findUploads } from "@bongsu/core/uploads";
@@ -1038,6 +1039,7 @@ export async function planRemove(c: OpCtx, key: string) {
     .bind(key, c.caller.workspaceId)
     .first();
   if (!r) throw new ApiError(404, `${key} isn't planned`);
+  await revokeItemLinks(c.env.DB, c.caller.workspaceId, key, Math.floor(c.now.getTime() / 1000));
   await audit(c, "plan_remove", key, {});
   return { key, removed: true };
 }
