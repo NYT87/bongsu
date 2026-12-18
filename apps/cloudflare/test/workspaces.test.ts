@@ -154,7 +154,7 @@ describe("an agent key in workspace B", () => {
       [
         `INSERT INTO plan_items (item_key, format, account, folder, name, due_at, options, hold, sort, created_at, updated_at, workspace_id, content, caption, media) VALUES ('${key}', NULL, 'demo_travel', '20261101_DEMO', 'rocks', 1790000000, '{}', 0, 1, 0, 0, 'default', 'db', 'Rocks', '[{"store":"drive","id":"f1"}]')`,
         `INSERT INTO posted (item_key, account, source, published_at, workspace_id) VALUES ('${key}', 'demo_travel', 'scheduler', 1790000000, 'default')`,
-        `INSERT INTO repeats (workspace_id, item_key, every_days, tz, times, made, next_at, created_at, updated_at) VALUES ('default', '${key}', 7, 'UTC', 3, 0, 1893456000, 0, 0)`,
+        `INSERT INTO repeats (workspace_id, item_key, every_days, tz, times, made, anchor_at, next_at, created_at, updated_at) VALUES ('default', '${key}', 7, 'UTC', 3, 0, 0, 1893456000, 0, 0)`,
         "INSERT INTO users (id, email, name, created_at) VALUES ('rpb', 'rpb@example.com', 'rpb', 0) ON CONFLICT (id) DO NOTHING",
         "INSERT INTO memberships (workspace_id, user_id, role, created_at) VALUES ('b', 'rpb', 'admin', 0) ON CONFLICT DO NOTHING",
       ].map((q) => env.DB.prepare(q)),

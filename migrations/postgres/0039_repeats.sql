@@ -9,6 +9,7 @@ CREATE TABLE "repeats" (
   "until_at" BIGINT,
   "times" INTEGER,
   "made" INTEGER NOT NULL DEFAULT 0,
+  "anchor_at" BIGINT NOT NULL,
   "next_at" BIGINT,
   "created_by" TEXT,
   "created_at" BIGINT NOT NULL,
@@ -17,3 +18,4 @@ CREATE TABLE "repeats" (
 );
 CREATE INDEX "repeats_next" ON "repeats" ("next_at");
 ALTER TABLE "plan_items" ADD COLUMN "repeat_of" TEXT;
+ALTER TABLE "drafts" ADD COLUMN "repeat_of" TEXT;

@@ -10,8 +10,9 @@ import { repeatDrafts } from "./texts/notifications";
 export const REPEAT_LEAD_S = 3 * 86400;
 export const REPEATS_PER_RUN = 20;
 
-/** The first due time after `afterS` on a cycle of `everyDays` from `fromS`, at the same local time in `tz` (so a
- *  daylight-saving change doesn't move it). */
+/** The first due time after `afterS` on a cycle of `everyDays` from `fromS` (the first cycle's, never a later copy's),
+ *  at the same local time in `tz`: each occurrence is placed from `fromS` on its own, so a daylight-saving change
+ *  moves only the one it hits. */
 export function nextRepeat(fromS: number, everyDays: number, tz: string, afterS: number): number {
   const at = new Date(fromS * 1000);
   const date = zoneDate(at, tz);
@@ -31,6 +32,7 @@ interface Row {
   until_at: number | null;
   times: number | null;
   made: number;
+  anchor_at: number;
   next_at: number;
   created_by: string | null;
   i_key: string | null;
@@ -50,7 +52,7 @@ const REPOST_NOTE = "Instagram may show an exact repost to fewer people: change 
 export async function makeRepeats(env: Env, deps: StepDeps): Promise<{ made: number; ended: number }> {
   const nowS = Math.floor(deps.now.getTime() / 1000);
   const { results } = await env.DB.prepare(
-    `SELECT r.workspace_id, r.item_key, r.every_days, r.tz, r.until_at, r.times, r.made, r.next_at, r.created_by,
+    `SELECT r.workspace_id, r.item_key, r.every_days, r.tz, r.until_at, r.times, r.made, r.anchor_at, r.next_at, r.created_by,
             i.item_key AS i_key, i.folder, i.name, i.caption, i.comment, i.comment2, i.alt, i.media, i.format, i.account
        FROM repeats r JOIN workspaces w ON w.id = r.workspace_id AND w.archived_at IS NULL
        LEFT JOIN plan_items i ON i.workspace_id = r.workspace_id AND i.item_key = r.item_key
@@ -61,11 +63,12 @@ export async function makeRepeats(env: Env, deps: StepDeps): Promise<{ made: num
   const out = { made: 0, ended: 0 };
   const titles = new Map<string, string[]>();
   const save = (r: Row, next: number | null, extra = "") =>
+    // the guard on `made` and `next_at` keeps a stop or an edit made meanwhile (it changes next_at) from being undone
     env.DB.prepare(
-      `UPDATE repeats SET ${extra}next_at = ?1, updated_at = ?2 WHERE workspace_id = ?3 AND item_key = ?4 AND made = ?5`,
-    ).bind(next, nowS, r.workspace_id, r.item_key, r.made);
-  const after = (r: Row, from: number, afterS: number, made: number) => {
-    const next = nextRepeat(from, r.every_days, r.tz, afterS);
+      `UPDATE repeats SET ${extra}next_at = ?1, updated_at = ?2 WHERE workspace_id = ?3 AND item_key = ?4 AND made = ?5 AND next_at = ?6`,
+    ).bind(next, nowS, r.workspace_id, r.item_key, r.made, r.next_at);
+  const after = (r: Row, afterS: number, made: number) => {
+    const next = nextRepeat(r.anchor_at, r.every_days, r.tz, afterS);
     return (r.times !== null && made >= r.times) || (r.until_at !== null && next > r.until_at) ? null : next;
   };
 
@@ -77,40 +80,53 @@ export async function makeRepeats(env: Env, deps: StepDeps): Promise<{ made: num
     }
     if (r.next_at <= nowS) {
       // upkeep was off past its time: skip it, don't make a late copy
-      const next = after(r, r.next_at, nowS, r.made);
+      const next = after(r, nowS, r.made);
       await save(r, next).run();
       if (next === null) out.ended++;
       continue;
     }
     const n = r.made + 1;
     const media = JSON.parse(r.media) as unknown[];
-    const at = new Date(r.next_at * 1000);
     const title = `${r.name} (repeat ${n})`;
     const payload = {
       title,
       folder: r.folder.split("/").pop() ?? r.folder,
-      name: `${r.name}-r${n}`,
+      name: `${r.name.slice(0, 80 - `-r${n}`.length)}-r${n}`, // a name is 80 characters at most
       caption: r.caption,
       comment: r.comment,
       comment2: r.comment2,
       alt: r.alt,
       media,
-      // shortcut: on the rule's zone; a member in another zone sees the form read it on theirs, when it matters store `at`
-      date: zoneDate(at, r.tz),
-      time: zoneClock(at, r.tz),
+      // the instant: the draft list turns it into the date and time on the reader's clock
+      due_at: r.next_at,
       repeat_of: r.item_key,
       note: REPOST_NOTE,
     };
-    const next = after(r, r.next_at, r.next_at, n);
+    const next = after(r, r.next_at, n);
     const kind = r.format === "video" ? "reel" : media.length > 1 ? "carousel" : "photo";
     const id = `d_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
-    // the guard on `made` and the upkeep lock keep a copy from being made twice
-    await env.DB.batch([
+    // the draft is made only while the rule is still as read (not stopped or edited since), in the update's transaction
+    const [made] = await env.DB.batch<{ id: string }>([
       env.DB.prepare(
-        "INSERT INTO drafts (id, kind, account, payload, source, created_by, user_id, status, created_at, updated_at, workspace_id) VALUES (?1, ?2, ?3, ?4, 'pwa', 'owner', ?5, 'draft', ?6, ?6, ?7)",
-      ).bind(id, kind, r.account, JSON.stringify(payload), r.created_by, nowS, r.workspace_id),
+        `INSERT INTO drafts (id, kind, account, payload, source, created_by, user_id, status, created_at, updated_at, workspace_id, repeat_of)
+         SELECT ?1, ?2, ?3, ?4, 'pwa', 'owner', ?5, 'draft', ?6, ?6, ?7, ?8
+          WHERE EXISTS (SELECT 1 FROM repeats WHERE workspace_id = ?7 AND item_key = ?8 AND made = ?9 AND next_at = ?10)
+         RETURNING id`,
+      ).bind(
+        id,
+        kind,
+        r.account,
+        JSON.stringify(payload),
+        r.created_by,
+        nowS,
+        r.workspace_id,
+        r.item_key,
+        r.made,
+        r.next_at,
+      ),
       save(r, next, "made = made + 1, "),
     ]);
+    if (!made.results.length) continue;
     out.made++;
     if (next === null) out.ended++;
     titles.set(r.workspace_id, [...(titles.get(r.workspace_id) ?? []), title]);

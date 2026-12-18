@@ -597,6 +597,10 @@
         "texts": {
           "type": "json",
           "description": "a YouTube video's title, languages, tags and translations (JSON); NULL: none"
+        },
+        "repeat_of": {
+          "type": "text",
+          "description": "the source item (its key) a repeat copy was made from; NULL: not a copy"
         }
       },
       "indexes": [
@@ -2183,6 +2187,11 @@
           "type": "int",
           "notNull": true,
           "default": 0
+        },
+        "anchor_at": {
+          "type": "timestamp",
+          "notNull": true,
+          "description": "the first cycle's due time: every copy is placed from it, so a daylight-saving change never sticks"
         },
         "next_at": {
           "type": "timestamp",

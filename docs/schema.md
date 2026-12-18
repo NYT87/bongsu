@@ -209,6 +209,7 @@ Proposed posts (from agents, the app, the Drive inbox) waiting to be scheduled o
 | `workspace_id` | text | no | "default" |  |
 | `user_id` | text | yes |  | the person who made it (app uploads); NULL for an agent key's |
 | `texts` | json | yes |  | a YouTube video's title, languages, tags and translations (JSON); NULL: none |
+| `repeat_of` | text | yes |  | the source item (its key) a repeat copy was made from; NULL: not a copy |
 
 Index `drafts_workspace`: (workspace_id, status).
 Index `drafts_status_created`: (status, created_at).
@@ -541,6 +542,7 @@ A published item put back in the plan on a cycle: each copy is made as a draft a
 | `until_at` | timestamp | yes |  | no copy due after it; NULL: no end date |
 | `times` | int | yes |  | copies in all; NULL: no count |
 | `made` | int | no | 0 |  |
+| `anchor_at` | timestamp | no |  | the first cycle's due time: every copy is placed from it, so a daylight-saving change never sticks |
 | `next_at` | timestamp | yes |  | the next copy's due time; NULL: ended |
 | `created_by` | text | yes |  | users.id |
 | `created_at` | timestamp | no |  |  |
