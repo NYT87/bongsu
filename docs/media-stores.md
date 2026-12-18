@@ -44,7 +44,7 @@ the inbox's cron run. A broken instance store is told to the instance admins
 | Publishing (`core/tick.ts`) | `stat` each approved file in its own store just before publishing: it must still exist with the approved checksum |
 | Media links (`core/media.ts`) | `publicUrl` when the file's store has it (Instagram fetches the store directly); otherwise a signed `/m/<store>/<id>` link that `stat`s and `stream`s the file, ranges included |
 | The inbox (`core/inbox.ts`) | per workspace, at most `INBOX_WORKSPACES_PER_RUN` of them per run, in turn: `resolve("<media_folder>/inbox")` in each of its stores (its own, plus the instance's), `list` each project, `readText` the caption files; a store that fails doesn't stop the others. Drafts go to the workspace being scanned; the old `inbox_workspace` picker is gone |
-| Cleanup (`core/cleanup.ts`) | `move` posted media (a post as its folder) to `<media_folder>/_posted/` in its own store, `ensureFolder` |
+| Cleanup (`core/cleanup.ts`) | `move` posted media (a post as its folder) to `<media_folder>/_posted/` in its own store, `ensureFolder`; an item in an active repeat series (the source or a copy) stays until the series ends, because a moved file gets a new id in S3 and local stores |
 | The app (`api/pwa/approve.ts`, `uploads.ts`) | `resolve` / `list` / `stat` an item's media for the approval page; `createUpload` in the store the owner picks |
 
 **References.** Approvals, plan items and drafts store `{store, id, checksum}`. The checksum is whatever the store

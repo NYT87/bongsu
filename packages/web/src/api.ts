@@ -140,6 +140,9 @@ export interface Item {
     at: string | null;
     results: Results | null;
   } | null;
+  /** The cycle a published post repeats on (null: none) and whether it can be set; `until` is a date, `next` a stamp. */
+  repeat?: { everyDays: number; until: string | null; times: number | null; made: number; next: string | null } | null;
+  repeatable?: boolean;
   /** Its job failed: why, and whether approving again starts it over (not when the post may be live). */
   failed?: { error: string | null; again: boolean } | null;
   /** The server's fingerprint of what's shown; approving sends it back and is refused if the item changed since. */

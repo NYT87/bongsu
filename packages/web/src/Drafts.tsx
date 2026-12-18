@@ -194,8 +194,8 @@ function ScheduleForm({
   const [picked, setPicked] = useState([accounts.includes(d.account) ? d.account : accounts[0]]);
   const chosen = accounts.filter((a) => picked.includes(a)); // in the list's order
   const several = chosen.length > 1;
-  const [date, setDate] = useState(zoneShift(1));
-  const [time, setTime] = useState(kind === "reel" ? "18:00" : "19:00");
+  const [date, setDate] = useState(d.payload.date ?? zoneShift(1));
+  const [time, setTime] = useState(d.payload.time ?? (kind === "reel" ? "18:00" : "19:00"));
   const [name, setName] = useState(d.payload.name ?? d.id);
   const [slots, setSlots] = useState<Slot[]>([]);
   const single = (d.payload.media?.length ?? 0) === 1;

@@ -567,6 +567,31 @@ describe("moving posted media aside", () => {
     expect((await cleanMedia(await testEnv(env), { fetch: w.fetch, now: NOW })).moved).toBe(0);
   });
 
+  it("keeps the files of a repeat series where they are until it ends", async () => {
+    await env.DB.batch(
+      ["DELETE FROM media_cleanup", "DELETE FROM posted", "DELETE FROM repeats"].map((s) => env.DB.prepare(s)),
+    );
+    const dir = "UPLOADS/vlogs/CONTENT/20260823_LISBON/exports/shorts/instagram";
+    w.drivePut(`${dir}/short1_a.mp4`, { md5: MD5, mimeType: "video/mp4" });
+    w.drivePut("UPLOADS/vlogs/CONTENT/20260901_OTHER/exports/shorts/instagram/short2_b.mp4", {
+      md5: MD5,
+      mimeType: "video/mp4",
+    });
+    const source = await planItem({ folder: "vlogs/CONTENT/20260823_LISBON", name: "short1_a" });
+    const copy = await planItem({ folder: "vlogs/CONTENT/20260901_OTHER", name: "short2_b" });
+    await env.DB.prepare("UPDATE plan_items SET repeat_of = ?1 WHERE item_key = ?2").bind(source, copy).run();
+    await posted(source, "2026-10-19T00:00:00Z");
+    await posted(copy, "2026-10-19T01:00:00Z");
+    await env.DB.prepare(
+      "INSERT INTO repeats (workspace_id, item_key, every_days, tz, times, next_at, created_at, updated_at) VALUES ('default', ?1, 7, 'UTC', 3, 1, 0, 0)",
+    )
+      .bind(source)
+      .run();
+    expect((await cleanMedia(await testEnv(env), { fetch: w.fetch, now: NOW })).moved).toBe(0);
+    await env.DB.prepare("UPDATE repeats SET next_at = NULL").run(); // the series ended
+    expect((await cleanMedia(await testEnv(env), { fetch: w.fetch, now: NOW })).moved).toBe(2);
+  });
+
   it("starts an item only when the run's calls cover all its moves, _posted/'s look up included", async () => {
     await env.DB.batch(["DELETE FROM media_cleanup", "DELETE FROM posted"].map((s) => env.DB.prepare(s)));
     const dir = "UPLOADS/vlogs/CONTENT/20260823_LISBON/exports/shorts/instagram";

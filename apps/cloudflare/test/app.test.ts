@@ -4,6 +4,7 @@ import type { Verifiers } from "@bongsu/api/pwa/webauthn";
 import { setAccountSettings, upsertConnection } from "@bongsu/core/accounts";
 import type { Env } from "@bongsu/core/env";
 import { sha256Hex } from "@bongsu/core/formats/approved";
+import { makeRepeats, REPEAT_LEAD_S } from "@bongsu/core/repeats";
 import { tick } from "@bongsu/core/tick";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -903,5 +904,171 @@ describe("caption rules per account", () => {
     expect((await post("/app-api/approve/options", { key })).status).toBe(200);
     await setAccountSettings(env.DB, "demo_travel", { captionRules: {} }, 0);
     expect((await post("/app-api/approve/options", { key })).status).toBe(409); // Review Focus 1: {} keeps the default
+  });
+});
+
+describe("repeating a published post (#247)", () => {
+  const KEY = "post:20260901_DEMO/rocks";
+  const FILE = { store: "drive", id: "" };
+  const DAY = 86400;
+  const rule = () =>
+    env.DB.prepare("SELECT * FROM repeats WHERE item_key = ?1")
+      .bind(KEY)
+      .first<Record<string, number | string | null>>();
+  const copies = async () =>
+    (await env.DB.prepare("SELECT * FROM drafts WHERE status = 'draft' ORDER BY created_at, id").all()).results.map(
+      (d) => ({ ...d, payload: JSON.parse(d.payload as string) }),
+    );
+  const run = (at: number) => makeRepeats(e, { fetch: w.fetch, now: new Date(at * 1000) });
+  const repeat = (b: Record<string, unknown>) => post("/app-api/item/repeat", { key: KEY, ...b });
+
+  /** A published, app-made post (one photo) with its texts. */
+  async function seed(o: { published?: boolean; format?: string | null; account?: string } = {}) {
+    await signUp();
+    FILE.id = w.drivePut("UPLOADS/inbox/20260901_DEMO/rocks.jpg", { md5: MD5, mimeType: "image/jpeg" });
+    await env.DB.prepare(
+      `INSERT INTO plan_items (item_key, format, account, folder, name, due_at, options, hold, sort, created_at, updated_at, workspace_id, content, caption, comment, comment2, alt, media)
+       VALUES (?1, ?2, ?3, 'vlogs/CONTENT/20260901_DEMO', 'rocks', 1790000000, '{"location":"111"}', 0, 1, 0, 0, 'default', 'db', 'Rocks', 'Been?', 'More', 'Alt text', ?4)`,
+    )
+      .bind(KEY, o.format ?? null, o.account ?? "demo_travel", JSON.stringify([FILE]))
+      .run();
+    if (o.published !== false)
+      await env.DB.prepare(
+        "INSERT INTO posted (item_key, account, source, published_at) VALUES (?1, 'demo_travel', 'scheduler', 1790000000)",
+      )
+        .bind(KEY)
+        .run();
+  }
+
+  it("sets a rule on a published post only, with an end, and stops it", async () => {
+    await seed({ published: false });
+    expect((await repeat({ every: 1, unit: "weeks", times: 2 })).status).toBe(409);
+    await env.DB.prepare(
+      "INSERT INTO posted (item_key, account, source, published_at) VALUES (?1, 'demo_travel', 'scheduler', 1790000000)",
+    )
+      .bind(KEY)
+      .run();
+    expect((await repeat({ every: 1, unit: "weeks" })).status).toBe(400); // no end: endless
+    expect((await repeat({ every: 0, times: 2 })).status).toBe(400);
+    expect((await repeat({ every: 1, times: 99 })).status).toBe(400);
+    expect((await repeat({ every: 1, until: "2020-01-01" })).status).toBe(400); // nothing falls before it
+    const ok = await repeat({ every: 2, unit: "weeks", times: 3 });
+    expect(ok.status).toBe(200);
+    const r = await rule();
+    expect(r).toMatchObject({ every_days: 14, times: 3, made: 0, until_at: null });
+    expect(Number(r!.next_at)).toBeGreaterThan(Date.now() / 1000 + 3 * DAY);
+    const item = (await (await call(`/app-api/item?key=${encodeURIComponent(KEY)}`)).json()) as {
+      repeat: { everyDays: number; times: number; made: number };
+      repeatable: boolean;
+    };
+    expect(item).toMatchObject({ repeatable: true, repeat: { everyDays: 14, times: 3, made: 0 } });
+    expect(await (await repeat({ every: null })).json()).toEqual({ key: KEY, repeat: null });
+    expect(await rule()).toBeNull();
+  });
+
+  it("refuses a Story and a YouTube video", async () => {
+    await seed({ format: "story" });
+    expect((await repeat({ every: 1, times: 2 })).status).toBe(400);
+    expect(
+      ((await (await call(`/app-api/item?key=${encodeURIComponent(KEY)}`)).json()) as { repeatable: boolean })
+        .repeatable,
+    ).toBe(false);
+    await env.DB.prepare("UPDATE plan_items SET format = NULL, account = 'main' WHERE item_key = ?1").bind(KEY).run();
+    expect((await repeat({ every: 1, times: 2 })).status).toBe(400);
+  });
+
+  it("makes a draft a few days ahead, once, and ends the series after its copies", async () => {
+    await seed();
+    await repeat({ every: 1, unit: "weeks", times: 2 });
+    const first = Number((await rule())!.next_at);
+    await run(first - REPEAT_LEAD_S - 60);
+    expect(await copies()).toEqual([]); // not yet in the window
+    await run(first - DAY);
+    await run(first - DAY + 60); // the same window again: no second copy
+    const [d, ...rest] = await copies();
+    expect(rest).toEqual([]);
+    expect(d).toMatchObject({ kind: "photo", account: "demo_travel", source: "pwa", workspace_id: "default" });
+    expect(d.payload).toMatchObject({
+      caption: "Rocks",
+      comment: "Been?",
+      comment2: "More",
+      alt: "Alt text",
+      media: [FILE],
+      name: "rocks-r1",
+      folder: "20260901_DEMO",
+      repeat_of: KEY,
+    });
+    expect(d.payload).not.toHaveProperty("options"); // the location isn't carried over
+    expect(await rule()).toMatchObject({ made: 1, next_at: first + 7 * DAY });
+    await run(first + 7 * DAY - DAY);
+    expect(await rule()).toMatchObject({ made: 2, next_at: null }); // times: 2
+    expect((await copies()).length).toBe(2);
+  });
+
+  it("skips a time upkeep missed, ends when the source is gone and leaves an archived workspace alone", async () => {
+    await seed();
+    await repeat({ every: 1, times: 5 });
+    const first = Number((await rule())!.next_at);
+    await run(first + 60); // late: no copy, on to the next
+    expect(await copies()).toEqual([]);
+    expect(Number((await rule())!.next_at)).toBeGreaterThan(first + 60);
+    await env.DB.prepare("UPDATE repeats SET next_at = ?1").bind(first).run();
+    await env.DB.prepare("UPDATE workspaces SET archived_at = 1 WHERE id = 'default'").run();
+    await run(first - DAY);
+    await env.DB.prepare("UPDATE workspaces SET archived_at = NULL WHERE id = 'default'").run();
+    expect(await copies()).toEqual([]);
+    await env.DB.prepare("DELETE FROM plan_items WHERE item_key = ?1").bind(KEY).run();
+    await run(first - DAY);
+    expect((await rule())!.next_at).toBeNull();
+    expect(await copies()).toEqual([]);
+  });
+
+  it("leaves a copy to approve: scheduling it carries nothing over and nothing publishes without a passkey", async () => {
+    await seed();
+    await env.DB.prepare(
+      "INSERT INTO approvals (item_key, due_at, approved_at, approved_by, caption_sha, comment_sha, media) VALUES (?1, 1790000000, 1, 'owner@app', 'a', 'b', '[]')",
+    )
+      .bind(KEY)
+      .run();
+    const before = await env.DB.prepare("SELECT * FROM approvals").all();
+    await repeat({ every: 1, times: 2 });
+    const first = Number((await rule())!.next_at);
+    await run(first - DAY);
+    const [d] = (await copies()) as unknown as { id: string; payload: Record<string, string> }[];
+    const s = await post(`/app-api/drafts/${d.id}/schedule`, {
+      account: "demo_travel",
+      date: d.payload.date,
+      time: d.payload.time,
+      caption: d.payload.caption,
+      comment: "",
+    });
+    expect(s.status).toBe(200);
+    const { key } = (await s.json()) as { key: string };
+    expect(key).not.toBe(KEY);
+    expect(
+      await env.DB.prepare("SELECT repeat_of, options FROM plan_items WHERE item_key = ?1").bind(key).first(),
+    ).toEqual({
+      repeat_of: KEY,
+      options: "{}",
+    });
+    expect((await env.DB.prepare("SELECT * FROM approvals").all()).results).toEqual(before.results);
+    for (const t of ["approvals", "posted", "jobs", "trial_posts", "media_cleanup"])
+      expect(await env.DB.prepare(`SELECT 1 FROM ${t} WHERE item_key = ?1`).bind(key).first()).toBeNull();
+    const item = (await (await call(`/app-api/item?key=${encodeURIComponent(key)}`)).json()) as { approved: unknown };
+    expect(item.approved ?? null).toBeNull();
+    // the scheduler publishes nothing for it
+    await tick(e, { fetch: w.fetch, now: new Date(first * 1000 + 60_000), intervalS: 60 }, "instagram");
+    expect(await env.DB.prepare("SELECT 1 FROM posted WHERE item_key = ?1").bind(key).first()).toBeNull();
+    // an agent key has no way in
+    cookie = "";
+    expect(
+      (
+        await call("/app-api/item/repeat", {
+          method: "POST",
+          headers: { Authorization: "Bearer bongsu_x" },
+          body: JSON.stringify({ key: KEY, every: null }),
+        })
+      ).status,
+    ).toBe(401);
   });
 });

@@ -29,6 +29,7 @@ import { steps as approvalWorkspace } from "./0032_approval_workspace";
 import { steps as workspaceKeyIndexes } from "./0033_workspace_key_indexes";
 import { steps as workspaceKeys } from "./0034_workspace_keys";
 import { steps as approvalOptions } from "./0035_approval_options";
+import { steps as repeats } from "./0039_repeats";
 
 export const MIGRATIONS: Migration[] = [
   {
@@ -68,4 +69,5 @@ export const MIGRATIONS: Migration[] = [
   { name: "0033_workspace_key_indexes", steps: workspaceKeyIndexes },
   { name: "0034_workspace_keys", steps: workspaceKeys },
   { name: "0035_approval_options", steps: approvalOptions },
+  { name: "0039_repeats", steps: repeats },
 ];
