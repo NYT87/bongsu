@@ -19,12 +19,14 @@ export const PAGE = 50;
 type Stored = Upload & { read?: number };
 /** Where the list goes on: the page after `after`, its last video. `next`: "" from the top, null when nothing is
  *  older. A list whose last video isn't `after` was written by someone else meanwhile: it goes on from the top.
- *  `total`: how many videos YouTube counts on the channel, as of the list's latest page. */
+ *  `total`: how many videos YouTube counts on the channel, as of the list's latest page; `sought`: the total the
+ *  videos it left out were last looked for at. */
 interface More {
   list: string | null;
   next: string | null;
   after: string | null;
   total: number | null;
+  sought?: number | null;
 }
 
 const UPSERT =
@@ -85,6 +87,23 @@ const goesOn = (items: Stored[], more: More | null) =>
 const leftOut = (items: Stored[], more: More | null) =>
   more?.next === null && more.total !== null ? Math.max(0, more.total - items.length) : 0;
 
+/** The channel's lists of its videos and of its Shorts, beside its uploads `UU…`: YouTube answers them whole where the
+ *  uploads list leaves videos out. Not documented; a channel without Shorts or videos has no such list (404). Lives
+ *  (`UULV…`) aren't looked for. */
+const kindLists = (uploads: string) => ["UULF", "UUSH"].map((p) => p + uploads.slice(2));
+
+/** Puts videos in a list, newest first, each before the first older one; one older than them all at the end only
+ *  when the list is read to the end, else the videos between would look read. */
+function insertByDate(items: Stored[], uploads: Upload[], whole: boolean, now: number) {
+  for (const u of uploads) {
+    if (!u.when || items.some((x) => x.id === u.id)) continue;
+    const at = Date.parse(u.when);
+    const i = items.findIndex((x) => x.when && Date.parse(x.when) < at);
+    if (i >= 0) items.splice(i, 0, { ...u, read: now });
+    else if (whole) items.push({ ...u, read: now });
+  }
+}
+
 /** What a page says about them. */
 export const missingNote = (n: number) =>
   n === 1
@@ -140,8 +159,10 @@ export async function extendUploads(
     total: null,
   };
   const answer = () => ({ items, older: goesOn(items, more), missing: leftOut(items, more) });
+  // once for each total YouTube gives: a new upload changes it, so looking again isn't every hour
+  const seek = () => more.next === null && !!more.list && leftOut(items, more) > 0 && more.sought !== more.total;
   if (more.next && more.after !== items.at(-1)?.id) more.next = "";
-  if (!wanted()) return answer();
+  if (!wanted() && !seek()) return answer();
   const yt = await client(env, fetcher, channel);
   const known = new Set(items.map((u) => u.id));
   const save = () => {
@@ -172,6 +193,30 @@ export async function extendUploads(
       more.next = page.next;
       // the latest page's count stands: a video uploaded since isn't in the list yet
       more.total ??= page.total;
+    }
+    if (seek() && more.list) {
+      const lost: string[] = [];
+      let whole = true;
+      for (const of of kindLists(more.list)) {
+        let token: string | null = null;
+        do {
+          if (calls < 1) whole = false;
+          if (!whole) break;
+          calls--;
+          const page: Awaited<ReturnType<YouTube["uploadIds"]>> | null = await yt.uploadIds(of, token).catch((e) => {
+            if (e instanceof YouTubeRefused && e.status === 404) return null;
+            throw e;
+          });
+          for (const id of page?.ids ?? []) if (!known.has(id) && !lost.includes(id)) lost.push(id);
+          token = page?.next ?? null;
+        } while (token);
+      }
+      for (let i = 0; i < lost.length; i += PAGE) {
+        if (calls-- < 1) whole = false;
+        if (!whole) break;
+        insertByDate(items, await yt.uploadDetails(lost.slice(i, i + PAGE)), true, now);
+      }
+      if (whole) more.sought = more.total;
     }
   } catch (e) {
     // a page token YouTube no longer takes: the next read starts from the top, past the videos it knows
@@ -254,18 +299,11 @@ export async function findUploads(
   return found;
 }
 
-/** Puts videos in a channel's stored list, each before the first older one. One older than them all only joins a list
- *  read to the end: else the videos between would look read. */
+/** Puts videos in a channel's stored list by date. */
 async function addUploads(env: Env, channel: Account, uploads: Upload[], now: number) {
   const { items, more } = await stored(env, channel.id);
   const before = items.length;
-  for (const u of uploads) {
-    if (!u.when || items.some((x) => x.id === u.id)) continue;
-    const at = Date.parse(u.when);
-    const i = items.findIndex((x) => x.when && Date.parse(x.when) < at);
-    if (i >= 0) items.splice(i, 0, { ...u, read: now });
-    else if (more?.next === null) items.push({ ...u, read: now });
-  }
+  insertByDate(items, uploads, more?.next === null, now);
   if (items.length === before) return;
   const writes = [env.DB.prepare(UPSERT).bind(listKey(channel.id), JSON.stringify(items), 0)];
   if (more)

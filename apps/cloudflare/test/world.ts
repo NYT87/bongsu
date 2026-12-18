@@ -180,6 +180,9 @@ export class World {
   /** Videos `playlistItems.list` leaves out of the pages after the first, answering one of the first page again instead
    *  (YouTube does, on some channels). */
   ytLeftOut = new Set<string>();
+  /** The channel's lists of its videos (`UULF…`) and its Shorts (`UUSH…`), whole: YouTube's own fix for the above.
+   *  Off, they're not found, as on a channel without them. */
+  ytKindLists = false;
   /** Every `videos.update` call the fake accepted or refused, for assertions. */
   ytUpdates: { id: string; status: Record<string, unknown> }[] = [];
   ytComments: { video: string; text: string }[] = [];
@@ -685,6 +688,16 @@ export class World {
       const from = Number(url.searchParams.get("pageToken") ?? 0);
       if (Number.isNaN(from)) return json({ error: { message: "invalidPageToken" } }, 400);
       const to = from + Number(url.searchParams.get("maxResults") ?? 5);
+      const kind = /^UU(LF|SH)/.exec(url.searchParams.get("playlistId") ?? "")?.[1];
+      if (kind) {
+        if (!this.ytKindLists) return json({ error: { code: 404, errors: [{ reason: "playlistNotFound" }] } }, 404);
+        const of = this.ytUploads.filter((u) => /[HM]/.test(u.duration) === (kind === "LF"));
+        return json({
+          items: of.slice(from, to).map((u) => ({ contentDetails: { videoId: u.id } })),
+          pageInfo: { totalResults: of.length },
+          ...(to < of.length ? { nextPageToken: String(to) } : {}),
+        });
+      }
       return json({
         items: this.ytUploads.slice(from, to).map((u, i) => {
           const listed = from && this.ytLeftOut.has(u.id) ? this.ytUploads[i] : u;

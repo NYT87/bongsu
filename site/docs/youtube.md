@@ -202,8 +202,10 @@ earlier reads. Going further back, to the 90 days the series needs or to an olde
 them: 1 unit per 50.
 
 On some channels YouTube leaves videos out of that list: one page repeats videos of another instead. Bongsu compares what
-it read with YouTube's own count, and the calendar and the Videos page say how many older videos are missing. They are
-still on YouTube, but Bongsu doesn't show them or follow their stats.
+it read with YouTube's own count and then looks for the missing ones in the channel's separate lists of its videos and
+of its Shorts, which YouTube answers whole: 1 unit per 50 videos, once, and again only after a new upload. If some are
+still missing (a live, say), the calendar and the Videos page say how many. They are still on YouTube, but Bongsu
+doesn't show them or follow their stats until you upload stats for one, which adds it.
 
 The subscribers a video brought come from the **YouTube Analytics API**, which has its own quota, separate from the
 Data API's: one `reports.query` per channel per cron run for the videos due a sample (one more for every 50 beyond

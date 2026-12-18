@@ -115,6 +115,39 @@ describe("the stored list", () => {
     expect(await uploadsState(e, ch)).toEqual({ older: false, missing: 3 });
   });
 
+  it("finds the videos left out in the channel's lists of videos and of Shorts, once", async () => {
+    const ch = await main();
+    w.ytKindLists = true;
+    w.ytUploads = w.ytUploads.map((u, n) => (n % 3 ? u : { ...u, duration: "PT10M" })); // a third are long
+    w.ytLeftOut = new Set([id(60), id(120), id(121)]);
+    await channelUploads(e, w.fetch, ch, true, nowS);
+    const before = w.ytListCalls;
+    const all = await extendUploads(e, w.fetch, ch, { pages: 9 }, nowS);
+    expect(all).toMatchObject({ older: false, missing: 0 });
+    expect(ids(all.items)).toEqual(ids(w.ytUploads));
+    expect(w.ytListCalls - before).toBe(3 + 2 + 3); // the rest of the uploads, then the videos and the Shorts
+    const again = w.ytListCalls;
+    await extendUploads(e, w.fetch, ch, { pages: 9 }, nowS);
+    expect(w.ytListCalls).toBe(again);
+  });
+
+  it("looks once for a total, when the lists don't have them either", async () => {
+    const ch = await main();
+    w.ytLeftOut = new Set([id(60)]);
+    await channelUploads(e, w.fetch, ch, true, nowS);
+    expect(await extendUploads(e, w.fetch, ch, { pages: 9 }, nowS)).toMatchObject({ older: false, missing: 1 });
+    const before = w.ytListCalls;
+    expect((await extendUploads(e, w.fetch, ch, { pages: 9 }, nowS)).missing).toBe(1);
+    expect(w.ytListCalls).toBe(before); // not every hour
+    // a new upload changes the total: it looks again, and finds it now
+    w.ytKindLists = true;
+    w.ytUploads = [{ ...video(0), id: "new-a" }, ...w.ytUploads];
+    await channelUploads(e, w.fetch, ch, true, nowS);
+    const r = await extendUploads(e, w.fetch, ch, { pages: 9 }, nowS);
+    expect(r.missing).toBe(0);
+    expect(ids(r.items)).toEqual(ids(w.ytUploads));
+  });
+
   it("counts none when every video is listed", async () => {
     const ch = await main();
     await channelUploads(e, w.fetch, ch, true, nowS);
