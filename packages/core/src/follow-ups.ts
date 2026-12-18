@@ -112,19 +112,24 @@ export async function proposeFollowUps(env: Env, deps: StepDeps): Promise<{ prop
     )
       .bind(a.workspaceId, a.id, rule.since, nowS - METRICS_STOP_S, rule.withinHours * 3600, rule.threshold)
       .all<Hit>();
-    for (const h of hits.results) {
+    // marked posts are skipped before any lookup, so a spent mark costs no query on later runs
+    const fresh = hits.results.filter(
+      (h) => !marks.has(markOf(a.workspaceId, h.item_key).slice(FOLLOW_UP_MARK.length)),
+    );
+    const approvals =
+      rule.action === "repost" && fresh.length
+        ? await latestApprovalsFor(
+            env.DB,
+            fresh.map((h) => ({ workspaceId: a.workspaceId, key: h.item_key })),
+          )
+        : new Map<string, { media: { store: string }[] }>();
+    for (const h of fresh) {
       // a draft scheduleDraft would always refuse isn't proposed: a photo or carousel for YouTube, or a YouTube video
       // with its subtitle and thumbnail files for a platform that takes the video alone (the owner can't remove files)
       if (to?.platform === "youtube" && h.format !== "video") continue;
-      const approval =
-        rule.action === "repost"
-          ? (await latestApprovalsFor(env.DB, [{ workspaceId: a.workspaceId, key: h.item_key }])).get(
-              approvalRef(a.workspaceId, h.item_key),
-            )
-          : undefined;
+      const approval = approvals.get(approvalRef(a.workspaceId, h.item_key));
       if (to && to.platform !== "youtube" && h.format === "video" && (approval?.media.length ?? 0) > 1) continue;
       const mark = markOf(a.workspaceId, h.item_key);
-      if (marks.has(mark.slice(FOLLOW_UP_MARK.length))) continue;
       // claimed before anything is written: a post is proposed once, even if a later step fails
       const claimed = await env.DB.prepare(
         "INSERT INTO settings (key, value, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO NOTHING RETURNING key",
@@ -149,15 +154,11 @@ export async function proposeFollowUps(env: Env, deps: StepDeps): Promise<{ prop
       const note = [
         `${rule.metric} reached ${h.best} within ${rule.withinHours} h of ${title} on @${a.handle}: proposed by the account's follow-up rule`,
       ];
-      // S3 and local stores give a moved file a new id: only Drive's refs still point at it
-      const moved = await env.DB.prepare(
-        "SELECT 1 AS n FROM media_cleanup WHERE workspace_id = ?1 AND item_key = ?2 AND moved_at IS NOT NULL",
-      )
-        .bind(a.workspaceId, h.item_key)
-        .first();
-      if (moved && media.some((m) => m.store !== "drive" && !m.store.startsWith("drive-"))) {
+      // S3 and local stores give a moved file a new id (the cleanup moves it a day after posting): only Drive's refs
+      // survive, so any other ref is left out rather than proposed and broken later
+      if (media.some((m) => m.store !== "drive" && !m.store.startsWith("drive-"))) {
         media = [];
-        note.push("its media moved to _posted/: refuse this draft and upload the files as a new one");
+        note.push("its media is not in a Drive store and moves to _posted/: upload the files as a new draft");
       }
       const id = `d_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
       await env.DB.prepare(

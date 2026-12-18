@@ -66,10 +66,10 @@ the samples Bongsu already took, so it costs no extra calls, and it counts only 
 saved. A rule fires once per post, even if the draft is refused or the rule edited. The action is `repost` (a draft
 for another account of the workspace, with the post's caption and its approved files) or `comment` (YouTube only, for videos Bongsu published: a
 Shorts comment with the rule's `text` joins the queue). It only drafts: you schedule and approve it as always. After
-the media move, an S3 or local store has renamed the files, so a late repost comes without them and can't be
-scheduled: refuse it and upload the files as a new draft. Only YouTube accounts can comment, so a rule on another
+posting, an S3 or local store renames the files, so a repost from one comes without them and can't be
+scheduled: refuse it and upload the files as a new draft (Drive keeps its files). Only YouTube accounts can comment, so a rule on another
 platform can't (Instagram comments are not covered). A repost takes the post's format: a photo or carousel isn't
-proposed for a YouTube channel, and only the video file of a YouTube video goes to another platform.
+proposed for a YouTube channel, and a YouTube video that has subtitle or thumbnail files isn't proposed for another platform.
 
 ## Branding
 
