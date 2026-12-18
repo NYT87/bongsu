@@ -12,7 +12,7 @@
 
 | Worker | Entry | Does |
 |---|---|---|
-| `bongsu` | `apps/cloudflare/src/index.ts` | `/app-api/*` (the owner's app, passkey session), `/admin-api/*` (the dashboard, its own session), `/v1/*` and `/mcp` (agents, API keys), `/m/*` (signed media links Instagram downloads from), `/icon/<hash>.png` (a workspace's icon, public, addressed by its content's hash), `/health`, and the app's static files |
+| `bongsu` | `apps/cloudflare/src/index.ts` | `/app-api/*` (the owner's app, passkey session), `/admin-api/*` (the dashboard, its own session), `/v1/*` and `/mcp` (agents, API keys), `/m/*` (signed media links Instagram downloads from), `/app-api/share/*` (preview links: signed out, read-only), `/icon/<hash>.png` (a workspace's icon, public, addressed by its content's hash), `/health`, and the app's static files |
 | `bongsu-cron` | `apps/cloudflare/src/cron.ts` | the scheduled runs only, so each run starts a small bundle and stays inside the free plan's CPU limit |
 
 Both use the same D1 database and the same secrets. The app is built from `packages/web/` into `packages/web/dist` and served by `bongsu`
@@ -91,7 +91,7 @@ when showing and entering them). The main tables:
 |---|---|
 | Workspaces | `workspaces`, `workspace_settings` (time zone, digest hour), `users` (own time zone), `memberships` |
 | Accounts | `accounts`, `connections` |
-| Plan | `plan_items`, `approvals`, `posted`, `trial_posts` |
+| Plan | `plan_items`, `approvals`, `posted`, `trial_posts`, `share_links`, `share_comments` |
 | Scheduler | `jobs`, `locks`, `settings`, `audit` |
 | Drafts and inbox | `drafts`, `inbox_seen`, `media_cleanup` (keyed by store and file id) |
 | Shorts | `shorts_comments`, `shorts_commented` |
