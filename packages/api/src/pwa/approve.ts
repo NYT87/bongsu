@@ -24,7 +24,7 @@ import { checkTexts, parseTexts, type YouTubeTexts } from "@bongsu/core/formats/
 import { mediaStores } from "@bongsu/core/media/index";
 import { isMedia, isVideo, type MediaEntry } from "@bongsu/core/media/store";
 import { platform } from "@bongsu/core/platforms/index";
-import { trialModeOf } from "@bongsu/core/platforms/instagram";
+import { type TrialMode, trialModeOf } from "@bongsu/core/platforms/instagram";
 import { type Format, formatLabel } from "@bongsu/core/platforms/types";
 import {
   MediaRolesError,
@@ -47,6 +47,8 @@ export interface Resolved {
   /** Whether a Trial Reel copy follows the post (mode both, its own or its account's default): part of what is
    *  approved. A Trial Reel only is in `options` and approved through optionsSha. */
   trial: boolean;
+  /** How the Reel goes out (its own choice, else the account's default), as the owner sees it before approving. */
+  trialMode: TrialMode;
   /** The account's platform, and what it calls this post ("Reel"…). */
   platform: string;
   label: string;
@@ -260,6 +262,8 @@ export async function resolveItem(
   const opts = itemOptions(i);
   const tf = await trialFor(env.DB, i);
   // only a Trial-only choice changes what goes out; `both` here posts the regular Reel with no copy
+  if (tf.explicit && tf.mode !== "regular" && i.format && i.format !== "video")
+    problems.push("Trial Reels are for Reels only: choose regular");
   if (tf.explicit && tf.mode === "trial" && !tf.capable)
     problems.push(`Trial Reels aren't possible on ${i.account}: choose regular`);
   const r: Resolved = {
@@ -269,6 +273,7 @@ export async function resolveItem(
     postFormat: i.format ?? null,
     options: opts,
     trial: tf.on,
+    trialMode: tf.mode,
     platform: acc?.platform ?? "unknown",
     label: formatLabel(plat, i.format),
     account: i.account,
@@ -341,6 +346,7 @@ async function resolveShort(env: Env, key: string, workspaceId: string): Promise
     postFormat: null,
     options: {},
     trial: false,
+    trialMode: "regular",
     platform: acc?.platform ?? "youtube",
     label: "Shorts comment",
     account: row.channel,

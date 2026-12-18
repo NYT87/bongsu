@@ -472,7 +472,15 @@ export function ItemPage({
         <LocationCard keyId={keyId} location={item.location ?? null} onSaved={reload} />
       )}
       {!item.posted && feature(item.platform, "trial") && item.trial && (
-        <TrialCard keyId={keyId} account={item.account} trial={item.trial} onSaved={reload} />
+        <TrialCard
+          keyId={keyId}
+          account={item.account}
+          trial={item.trial}
+          onSaved={() => {
+            setDone(null); // the choice is part of what was approved
+            reload();
+          }}
+        />
       )}
       {moved && (
         <p className="ds-alert ds-alert--ok small" role="status">
@@ -845,6 +853,7 @@ export function TrialCard({
           onChange={(m) => !busy && save(m)}
         />
         <p className="muted small">{t("trial.note")}</p>
+        {!trial.capable && trial.mode === "both" && <p className="muted small">{t("trial.unavailable")}</p>}
         <p className="muted small">
           {trial.explicit ? (
             <>

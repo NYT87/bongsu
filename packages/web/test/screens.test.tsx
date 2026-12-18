@@ -192,6 +192,7 @@ describe("the workspace picker", () => {
 describe("the Trial Reel copy", () => {
   const trial = {
     on: true,
+    capable: true,
     mode: "both" as const,
     byDefault: "both" as const,
     explicit: false,
@@ -214,7 +215,14 @@ describe("the Trial Reel copy", () => {
 });
 
 describe("the Trial Reels choice", () => {
-  const base = { on: false, mode: "regular" as const, byDefault: "both" as const, explicit: true, state: "planned" };
+  const base = {
+    on: false,
+    capable: true,
+    mode: "regular" as const,
+    byDefault: "both" as const,
+    explicit: true,
+    state: "planned",
+  };
   const card = (t: Partial<typeof base>) =>
     render(
       <TrialCard
@@ -239,6 +247,31 @@ describe("the Trial Reels choice", () => {
       { key: "reel:x/y", mode: "trial" },
       { key: "reel:x/y", mode: null },
     ]);
+  });
+});
+
+describe("an unavailable Trial Reels choice", () => {
+  it("says a Both choice on an account that can't post Trial Reels goes out regular", () => {
+    render(
+      <TrialCard
+        keyId="reel:x/y"
+        account="demo_running"
+        trial={{
+          on: false,
+          capable: false,
+          mode: "both",
+          byDefault: "regular",
+          explicit: true,
+          state: "planned",
+          error: null,
+          permalink: null,
+          at: null,
+          results: null,
+        }}
+        onSaved={() => {}}
+      />,
+    );
+    expect(screen.getByText(/this Reel goes out as a regular Reel/)).toBeTruthy();
   });
 });
 

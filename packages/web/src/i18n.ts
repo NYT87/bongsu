@@ -400,6 +400,7 @@ export const en = {
   "trial.both": "Both",
   "trial.note":
     "A Trial Reel is shown to non-followers first and reaches your followers too if it does well. Both: the regular Reel, then the same video as a Trial Reel.",
+  "trial.unavailable": "Trial Reels aren't possible on this account: this Reel goes out as a regular Reel.",
   "trial.set": "Set for this Reel.",
   "trial.defaultIs": "'s default is {state}.",
   "trial.following": "Following",

@@ -744,6 +744,7 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
       ]);
       trial = {
         on: sw.on,
+        capable: sw.capable,
         mode: sw.mode,
         byDefault: sw.byDefault,
         explicit: sw.explicit,
@@ -972,6 +973,9 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
       if (mode !== null && trialModeOf(mode) !== mode) throw new ops.ApiError(400, "mode is regular, trial or both");
       const i = await getItem(c.env.DB, key, me(c).workspaceId);
       if (!i) throw new ops.ApiError(404, `${key} isn't planned`);
+      // only a Reel (a video, or a post not yet decided) can go out as a Trial Reel
+      if ((mode === "trial" || mode === "both") && i.format && i.format !== "video")
+        throw new ops.ApiError(409, "Trial Reels are for Reels only");
       if ((mode === "trial" || mode === "both") && !(await trialFor(c.env.DB, i)).capable)
         throw new ops.ApiError(409, "Trial Reels aren't possible on this account");
       const r = await setOption(c, key, "trial", mode);

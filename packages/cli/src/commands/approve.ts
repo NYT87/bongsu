@@ -7,6 +7,7 @@ interface Summary {
   key: string;
   account: string;
   due: string | null;
+  trial_mode?: "regular" | "trial" | "both" | null;
   caption: string | null;
   comment: string | null;
   comment2: string | null;
@@ -22,6 +23,10 @@ const path = (key: string) => `/v1/approve/${encodeURIComponent(key)}`;
 /** What the owner is about to approve, as the app shows it: texts, media and the checks that didn't pass. */
 function describe(s: Summary): string {
   const lines = [`${s.key}`, `account  ${s.account}`, `due      ${s.due ?? "(not scheduled)"}`];
+  if (s.trial_mode)
+    lines.push(
+      `reel     ${{ regular: "regular", trial: "Trial Reel only", both: "regular and Trial Reel" }[s.trial_mode]}`,
+    );
   for (const f of ["caption", "comment", "comment2", "alt"] as const) if (s[f]) lines.push("", `${f}:`, s[f]);
   if (s.media.length) lines.push("", "media:", ...s.media.map((m) => `  ${m.name}  ${m.checksum}`));
   const warnings = s.lint.filter((l) => l.status !== "PASS");

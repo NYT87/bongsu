@@ -184,6 +184,15 @@ export async function scheduleDraft(
         ...(isObject(b.options) ? b.options : {}),
       });
     } else if (!plat.options.some((o) => o.key === "location")) options = {};
+    else if (format === "video" && isObject(p.options)) {
+      // a Reel draft's own choices (Trial Reel only, cover frame…) go with it, or the account's default would decide
+      try {
+        options = validateOptions(plat, "video", { ...p.options, ...options });
+      } catch (e) {
+        if (e instanceof OptionsError) throw new ScheduleError(400, at(e.message));
+        throw e;
+      }
+    }
     const taken = story ? null : await slotTaken(env.DB, account, due, tz, { workspaceId, key });
     if (taken) {
       const free = await freeSlots(env.DB, account, due, tz, { workspaceId, key });

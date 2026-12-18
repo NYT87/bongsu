@@ -132,6 +132,7 @@ export interface Item {
   /** The Trial Reel copy, on accounts that post one (null otherwise): planned → pending … → published. */
   trial?: {
     on: boolean;
+    capable: boolean;
     mode: "regular" | "trial" | "both";
     byDefault: "regular" | "both";
     explicit: boolean;

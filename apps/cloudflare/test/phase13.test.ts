@@ -277,6 +277,14 @@ describe("Trial Reels", () => {
     ).toBeNull();
   });
 
+  it("a Trial Reels choice is refused on an item that isn't a Reel", async () => {
+    const call = await signedIn();
+    const { key } = await seedReel(w, { account: "demo_running", approve: false });
+    await env.DB.prepare("UPDATE plan_items SET format = 'image' WHERE item_key = ?1").bind(key).run();
+    const r = await call("/app-api/item/trial", { method: "POST", body: JSON.stringify({ key, mode: "trial" }) });
+    expect(r.status).toBe(409);
+  });
+
   it("each Reel's switch beats the account's default, both ways", async () => {
     const call = await signedIn();
     const post = (path: string, b: unknown) => call(path, { method: "POST", body: JSON.stringify(b) });
