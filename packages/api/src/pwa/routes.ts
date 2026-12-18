@@ -1205,7 +1205,7 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
   // Reusable texts (core/snippets.ts): copied into a text on the client, so nothing here touches an approval.
   const snippetsBody = async (c: C) => ({
     snippets: await listSnippets(c.env.DB, me(c).workspaceId),
-    accounts: (await listAccounts(c.env.DB, { workspaceId: me(c).workspaceId })).map((a) => a.id),
+    accounts: (await listAccounts(c.env.DB, { workspaceId: me(c).workspaceId, all: true })).map((a) => a.id),
   });
   app.get(`${P}/snippets`, async (c) => c.json(await snippetsBody(c)));
   app.post(`${P}/snippets`, async (c) => {
@@ -1213,7 +1213,6 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     const problem = snippetProblem(b);
     if (problem) return c.json({ error: problem }, 400);
     const workspaceId = me(c).workspaceId;
-    if (b.id !== undefined && typeof b.id !== "string") return c.json({ error: "id must be a string" }, 400);
     const acc = b.account == null ? null : await findAccount(c.env.DB, b.account as string, workspaceId);
     if (b.account != null && !acc) return c.json({ error: "no such account" }, 400);
     const id = await saveSnippet(

@@ -100,6 +100,8 @@ describe("snippets in the app", () => {
     expect(await bad({ name: " ", text: "x" })).toBe(400);
     expect(await bad({ name: "a", text: "x".repeat(2201) })).toBe(400);
     expect(await bad({ name: "a", text: "x", account: "nope" })).toBe(400);
+    expect(await bad(null)).toBe(400);
+    expect(await bad({ id: "", name: "a", text: "x" })).toBe(400);
     await env.DB.prepare(
       "INSERT INTO workspaces (id, name, created_at) VALUES ('b', 'Workspace B', 0) ON CONFLICT (id) DO NOTHING",
     ).run();

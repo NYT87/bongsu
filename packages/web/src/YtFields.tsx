@@ -86,7 +86,10 @@ export function YtTitle({
       <SnippetPicker
         snippets={snippets}
         onPick={(x) =>
-          onChange({ ...value, texts: { ...value.texts, title: insertAt(value.texts.title, field.current, x) } })
+          onChange({
+            ...value,
+            texts: { ...value.texts, title: insertAt(value.texts.title, field.current, x.replace(/\s*\n\s*/g, " ")) },
+          })
         }
       />
       <Counter n={value.texts.title.length} max={YT_TITLE_MAX} />
