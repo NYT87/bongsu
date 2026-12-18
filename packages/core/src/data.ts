@@ -18,6 +18,7 @@ import {
 } from "./formats/time";
 import type { YouTubeTexts } from "./formats/youtube-texts";
 import { FolderError, mediaPath } from "./media/folders";
+import { type TrialMode, trialModeOf } from "./platforms/instagram";
 import type { Format } from "./platforms/types";
 import { jsonList } from "./sql";
 
@@ -83,15 +84,17 @@ export async function trialDefault(
   return { capable: true, on: trialDefaultOn(a) };
 }
 
-/** Whether this Reel gets a trial copy: its own switch, else the account's default. */
+/** How this Reel goes out: its own mode, else the account's default (both if on, regular if off). `on` still means
+ *  "a trial copy follows" (mode both); a Trial Reel only queues no copy. */
 export async function trialFor(
   db: Db,
   i: Pick<PlanItem, "account" | "options" | "workspace_id">,
-): Promise<{ capable: boolean; on: boolean; byDefault: boolean; explicit: boolean }> {
+): Promise<{ capable: boolean; on: boolean; mode: TrialMode; byDefault: TrialMode; explicit: boolean }> {
   const d = await trialDefault(db, i.account, i.workspace_id);
-  const t = itemOptions(i).trial;
-  const explicit = typeof t === "boolean";
-  return { capable: d.capable, byDefault: d.on, explicit, on: d.capable && (explicit ? t === true : d.on) };
+  const own = trialModeOf(itemOptions(i).trial);
+  const byDefault: TrialMode = d.on ? "both" : "regular";
+  const mode = own ?? byDefault;
+  return { capable: d.capable, mode, byDefault, explicit: own !== null, on: d.capable && mode === "both" };
 }
 
 /** "<project folder>/<name>": the part of item_key after "reel:" / "post:" */

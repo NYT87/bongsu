@@ -24,6 +24,7 @@ import { checkTexts, parseTexts, type YouTubeTexts } from "@bongsu/core/formats/
 import { mediaStores } from "@bongsu/core/media/index";
 import { isMedia, isVideo, type MediaEntry } from "@bongsu/core/media/store";
 import { platform } from "@bongsu/core/platforms/index";
+import { trialModeOf } from "@bongsu/core/platforms/instagram";
 import { type Format, formatLabel } from "@bongsu/core/platforms/types";
 import {
   MediaRolesError,
@@ -43,7 +44,8 @@ export interface Resolved {
   postFormat: Format | null;
   /** The platform's options for this post (Instagram: location, coverMs, trial). */
   options: Record<string, unknown>;
-  /** Whether a Trial Reel copy follows the post (its switch, else its account's default): part of what is approved. */
+  /** Whether a Trial Reel copy follows the post (mode both, its own or its account's default): part of what is
+   *  approved. A Trial Reel only is in `options` and approved through optionsSha. */
   trial: boolean;
   /** The account's platform, and what it calls this post ("Reel"…). */
   platform: string;
@@ -100,9 +102,9 @@ export interface Snapshot {
   /** sha256 of a YouTube video's texts (canonical JSON); null off YouTube. */
   textsSha256: string | null;
   media: string[];
-  /** A Trial Reel copy goes out too: turning it on later would add a post nobody approved (#93). */
+  /** A Trial Reel copy goes out too (mode both): turning it on later would add a post nobody approved (#93). */
   trial: boolean;
-  /** The location and cover frame (optionsSha): changing them after approval must not change the post. */
+  /** The location, cover frame and a Trial Reel only (optionsSha): changing them after approval must not change the post. */
   optionsSha256: string;
 }
 
@@ -256,13 +258,16 @@ export async function resolveItem(
   if (posted) problems.push("already published");
   const media = files.map((f) => ({ store: f.store, id: f.id, checksum: f.checksum, mime: f.mime, name: f.name }));
   const opts = itemOptions(i);
+  const tf = await trialFor(env.DB, i);
+  if (tf.explicit && tf.mode !== "regular" && !tf.capable)
+    problems.push(`Trial Reels aren't possible on ${i.account}: choose regular`);
   const r: Resolved = {
     key,
     workspaceId,
     kind: keyClass(i.format),
     postFormat: i.format ?? null,
     options: opts,
-    trial: (await trialFor(env.DB, i)).on,
+    trial: tf.on,
     platform: acc?.platform ?? "unknown",
     label: formatLabel(plat, i.format),
     account: i.account,
@@ -296,7 +301,7 @@ export async function resolveItem(
       (a.altSha256 ?? null) === snap.altSha256 &&
       (a.textsSha256 ?? null) === snap.textsSha256 &&
       (a.trial == null || a.trial === snap.trial) && // an approval from before #93 kept none: not held against it
-      (a.optionsSha256 == null || a.optionsSha256 === snap.optionsSha256) &&
+      (a.optionsSha256 == null ? trialModeOf(opts.trial) !== "trial" : a.optionsSha256 === snap.optionsSha256) &&
       a.media.map((x) => `${x.store}:${x.id}:${x.checksum}`).join(" ") === snap.media.join(" ");
     const comments = a.commentSha256 === snap.commentSha256 && (a.comment2Sha256 ?? null) === snap.comment2Sha256;
     const by = a.approvedByUser ? await memberName(env.DB, a.approvedByUser, workspaceId) : null;
@@ -380,7 +385,8 @@ export async function snapshot(r: Resolved): Promise<Snapshot> {
     textsSha256: r.youtube ? await youtubeSha(r.youtube.texts, r.youtube.roles, r.youtube.settings) : null,
     media: r.media.map((m) => `${m.store}:${m.id}:${m.checksum}`),
     trial: r.trial,
-    optionsSha256: await optionsSha(r),
+    // not `r`: r.trial is the copy boolean, which would read as both/regular
+    optionsSha256: await optionsSha({ location: r.location, coverMs: r.coverMs, trial: r.options.trial }),
   };
 }
 

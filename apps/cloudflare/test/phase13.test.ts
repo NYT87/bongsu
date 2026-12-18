@@ -281,15 +281,20 @@ describe("Trial Reels", () => {
     const call = await signedIn();
     const post = (path: string, b: unknown) => call(path, { method: "POST", body: JSON.stringify(b) });
     const { key } = await seedReel(w, { account: "demo_running" });
-    const off = (await (await post("/app-api/item/trial", { key, on: false })).json()) as {
+    const off = (await (await post("/app-api/item/trial", { key, mode: "regular" })).json()) as {
       on: boolean;
+      mode: string;
       explicit: boolean;
-      byDefault: boolean;
+      byDefault: string;
     };
-    expect(off).toMatchObject({ on: false, explicit: true, byDefault: true });
+    expect(off).toMatchObject({ on: false, mode: "regular", explicit: true, byDefault: "both" });
+    expect((await post("/app-api/item/trial", { key, mode: "bogus" })).status).toBe(400);
     await run(6);
     expect((await jobs()).map((j) => j.item_key)).toEqual([key]); // no trial copy
-    expect((await post("/app-api/item/trial", { key, on: true })).status).toBe(409); // published: too late
+    expect((await post("/app-api/item/trial", { key, mode: "both" })).status).toBe(409); // published: too late
+    const travel = await seedReel(w, { base: "short3_z", date: "2026-10-22" }); // demo_travel: no Trial Reels
+    expect((await post("/app-api/item/trial", { key: travel.key, mode: "trial" })).status).toBe(409);
+    expect((await post("/app-api/item/trial", { key: travel.key, mode: "regular" })).status).toBe(200);
 
     await env.DB.batch(
       ["DELETE FROM jobs", "DELETE FROM posted", "DELETE FROM plan_items"].map((q) => env.DB.prepare(q)),
@@ -308,13 +313,16 @@ describe("Trial Reels", () => {
       ((await (await call(`/app-api/item?key=${encodeURIComponent(k2)}`)).json()) as { trial: { on: boolean } }).trial
         .on,
     ).toBe(false);
-    await post("/app-api/item/trial", { key: k2, on: true });
+    const offDefault = (await (await post("/app-api/item/trial", { key: k2, mode: "both" })).json()) as {
+      byDefault: string;
+    };
+    expect(offDefault.byDefault).toBe("regular");
     await run(6, 30); // 19:02 onwards
     expect((await jobs()).map((j) => [j.item_key, j.state])).toEqual([
       [k2, "done"],
       [`trial:${k2}`, "done"],
     ]);
-    const back = (await (await post("/app-api/item/trial", { key: "reel:nope/x", on: null })).json()) as {
+    const back = (await (await post("/app-api/item/trial", { key: "reel:nope/x", mode: null })).json()) as {
       error: string;
     };
     expect(back.error).toMatch(/isn't planned/);
@@ -377,18 +385,106 @@ describe("Trial Reels", () => {
       md5: "a".repeat(32),
       mimeType: "video/mp4",
     });
-    await post("/app-api/item/trial", { key, on: false });
+    await post("/app-api/item/trial", { key, mode: "regular" });
     const o = await post("/app-api/approve/options", { key });
     expect(
       await post("/app-api/approve/verify", { challengeId: o.challengeId, response: { id: "cred1" } }),
     ).toMatchObject({ approved: true });
     expect(await approved(key)).toMatchObject({ matches: true });
 
-    await post("/app-api/item/trial", { key, on: true });
+    await post("/app-api/item/trial", { key, mode: "both" });
     expect(await approved(key)).toMatchObject({ matches: false }); // the app asks for a new approval
     await run(6);
     expect((await jobs()).map((j) => [j.item_key, j.state])).toEqual([[key, "done"]]);
     expect(w.raw).toEqual([]);
+  });
+
+  /** A Reel approved in the app with the Trial Reels choice `mode`, then `after` runs before the tick. */
+  async function approvedWith(mode: string | null) {
+    const call = await signedIn();
+    const post = async (path: string, b: unknown) =>
+      (await call(path, { method: "POST", body: JSON.stringify(b) })).json() as Promise<Record<string, unknown>>;
+    const seeded = await seedReel(w, { account: "demo_running", approve: false });
+    w.drivePut(`UPLOADS/${seeded.folder}/exports/shorts/instagram/${seeded.base}.mp4`, {
+      md5: "a".repeat(32),
+      mimeType: "video/mp4",
+    });
+    if (mode) await post("/app-api/item/trial", { key: seeded.key, mode });
+    const o = await post("/app-api/approve/options", { key: seeded.key });
+    expect(
+      await post("/app-api/approve/verify", { challengeId: o.challengeId, response: { id: "cred1" } }),
+    ).toMatchObject({ approved: true });
+    const matches = async () =>
+      (
+        (await (await call(`/app-api/item?key=${encodeURIComponent(seeded.key)}`)).json()) as {
+          approved: { matches: boolean };
+        }
+      ).approved.matches;
+    return { key: seeded.key, post, matches };
+  }
+
+  it("a Trial Reel only: the Reel itself goes out with trial_params, no regular post and no copy", async () => {
+    const { key, matches } = await approvedWith("trial");
+    expect(await matches()).toBe(true);
+    await run(6);
+    expect((await jobs()).map((j) => [j.item_key, j.state])).toEqual([[key, "done"]]);
+    expect(w.raw).toHaveLength(1);
+    expect(w.raw[0].body).toMatchObject({ trial_params: { graduation_strategy: "SS_PERFORMANCE" } });
+    expect(w.calls.filter((c) => c.slug === "INSTAGRAM_POST_IG_USER_MEDIA")).toEqual([]);
+    expect(await postedRows()).toHaveLength(1);
+    expect(
+      await env.DB.prepare("SELECT 1 FROM trial_posts")
+        .all()
+        .then((r) => r.results),
+    ).toEqual([]);
+  });
+
+  it("regular or both changed to a Trial Reel only after approval: nothing goes out until approved again", async () => {
+    const r = await approvedWith(null); // the account's default: both
+    await r.post("/app-api/item/trial", { key: r.key, mode: "trial" });
+    expect(await r.matches()).toBe(false);
+    await run(6);
+    expect(w.raw).toEqual([]);
+    expect(w.calls.filter((c) => c.slug === "INSTAGRAM_POST_IG_USER_MEDIA")).toEqual([]);
+  });
+
+  it("a Trial Reel only changed to regular after approval: the tick refuses it, nothing goes out", async () => {
+    const r = await approvedWith("trial");
+    await r.post("/app-api/item/trial", { key: r.key, mode: "regular" });
+    expect(await r.matches()).toBe(false);
+    await run(6);
+    expect(w.raw).toEqual([]);
+    expect(w.calls.filter((c) => c.slug === "INSTAGRAM_POST_IG_USER_MEDIA")).toEqual([]);
+    expect((await jobs())[0].last_error).toMatch(/Trial Reels choice changed after approval/);
+  });
+
+  it("an approval from before the choice was kept doesn't cover a Trial Reel only", async () => {
+    const call = await signedIn();
+    const { key } = await seedReel(w, { account: "demo_running" }); // approved with no options hash
+    const r = await call("/app-api/item/trial", { method: "POST", body: JSON.stringify({ key, mode: "trial" }) });
+    expect(r.status).toBe(200);
+    const item = (await (await call(`/app-api/item?key=${encodeURIComponent(key)}`)).json()) as {
+      approved: { matches: boolean };
+    };
+    expect(item.approved.matches).toBe(false);
+    await run(6);
+    expect(w.raw).toEqual([]);
+    expect((await jobs()).map((j) => j.state)).not.toContain("done");
+  });
+
+  it("older true/false options read as both and regular", async () => {
+    const call = await signedIn();
+    const { key } = await seedReel(w, { account: "demo_running" });
+    const mode = async () =>
+      (
+        (await (await call(`/app-api/item?key=${encodeURIComponent(key)}`)).json()) as {
+          trial: { mode: string; explicit: boolean };
+        }
+      ).trial;
+    await env.DB.prepare(`UPDATE plan_items SET options = '{"trial":true}' WHERE item_key = ?1`).bind(key).run();
+    expect(await mode()).toMatchObject({ mode: "both", explicit: true });
+    await env.DB.prepare(`UPDATE plan_items SET options = '{"trial":false}' WHERE item_key = ?1`).bind(key).run();
+    expect(await mode()).toMatchObject({ mode: "regular", explicit: true });
   });
 
   it("switched off after the Reel went out: the queued trial copy doesn't go", async () => {

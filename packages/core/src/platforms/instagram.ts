@@ -3,6 +3,11 @@
 import { IG_RULES, lintCaption } from "../formats/caption-lint";
 import type { Platform } from "./types";
 
+export type TrialMode = "regular" | "trial" | "both";
+/** true/false from before the modes read as both/regular; anything else is no choice. */
+export const trialModeOf = (v: unknown): TrialMode | null =>
+  v === true ? "both" : v === false ? "regular" : v === "regular" || v === "trial" || v === "both" ? v : null;
+
 export const instagram: Platform = {
   id: "instagram",
   name: "Instagram",
@@ -43,7 +48,13 @@ export const instagram: Platform = {
       max: 15 * 60 * 1000,
       formats: ["video"],
     },
-    { key: "trial", type: "boolean", label: "Trial Reel (non-followers first)", formats: ["video"] },
+    {
+      key: "trial",
+      type: "string",
+      label: "Trial Reels: regular, trial (a Trial Reel only) or both (unset: the account's default)",
+      pattern: /^(regular|trial|both)$/,
+      formats: ["video"],
+    },
   ],
   lint: lintCaption,
   lintDefaults: IG_RULES,

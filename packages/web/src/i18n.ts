@@ -394,13 +394,14 @@ export const en = {
   "location.add": "Add location",
 
   // a Reel's Trial Reel switch
-  "trial.also": "Also post it as a Trial Reel",
+  "trial.choice": "How this Reel goes out",
+  "trial.regular": "Regular",
+  "trial.trialOnly": "Trial Reel only",
+  "trial.both": "Both",
   "trial.note":
-    "Right after the Reel: the same video, shown to non-followers first. It reaches your followers too if it does well.",
+    "A Trial Reel is shown to non-followers first and reaches your followers too if it does well. Both: the regular Reel, then the same video as a Trial Reel.",
   "trial.set": "Set for this Reel.",
   "trial.defaultIs": "'s default is {state}.",
-  "trial.on": "on",
-  "trial.off": "off",
   "trial.following": "Following",
   "trial.followingEnd": "'s default.",
 
