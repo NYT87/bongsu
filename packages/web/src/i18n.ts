@@ -394,6 +394,19 @@ export const en = {
   "location.add": "Add location",
 
   // a Reel's Trial Reel switch
+  "repeat.title": "Repeat this post",
+  "repeat.state": "Every {days} days · next copy {next} · {made} made",
+  "repeat.ended": "Ended · {made} made",
+  "repeat.every": "Every",
+  "repeat.unit": "Unit",
+  "repeat.days": "Days",
+  "repeat.weeks": "Weeks",
+  "repeat.until": "Until (optional)",
+  "repeat.times": "Copies (optional)",
+  "repeat.save": "Save the cycle",
+  "repeat.stop": "Stop repeating",
+  "repeat.note":
+    "Each copy is made as a draft 3 days ahead with the same texts and media, and needs its own approval. Instagram may show an exact repost to fewer people: change the caption. Give an end date or a number of copies.",
   "trial.also": "Also post it as a Trial Reel",
   "trial.note":
     "Right after the Reel: the same video, shown to non-followers first. It reaches your followers too if it does well.",

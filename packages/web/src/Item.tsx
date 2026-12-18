@@ -261,6 +261,7 @@ export function ItemPage({
       {item.trial && item.published && (item.trial.on || item.trial.state !== "planned") && (
         <TrialCopy trial={item.trial} />
       )}
+      {item.published && item.repeatable && <RepeatCard keyId={keyId} repeat={item.repeat ?? null} onSaved={reload} />}
 
       {item.format === "story" ? (
         <p className="muted small">{t("item.storyNote")}</p>
@@ -800,6 +801,118 @@ function LocationCard({ keyId, location, onSaved }: { keyId: string; location: s
             </button>
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** Put a published post back on a cycle: each copy arrives in Drafts ahead of its time and needs its own approval. */
+export function RepeatCard({
+  keyId,
+  repeat,
+  onSaved,
+}: {
+  keyId: string;
+  repeat: NonNullable<Item["repeat"]> | null;
+  onSaved: () => void;
+}) {
+  const [every, setEvery] = useState("1");
+  const [unit, setUnit] = useState<"days" | "weeks">("weeks");
+  const [until, setUntil] = useState("");
+  const [times, setTimes] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const send = async (b: Record<string, unknown>) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await api("item/repeat", { key: keyId, ...b });
+      onSaved();
+    } catch (e) {
+      setErr(e instanceof HttpError ? friendly(e) : (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="ds-card form">
+      <div className="ds-card__body">
+        <h2>{t("repeat.title")}</h2>
+        {repeat && (
+          <p className="small">
+            {repeat.next
+              ? t("repeat.state", { days: repeat.everyDays, next: repeat.next, made: repeat.made })
+              : t("repeat.ended", { made: repeat.made })}
+          </p>
+        )}
+        <div className="row">
+          <label>
+            {t("repeat.every")}
+            <input
+              className="ds-control"
+              type="number"
+              min={1}
+              value={every}
+              onChange={(e) => setEvery(e.target.value)}
+            />
+          </label>
+          <Segmented
+            label={t("repeat.unit")}
+            value={unit}
+            options={[
+              { value: "days", text: t("repeat.days") },
+              { value: "weeks", text: t("repeat.weeks") },
+            ]}
+            onChange={setUnit}
+          />
+        </div>
+        <div className="row">
+          <label>
+            {t("repeat.until")}
+            <input className="ds-control" type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
+          </label>
+          <label>
+            {t("repeat.times")}
+            <input
+              className="ds-control"
+              type="number"
+              min={1}
+              value={times}
+              onChange={(e) => setTimes(e.target.value)}
+            />
+          </label>
+        </div>
+        <p className="muted small">{t("repeat.note")}</p>
+        {err && (
+          <p className="ds-alert ds-alert--danger small" role="alert">
+            <span>{err}</span>
+          </p>
+        )}
+        <div className="row actions">
+          {repeat && (
+            <button
+              className="ds-btn ds-btn--secondary ds-btn--lg"
+              disabled={busy}
+              onClick={() => send({ every: null })}
+            >
+              {t("repeat.stop")}
+            </button>
+          )}
+          <button
+            className="ds-btn ds-btn--primary ds-btn--lg"
+            disabled={busy || !every}
+            onClick={() =>
+              send({
+                every: Number(every),
+                unit,
+                ...(until ? { until } : {}),
+                ...(times ? { times: Number(times) } : {}),
+              })
+            }
+          >
+            {busy ? t("common.saving") : t("repeat.save")}
+          </button>
+        </div>
       </div>
     </div>
   );

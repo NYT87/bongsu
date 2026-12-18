@@ -643,6 +643,15 @@ async function draftAuthors(c: OpCtx, rows: { created_by: string; user_id: strin
   return { people, keys };
 }
 
+/** A repeat copy keeps its due instant; the reader sees it as the date and time on their own clock. */
+function draftPayload(json: string, tz: string) {
+  const p = JSON.parse(json) as Record<string, unknown>;
+  if (typeof p.due_at !== "number") return p;
+  const [date, time] = zoneStamp(p.due_at, tz).split(" ");
+  const { due_at: _, ...rest } = p;
+  return { ...rest, date, time };
+}
+
 export async function listDrafts(c: OpCtx, opts: { status?: string } = {}) {
   const tz = await zoneOf(c);
   const status = opts.status ?? "draft";
@@ -669,7 +678,7 @@ export async function listDrafts(c: OpCtx, opts: { status?: string } = {}) {
       ...d,
       texts: parseTexts(texts),
       by: (user_id ? by.people.get(user_id) : by.keys.get(d.created_by)) ?? null,
-      payload: JSON.parse(d.payload),
+      payload: draftPayload(d.payload, tz),
       created_at: stamp(d.created_at, tz),
       updated_at: stamp(d.updated_at, tz),
     })),

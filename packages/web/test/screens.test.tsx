@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App, PausedBanner, WorkspaceSheet } from "../src/App";
 import { type DraftsAnswer, type Me, type Shared, SharedCtx, zoneToday } from "../src/common";
 import { DraftsPage } from "../src/Drafts";
-import { ApprovedText, TrialCopy } from "../src/Item";
+import { ApprovedText, RepeatCard, TrialCopy } from "../src/Item";
 import { LeaveCard, VersionInfo, YouCard } from "../src/Settings";
 import { StatsPage } from "../src/Stats";
 import { fakeApi } from "./fake-api";
@@ -280,6 +280,24 @@ describe("scheduling a draft to several accounts (#30)", () => {
     expect(sent.account).toBeUndefined();
   });
 
+  it("opens a repeat's schedule form on the date and time the draft carries", async () => {
+    fakeApi({ "GET uploads/enabled": { body: { enabled: false, stores: [] } } });
+    const d = answer.drafts[0];
+    const withDate = { ...answer, drafts: [{ ...d, payload: { ...d.payload, date: "2027-01-05", time: "09:30" } }] };
+    render(
+      <SharedCtx.Provider
+        value={
+          { drafts: { data: withDate, error: null, reload: () => {}, stale: null, at: null } } as unknown as Shared
+        }
+      >
+        <DraftsPage />
+      </SharedCtx.Provider>,
+    );
+    await userEvent.setup().click(screen.getByRole("button", { name: "Schedule…" }));
+    expect((screen.getByLabelText(/^Date/) as HTMLInputElement).value).toBe("2027-01-05");
+    expect((screen.getByLabelText(/^Time/) as HTMLInputElement).value).toBe("09:30");
+  });
+
   it("asks for an account when none is picked, and sends nothing", async () => {
     const calls = fakeApi({ "GET uploads/enabled": { body: { enabled: false, stores: [] } } });
     page();
@@ -289,6 +307,35 @@ describe("scheduling a draft to several accounts (#30)", () => {
     await user.click(screen.getByRole("button", { name: "Schedule" }));
     expect(await screen.findByText("Pick at least one account.")).toBeTruthy();
     expect(calls.some((c) => c.path.startsWith("drafts/"))).toBe(false);
+  });
+});
+
+describe("repeating a published post", () => {
+  it("sends the cycle, and stops it", async () => {
+    const calls = fakeApi({ "POST item/repeat": { body: {} } });
+    const onSaved = vi.fn();
+    const rule = { everyDays: 14, until: null, times: 3, made: 1, next: "2026-11-03 18:00" };
+    render(<RepeatCard keyId="post:x/y" repeat={rule} onSaved={onSaved} />);
+    expect(screen.getByText("Every 14 days · next copy 2026-11-03 18:00 · 1 made")).toBeTruthy();
+    const user = userEvent.setup();
+    await user.clear(screen.getByLabelText("Every"));
+    await user.type(screen.getByLabelText("Every"), "2");
+    await user.type(screen.getByLabelText("Copies (optional)"), "3");
+    await user.click(screen.getByRole("button", { name: "Weeks" }));
+    await user.click(screen.getByRole("button", { name: "Save the cycle" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(calls[0].body).toEqual({ key: "post:x/y", every: 2, unit: "weeks", times: 3 });
+    await user.click(screen.getByRole("button", { name: "Stop repeating" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(2));
+    expect(calls[1].body).toEqual({ key: "post:x/y", every: null });
+  });
+
+  it("shows the server's refusal", async () => {
+    fakeApi({ "POST item/repeat": { status: 400, body: { error: "give an end date or a number of copies" } } });
+    render(<RepeatCard keyId="post:x/y" repeat={null} onSaved={() => {}} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Save the cycle" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("end date");
+    expect(screen.queryByRole("button", { name: "Stop repeating" })).toBeNull();
   });
 });
 
