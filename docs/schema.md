@@ -611,6 +611,22 @@ Daily stats snapshots, as collected.
 | `saved_at` | timestamp | no | now |  |
 | `workspace_id` | text | no | "default" |  |
 
+## `snippets`
+
+A reusable text (sign-off, hashtag set, call to action) of a workspace, or of one of its accounts.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | text | no |  | primary key; sn_ + 16 hex |
+| `workspace_id` | text | no |  |  |
+| `account` | text | yes |  | accounts.id; NULL: every account of the workspace |
+| `name` | text | no |  |  |
+| `body` | text | no |  | the text inserted |
+| `created_at` | timestamp | no |  |  |
+| `updated_at` | timestamp | no |  |  |
+
+Index `snippets_ws`: (workspace_id, name).
+
 ## `trial_posts`
 
 The Trial Reel copies published after their regular Reel.

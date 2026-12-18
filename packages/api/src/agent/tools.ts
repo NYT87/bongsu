@@ -233,6 +233,14 @@ export const TOOLS: Tool[] = [
     run: (c, a) => ops.listDrafts(c, { status: a.status as string | undefined }),
   },
   {
+    name: "list_snippets",
+    scope: "read",
+    description:
+      "The workspace's reusable texts (sign-offs, hashtag sets, calls to action): each with its name, text and account (null: every account). Give account to get only those that apply to it. Copy one into a caption or comment yourself (plan_update / create_draft); a changed text needs a new approval.",
+    inputSchema: obj({ account: { type: "string" } }),
+    run: (c, a) => ops.listSnippetsOp(c, { account: a.account as string | undefined }),
+  },
+  {
     name: "create_draft",
     scope: "draft",
     description:

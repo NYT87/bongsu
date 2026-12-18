@@ -318,6 +318,7 @@ export function ItemPage({
         !item.posted &&
         (editing ? (
           <TextsForm
+            accounts={[item.account]}
             alt={item.postFormat !== "video" && feature(item.platform, "altText")}
             initial={{
               caption: item.caption,

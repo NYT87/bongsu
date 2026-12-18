@@ -18,7 +18,7 @@ export class HttpError extends Error {
 export async function api<T = Record<string, unknown>>(
   path: string,
   body?: unknown,
-  method: "GET" | "POST" | "PUT" = body === undefined ? "GET" : "POST",
+  method: "GET" | "POST" | "PUT" | "DELETE" = body === undefined ? "GET" : "POST",
 ): Promise<T> {
   const r = await fetch(`/app-api/${path}`, {
     method,
@@ -41,6 +41,10 @@ export type NotifyPrefs = { groups: { grp: NoteGroup; enabled: boolean; isDefaul
 export const notifyPrefs = () => api<NotifyPrefs>("notify-prefs");
 export const setNotifyPref = (grp: NoteGroup, enabled: boolean) =>
   api<NotifyPrefs>("notify-prefs", { grp, enabled }, "PUT");
+
+/** A reusable text (core/snippets.ts); `account` null: every account of the workspace. */
+export type Snippet = { id: string; name: string; text: string; account: string | null };
+export type SnippetsAnswer = { snippets: Snippet[]; accounts: string[] };
 
 export interface QueueItem {
   key: string;

@@ -1,8 +1,8 @@
 // The Drafts tab: new drafts (texts, media, upload) and scheduling one.
 
 import { isSubtitle, THUMBNAIL, videoWithExtras } from "@bongsu/core/platforms/youtube";
-import { type ReactNode, useContext, useState } from "react";
-import { api, HttpError, type YouTubeSettings } from "./api";
+import { type ReactNode, useContext, useRef, useState } from "react";
+import { api, HttpError, type SnippetsAnswer, type YouTubeSettings } from "./api";
 import {
   type AccountInfo,
   ConfirmButton,
@@ -12,11 +12,13 @@ import {
   EMPTY,
   ErrorNote,
   ICON,
+  insertAt,
   MeCtx,
   nice,
   platformIcon,
   platformName,
   SetupNote,
+  SnippetPicker,
   Stale,
   useLoad,
   useNoAccounts,
@@ -43,6 +45,7 @@ function shownPreviews<T extends { name: string; mime: string }>(list: T[]): T[]
 /** Caption / self-comment / alt texts (posts only), as they'll be published; a YouTube video's title, settings,
  *  languages and thumbnail around them when `youtube` is given. */
 export function TextsForm({
+  accounts,
   alt,
   initial,
   submit,
@@ -52,6 +55,8 @@ export function TextsForm({
   noTexts = false,
   youtube,
 }: {
+  /** The accounts the texts are for: the snippets offered are the workspace's and these accounts'. */
+  accounts: string[];
   /** Show the alt texts field (images on a platform that takes alt texts). */
   alt: boolean;
   initial: Texts;
@@ -64,6 +69,11 @@ export function TextsForm({
   youtube?: { initial: YtState; files: YtFiles } | null;
 }) {
   const [texts, setTexts] = useState(initial);
+  // a failed load just hides the picker
+  const sn = useLoad<SnippetsAnswer>("snippets");
+  const mine = (sn.data?.snippets ?? []).filter((s) => s.account === null || accounts.includes(s.account));
+  const capRef = useRef<HTMLTextAreaElement>(null);
+  const comRef = useRef<HTMLTextAreaElement>(null);
   // kept once touched, so switching the account back and forth doesn't lose it; until then the account's start
   const [ytEdit, setYt] = useState<YtState | null>(null);
   const yt = youtube ? (ytEdit ?? youtube.initial) : null;
@@ -89,26 +99,36 @@ export function TextsForm({
           <p className="muted small">{t("texts.storyNone")}</p>
         ) : (
           <>
-            {yt && <YtTitle value={yt} onChange={setYt} />}
+            {yt && <YtTitle value={yt} onChange={setYt} snippets={mine} />}
             <label>
               {yt ? t("yt.description") : t("item.caption")}
               <textarea
+                ref={capRef}
                 className="ds-control ds-control--area"
                 rows={6}
                 value={texts.caption}
                 onChange={(e) => setTexts({ ...texts, caption: e.target.value })}
               />
             </label>
+            <SnippetPicker
+              snippets={mine}
+              onPick={(x) => setTexts({ ...texts, caption: insertAt(texts.caption, capRef.current, x) })}
+            />
             <Counter n={texts.caption.length} max={max} />
             <label>
               {t("item.selfComment")} <span className="muted small">{t("texts.commentHint")}</span>
               <textarea
+                ref={comRef}
                 className="ds-control ds-control--area"
                 rows={2}
                 value={texts.comment}
                 onChange={(e) => setTexts({ ...texts, comment: e.target.value })}
               />
             </label>
+            <SnippetPicker
+              snippets={mine}
+              onPick={(x) => setTexts({ ...texts, comment: insertAt(texts.comment, comRef.current, x) })}
+            />
             <label>
               {t("item.secondComment")} <span className="muted small">{t("texts.comment2Hint")}</span>
               <textarea
@@ -226,6 +246,7 @@ function ScheduleForm({
     : null;
   return (
     <TextsForm
+      accounts={chosen}
       alt={kind === "post"}
       noTexts={story && !tube}
       youtube={tube && start ? { initial: start, files: ytFiles(d.previews ?? d.payload.files ?? []) } : null}

@@ -12,6 +12,8 @@ before you approve, and includes all of them in the approval, so a changed word 
 | **Second comment** | Optional, posted right after the first. Empty means none. |
 | **Alt texts** | One line per image, in order, for photos and carousels. Blank lines are dropped, and a leading slide number and tab ("01" then a tab) is removed. More lines than images blocks approval. |
 
+A caption, comment or YouTube title can start from a [snippet](the-app.md#snippets); the checks run on the result as usual.
+
 You write them in the app, when you schedule a draft or press **Edit texts** on an item. Agents can set them too. A
 Story has no caption or comments. A Shorts comment is one text, approved on the Short's page (see
 [YouTube](youtube.md)).
