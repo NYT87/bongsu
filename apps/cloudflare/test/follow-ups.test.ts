@@ -258,6 +258,22 @@ describe("follow-up drafts", () => {
     expect(await drafts()).toEqual([]);
   });
 
+  it("ignores samples taken before publication", async () => {
+    await setRule(rule());
+    await post("reel:A/a", s(0), [{ at: s(-5), views: 12000 }]);
+    expect((await run()).proposed).toEqual([]);
+  });
+
+  it("reads a single-video post with no plan format as a video from its job", async () => {
+    await setRule(rule({ to: "main" }));
+    await post("reel:A/a", s(0), [{ at: s(20), views: 12000 }]);
+    await env.DB.prepare("UPDATE plan_items SET format = NULL").run();
+    await env.DB.prepare(
+      "INSERT INTO jobs (item_key, kind, account, due_at, state, dry_run, payload, created_at, updated_at, workspace_id) VALUES ('reel:A/a', 'image', 'demo_travel', 0, 'done', 0, '{\"reel\":true}', 0, 0, 'default')",
+    ).run();
+    expect((await run()).proposed).toEqual(["reel:A/a"]);
+  });
+
   it("keeps the account suffix of a long name, and names an imported post after its draft", async () => {
     await setRule(rule());
     await post("reel:A/a", s(0), [{ at: s(20), views: 12000 }]);
