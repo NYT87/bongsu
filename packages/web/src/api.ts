@@ -206,7 +206,7 @@ export interface SharePreview {
   comment: string | null;
   comment2: string | null;
   alt: string;
-  youtube: { title?: string; description?: string } | null;
+  youtube: YouTubeTexts | null;
   media: { url: string | null; mime: string; name: string }[];
   comments: ShareComment[];
   expires: string;

@@ -42,15 +42,18 @@ export async function createShareLink(
   base: string,
   o: { workspaceId: string; key: string; userId: string | null },
   nowS: number,
-): Promise<{ id: string; url: string; expires_at: number }> {
+): Promise<{ id: string; url: string; expires_at: number } | null> {
   const row = { id: `sl_${hex(16)}`, expires_at: nowS + SHARE_S };
-  await db
+  // the item's existence is checked in the insert itself, so a removal can't slip in between
+  const { results } = await db
     .prepare(
-      "INSERT INTO share_links (id, workspace_id, item_key, created_by, created_at, expires_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+      `INSERT INTO share_links (id, workspace_id, item_key, created_by, created_at, expires_at)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6
+       WHERE EXISTS (SELECT 1 FROM plan_items WHERE workspace_id = ?2 AND item_key = ?3) RETURNING id`,
     )
     .bind(row.id, o.workspaceId, o.key, o.userId, nowS, row.expires_at)
-    .run();
-  return { ...row, url: await linkUrl(secret, base, row) };
+    .all();
+  return results.length ? { ...row, url: await linkUrl(secret, base, row) } : null;
 }
 
 /** The live link a token names, or null for every kind of failure (bad, tampered, expired, revoked, unknown). */
@@ -59,7 +62,9 @@ export async function shareFor(db: Db, secret: string, token: string, nowS: numb
   if (!m || Number(m[2]) < nowS || !(await validSig(secret, `share/${m[1]}.${m[2]}`, m[3]))) return null;
   const row = await db
     .prepare(
-      "SELECT id, workspace_id, item_key, expires_at FROM share_links WHERE id = ?1 AND revoked_at IS NULL AND expires_at >= ?2",
+      `SELECT l.id, l.workspace_id, l.item_key, l.expires_at FROM share_links l
+       JOIN workspaces w ON w.id = l.workspace_id AND w.archived_at IS NULL
+       WHERE l.id = ?1 AND l.revoked_at IS NULL AND l.expires_at >= ?2`,
     )
     .bind(m[1], nowS)
     .first<{ id: string; workspace_id: string; item_key: string; expires_at: number }>();
@@ -93,12 +98,17 @@ export async function revokeShareLink(db: Db, workspaceId: string, id: string, n
   return results.length > 0;
 }
 
-/** When an item is removed: a later item with the same key must not show through an old link. */
-export async function revokeItemLinks(db: Db, workspaceId: string, key: string, nowS: number): Promise<void> {
-  await db
-    .prepare("UPDATE share_links SET revoked_at = ?3 WHERE workspace_id = ?1 AND item_key = ?2 AND revoked_at IS NULL")
-    .bind(workspaceId, key, nowS)
-    .run();
+/** When an item is removed: a later item with the same key must show neither an old link nor its comments. These
+ *  statements go in the removal's own batch. */
+export function revokeItemLinks(db: Db, workspaceId: string, key: string, nowS: number) {
+  return [
+    db
+      .prepare(
+        "UPDATE share_links SET revoked_at = ?3 WHERE workspace_id = ?1 AND item_key = ?2 AND revoked_at IS NULL",
+      )
+      .bind(workspaceId, key, nowS),
+    db.prepare("DELETE FROM share_comments WHERE workspace_id = ?1 AND item_key = ?2").bind(workspaceId, key),
+  ];
 }
 
 export async function addShareComment(
@@ -111,19 +121,28 @@ export async function addShareComment(
   const name = String(o.name ?? "").trim();
   if (!text || text.length > 2000) throw new ShareError("write a comment of 1 to 2000 characters", 400);
   if (name.length > 80) throw new ShareError("the name is 80 characters at most", 400);
-  const n = await db
-    .prepare("SELECT COUNT(*) AS n FROM share_comments WHERE link_id = ?1")
-    .bind(link.id)
-    .first<{ n: number }>();
-  // spam control, and it bounds the notifications one link can cause
-  if ((n?.n ?? 0) >= MAX_COMMENTS) throw new ShareError("this link has reached its comment limit", 429);
   const c = { id: `sc_${hex(8)}`, name: name || null, text, at: nowS };
-  await db
+  // the limit (spam control, and it bounds the notifications one link can cause) and the link's liveness are
+  // checked in the insert itself, so concurrent requests can't pass them together
+  const { results } = await db
     .prepare(
-      "INSERT INTO share_comments (id, workspace_id, item_key, link_id, name, body, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+      `INSERT INTO share_comments (id, workspace_id, item_key, link_id, name, body, created_at)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+       WHERE (SELECT COUNT(*) FROM share_comments WHERE workspace_id = ?2 AND link_id = ?4) < ${MAX_COMMENTS}
+         AND EXISTS (SELECT 1 FROM share_links WHERE id = ?4 AND workspace_id = ?2 AND revoked_at IS NULL AND expires_at >= ?7)
+       RETURNING id`,
     )
     .bind(c.id, link.workspaceId, link.key, link.id, c.name, text, nowS)
-    .run();
+    .all();
+  if (!results.length) {
+    const live = await db
+      .prepare("SELECT id FROM share_links WHERE id = ?1 AND revoked_at IS NULL AND expires_at >= ?2")
+      .bind(link.id, nowS)
+      .first();
+    throw live
+      ? new ShareError("this link has reached its comment limit", 429)
+      : new ShareError("this preview link doesn't work any more", 404);
+  }
   return c;
 }
 

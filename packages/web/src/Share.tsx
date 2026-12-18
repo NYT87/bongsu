@@ -33,6 +33,11 @@ export function SharePage({ token }: { token: string }) {
       setBusy(false);
     }
   };
+  // one alt text per line, as the item page reads them
+  const alts = (p?.alt ?? "")
+    .split("\n")
+    .map((l) => l.replace(/^\s*\d{1,2}\t/, "").trim())
+    .filter(Boolean);
   return (
     <main>
       <h1 className="brand-title">{BRAND.name}</h1>
@@ -50,13 +55,14 @@ export function SharePage({ token }: { token: string }) {
             {p.label} · {p.account}
             {p.due && ` · ${p.due} ${p.zone}`}
           </p>
-          {p.media.map((m) =>
-            !m.url ? null : m.mime.startsWith("video/") ? (
-              // biome-ignore lint/a11y/useMediaCaption: the owner's own video, shown as planned
-              <video key={m.url} src={m.url} controls style={{ maxWidth: "100%" }} />
-            ) : (
-              <img key={m.url} src={m.url} alt={m.name} style={{ maxWidth: "100%" }} />
-            ),
+          {p.media.map(
+            (m, k) =>
+              !m.url ? null : m.mime.startsWith("video/") ? (
+                // biome-ignore lint/a11y/useMediaCaption: the owner's own video, shown as planned
+                <video key={m.url} src={m.url} controls style={{ maxWidth: "100%" }} />
+              ) : m.mime.startsWith("image/") ? (
+                <img key={m.url} src={m.url} alt={alts[k] ?? m.name} style={{ maxWidth: "100%" }} />
+              ) : null, // subtitle files and the like have nothing to show
           )}
           {p.youtube?.title && (
             <>
@@ -65,7 +71,7 @@ export function SharePage({ token }: { token: string }) {
             </>
           )}
           <h3>{p.youtube ? t("yt.description") : t("item.caption")}</h3>
-          <pre className="text">{(p.youtube ? p.youtube.description : p.caption) || t("item.none")}</pre>
+          <pre className="text">{p.caption || t("item.none")}</pre>
           {p.comment && (
             <>
               <h3>{t("item.selfComment")}</h3>

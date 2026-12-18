@@ -452,12 +452,15 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     const b = await body(c);
     try {
       const comment = await addShareComment(c.env.DB, link, { name: b.name as string, text: b.text as string }, nowS());
-      const tz = await workspaceZone(c.env.DB, link.workspaceId);
-      const r = await resolveItem(c.env, fetcher, link.key, tz, link.workspaceId);
-      await notifier(c.env, fetcher, nowS()).send(
-        previewComment(link.key, r?.title ?? link.key, comment.name, comment.text),
-        link.workspaceId,
-      );
+      // saved already: a failure to notify must not answer with an error and invite a duplicate
+      try {
+        const tz = await workspaceZone(c.env.DB, link.workspaceId);
+        const r = await resolveItem(c.env, fetcher, link.key, tz, link.workspaceId);
+        await notifier(c.env, fetcher, nowS()).send(
+          previewComment(link.key, r?.title ?? link.key, comment.name, comment.text),
+          link.workspaceId,
+        );
+      } catch {}
       return c.json({ comment });
     } catch (e) {
       if (e instanceof ShareError) return c.json({ error: e.message }, e.status);
@@ -796,6 +799,7 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
       { workspaceId: me(c).workspaceId, key, userId: userOf(c) },
       nowS(),
     );
+    if (!link) return c.json({ error: "this item isn't in the plan any more" }, 404);
     await audit(c, "share_create", key, { id: link.id });
     return c.json(link);
   });

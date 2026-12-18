@@ -121,7 +121,7 @@ export function App() {
     );
   // a preview link, signed in or not: read-only, with a form for comments
   const share = /^#\/share\/([A-Za-z0-9_.-]+)/.exec(hash)?.[1];
-  if (share) return <SharePage token={share} />;
+  if (share) return <SharePage key={share} token={share} />;
   if (!me.signedIn) return <SignIn me={me} onDone={refreshMe} />;
   if (me.noWorkspace) return <NoWorkspace onSignOut={refreshMe} />;
   // keyed by the workspace, so a switch starts every page and the shared lists over in the new one
