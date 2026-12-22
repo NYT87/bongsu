@@ -100,7 +100,8 @@ nothing.
 
 A preview link (`/#/share/<id>.<expiry>.<signature>`) shows one planned Reel or post to someone without an account. The
 signature is an HMAC with `MEDIA_SIGNING_KEY`, checked in constant time, and the link also has a row that can be
-revoked, so it works only until its 7-day expiry or a revoke (removing the item revokes its links too). It is
+revoked, so it works only until its 7-day expiry or a revoke (removing the item revokes its links too). Media addresses
+a visitor already loaded keep working for up to 6 hours after that. It is
 read-only and sets no session or cookie: it shows the texts, the media, the time, the account's name and the comments
 left through that link, and never the approval state, checks, options, who wrote the texts or another workspace's
 data. Visitors can only add comments (up to 2000 characters, 50 per link). A link never approves, resumes or

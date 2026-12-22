@@ -435,11 +435,10 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     const media = await Promise.all(
       r.media.map(async (m) => {
         const store = stores.for(m);
-        return { url: store ? await preview(c, store, m) : null, mime: m.mime, name: m.name };
+        return { url: store ? await preview(c, store, m) : null, mime: m.mime };
       }),
     );
     return c.json({
-      key: r.key,
       title: r.title,
       label: r.label,
       platform: r.platform,
@@ -461,17 +460,13 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
   app.post(`${P}/share/:token/comments`, async (c) => {
     const link = await linkOf(c);
     if (!link) return c.json(GONE, 404);
-    const b = await body(c);
+    const b = (await body(c)) ?? {};
     try {
       const comment = await addShareComment(c.env.DB, link, { name: b.name as string, text: b.text as string }, nowS());
       // saved already: a failure to notify must not answer with an error and invite a duplicate
       try {
-        const tz = await workspaceZone(c.env.DB, link.workspaceId);
-        const r = await resolveItem(c.env, fetcher, link.key, tz, link.workspaceId);
-        await notifier(c.env, fetcher, nowS()).send(
-          previewComment(link.key, r?.title ?? link.key, comment.name, comment.text),
-          link.workspaceId,
-        );
+        const i = await getItem(c.env.DB, link.key, link.workspaceId);
+        await notifier(c.env, fetcher, nowS()).send(previewComment(link.key, i?.title ?? link.key), link.workspaceId);
       } catch {}
       return c.json({ comment });
     } catch (e) {

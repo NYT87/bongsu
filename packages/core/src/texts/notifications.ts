@@ -225,9 +225,10 @@ export const releaseMoved = (title: string, from: string, to: string, by: string
   title: `Release moved: ${title}`,
   text: `from ${from} to ${to}, by ${by}`,
 });
-export const previewComment = (key: string, title: string, name: string | null, text: string): Note => ({
+/** Without the visitor's words: agents read notifications as Bongsu's own, and they stay in the log. */
+export const previewComment = (key: string, title: string): Note => ({
   group: "inbox",
   title: `New comment on the preview of ${title}`,
-  text: `${name ?? "Someone"}: ${text}`,
+  text: "Read it on the item's page, under its preview links.",
   target: key,
 });

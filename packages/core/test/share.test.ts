@@ -29,10 +29,10 @@ describe("preview link tokens", () => {
     expect(await shareFor(db, "secret", "garbage", 1000)).toBeNull();
   });
 
-  it("words a visitor's comment for the inbox, on the item's page", () => {
-    expect(previewComment("reel:a/b", "Lisbon", null, "Nice")).toMatchObject({
+  it("tells of a visitor's comment on the item's page, without its words", () => {
+    expect(previewComment("reel:a/b", "Lisbon")).toMatchObject({
       group: "inbox",
-      text: "Someone: Nice",
+      title: "New comment on the preview of Lisbon",
       target: "reel:a/b",
     });
   });

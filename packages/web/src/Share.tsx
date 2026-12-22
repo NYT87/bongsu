@@ -2,7 +2,7 @@
 // for comments. Opened signed out; it has no approve, hold or edit controls (a link never approves).
 
 import { useEffect, useState } from "react";
-import { api, type ShareComment, type SharePreview } from "./api";
+import { api, HttpError, type ShareComment, type SharePreview } from "./api";
 import { BRAND, friendly } from "./common";
 import { t } from "./i18n";
 
@@ -17,7 +17,8 @@ export function SharePage({ token }: { token: string }) {
   useEffect(() => {
     api<SharePreview>(path)
       .then(setP)
-      .catch(() => setGone(true));
+      // only a 404 means the link is over: anything else may work on the next try
+      .catch((e: Error) => (e instanceof HttpError && e.status === 404 ? setGone(true) : setMsg(friendly(e))));
   }, [path]);
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,10 +48,14 @@ export function SharePage({ token }: { token: string }) {
           <p className="muted">{t("share.goneDetail")}</p>
         </>
       ) : !p ? (
-        <p className="muted">{t("common.loading")}</p>
+        msg ? (
+          <p className="ds-alert ds-alert--danger small">{msg}</p>
+        ) : (
+          <p className="muted">{t("common.loading")}</p>
+        )
       ) : (
         <>
-          <h2>{p.title ?? p.key}</h2>
+          <h2>{p.title ?? p.label}</h2>
           <p className="muted small">
             {p.label} · {p.account}
             {p.due && ` · ${p.due} ${p.zone}`}
@@ -61,7 +66,7 @@ export function SharePage({ token }: { token: string }) {
                 // biome-ignore lint/a11y/useMediaCaption: the owner's own video, shown as planned
                 <video key={m.url} src={m.url} controls style={{ maxWidth: "100%" }} />
               ) : m.mime.startsWith("image/") ? (
-                <img key={m.url} src={m.url} alt={alts[k] ?? m.name} style={{ maxWidth: "100%" }} />
+                <img key={m.url} src={m.url} alt={alts[k] ?? p.label} style={{ maxWidth: "100%" }} />
               ) : null, // subtitle files and the like have nothing to show
           )}
           {p.youtube?.title && (

@@ -44,7 +44,7 @@ export async function createShareLink(
   nowS: number,
 ): Promise<{ id: string; url: string; expires_at: number } | null> {
   const row = { id: `sl_${hex(16)}`, expires_at: nowS + SHARE_S };
-  // the item's existence is checked in the insert itself, so a removal can't slip in between
+  // the item's existence is checked in the insert itself, so no link is made for one already removed
   const { results } = await db
     .prepare(
       `INSERT INTO share_links (id, workspace_id, item_key, created_by, created_at, expires_at)
@@ -123,7 +123,7 @@ export async function addShareComment(
   if (name.length > 80) throw new ShareError("the name is 80 characters at most", 400);
   const c = { id: `sc_${hex(8)}`, name: name || null, text, at: nowS };
   // the limit (spam control, and it bounds the notifications one link can cause) and the link's liveness are
-  // checked in the insert itself, so concurrent requests can't pass them together
+  // checked in the insert itself: on Postgres, requests at the same instant can still pass the limit by a few
   const { results } = await db
     .prepare(
       `INSERT INTO share_comments (id, workspace_id, item_key, link_id, name, body, created_at)

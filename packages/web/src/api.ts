@@ -199,7 +199,6 @@ export interface ShareComment {
   at: number;
 }
 export interface SharePreview {
-  key: string;
   title: string | null;
   label: string;
   platform: string;
@@ -213,7 +212,7 @@ export interface SharePreview {
   comment2: string | null;
   alt: string;
   youtube: YouTubeTexts | null;
-  media: { url: string | null; mime: string; name: string }[];
+  media: { url: string | null; mime: string }[];
   comments: ShareComment[];
   expires: string;
 }

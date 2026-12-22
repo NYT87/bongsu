@@ -104,8 +104,12 @@ describe("a preview link", () => {
     expect(owner.links).toHaveLength(1);
     const seen = await json(await call(`/app-api/share/${t}`, undefined, false));
     expect(seen.comments[0].text).toBe("Nice");
-    const n = await env.DB.prepare("SELECT workspace_id, target FROM audit WHERE action = 'notify'").first();
+    // the visitor's words stay out of the notification (agents read those), internal names out of the page
+    const n = await env.DB.prepare("SELECT * FROM audit WHERE action = 'notify'").first();
     expect(n).toMatchObject({ workspace_id: "default" });
+    expect(JSON.stringify(n)).not.toMatch(/Ada|Nice/);
+    expect(seen).not.toHaveProperty("key");
+    expect((await call(`/app-api/share/${t}/comments`, null, false)).status).toBe(400);
   });
 
   it("checks a comment's length and caps a link at 50", async () => {

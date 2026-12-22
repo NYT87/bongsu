@@ -227,7 +227,7 @@ describe("where a notification opens", () => {
 
 describe("every builder has a group", () => {
   const notes = {
-    previewComment: N.previewComment(KEY, "Lisbon", "Ada", "Nice"),
+    previewComment: N.previewComment(KEY, "Lisbon"),
     jobVerdict: N.jobVerdict(KEY, "done", null),
     jobFailed: N.jobFailed(KEY, "boom"),
     jobRefused: N.jobRefused(KEY, "no"),

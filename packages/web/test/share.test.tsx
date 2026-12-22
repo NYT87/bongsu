@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ShareCard } from "../src/Item";
+import { en } from "../src/i18n";
 import { SharePage } from "../src/Share";
 import { fakeApi } from "./fake-api";
 
@@ -12,7 +13,6 @@ afterEach(() => {
 });
 
 const preview = {
-  key: "reel:x/short1",
   title: "Lisbon",
   label: "Reel",
   platform: "instagram",
@@ -52,6 +52,13 @@ describe("the preview page", () => {
     fakeApi({ "GET share/tok": { status: 404, body: { error: "gone" } } });
     render(<SharePage token="tok" />);
     expect(await screen.findByText("This preview link doesn't work any more")).toBeTruthy();
+  });
+
+  it("doesn't call the link over when the server only failed", async () => {
+    fakeApi({ "GET share/tok": { status: 500, body: { error: "the media store didn't answer" } } });
+    render(<SharePage token="tok" />);
+    expect(await screen.findByText(en["error.server"])).toBeTruthy();
+    expect(screen.queryByText("This preview link doesn't work any more")).toBeNull();
   });
 });
 
