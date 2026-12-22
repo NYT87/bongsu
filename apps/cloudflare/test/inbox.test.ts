@@ -600,7 +600,42 @@ describe("moving posted media aside", () => {
       .run();
     expect((await cleanMedia(await testEnv(env), { fetch: w.fetch, now: NOW })).moved).toBe(0);
     await env.DB.prepare("UPDATE drafts SET status = 'withdrawn'").run();
+    // the last copy went out an hour ago: its Trial Reel may still need the file
+    await env.DB.prepare("UPDATE posted SET published_at = unixepoch('2026-10-20T02:00:00Z') WHERE item_key = ?1")
+      .bind(copy)
+      .run();
+    expect((await cleanMedia(await testEnv(env), { fetch: w.fetch, now: NOW })).moved).toBe(0);
+    await env.DB.prepare("UPDATE posted SET published_at = unixepoch('2026-10-19T01:00:00Z') WHERE item_key = ?1")
+      .bind(copy)
+      .run();
     expect((await cleanMedia(await testEnv(env), { fetch: w.fetch, now: NOW })).moved).toBe(2);
+  });
+
+  it("holds a series' files when the same draft went to another account too", async () => {
+    await env.DB.batch(
+      ["DELETE FROM media_cleanup", "DELETE FROM posted", "DELETE FROM repeats"].map((s) => env.DB.prepare(s)),
+    );
+    const video = w.drivePut("UPLOADS/vlogs/CONTENT/20260823_LISBON/exports/shorts/instagram/short5_a.mp4", {
+      md5: MD5,
+      mimeType: "video/mp4",
+    });
+    const media = JSON.stringify([{ store: "drive", id: video }]);
+    const keys: string[] = [];
+    for (const name of ["short5_a", "short5_b"]) {
+      const k = await planItem({ folder: "vlogs/CONTENT/20260823_LISBON", name });
+      await env.DB.prepare("UPDATE plan_items SET media = ?1 WHERE item_key = ?2").bind(media, k).run();
+      await approve(k, { due: "2026-10-19 19:00", caption: "c", comment: null, media: [{ driveId: video, md5: MD5 }] });
+      await posted(k, "2026-10-18T00:00:00Z");
+      keys.push(k);
+    }
+    await env.DB.prepare(
+      "INSERT INTO repeats (workspace_id, item_key, every_days, tz, times, anchor_at, next_at, created_at, updated_at) VALUES ('default', ?1, 7, 'UTC', 3, 0, 1, 0, 0)",
+    )
+      .bind(keys[0])
+      .run();
+    expect((await cleanMedia(await testEnv(env), { fetch: w.fetch, now: NOW })).moved).toBe(0);
+    await env.DB.prepare("DELETE FROM repeats").run();
+    expect((await cleanMedia(await testEnv(env), { fetch: w.fetch, now: NOW })).moved).toBe(1);
   });
 
   it("records every item that shares a file, moving it once", async () => {

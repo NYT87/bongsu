@@ -28,7 +28,7 @@ import { withIconUrls } from "@bongsu/core/icon";
 import { MemberError } from "@bongsu/core/invites";
 import { mediaUrl } from "@bongsu/core/media";
 import { defaultIds, mediaStores, storeRows } from "@bongsu/core/media/index";
-import { isVideo, isVideo, type MediaRef, type MediaStore, type MediaStore } from "@bongsu/core/media/store";
+import { isVideo, type MediaRef, type MediaStore } from "@bongsu/core/media/store";
 import { notifier } from "@bongsu/core/notify";
 import { effectivePrefs, isNoteGroup, setPref } from "@bongsu/core/notify-prefs";
 import { platform, platforms } from "@bongsu/core/platforms/index";
@@ -1215,7 +1215,8 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
             .bind(ws, key)
             .first<{ made: number }>()
         )?.made ?? 0;
-      const next = times !== null && times <= made ? null : first;
+      if (times !== null && times <= made)
+        throw new ops.ApiError(400, `${made} copies were already made: give a higher number`);
       await c.env.DB.prepare(
         `INSERT INTO repeats (workspace_id, item_key, every_days, tz, until_at, times, made, anchor_at, next_at, created_by, created_at, updated_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?10, ?7, ?8, ?9, ?9)
@@ -1223,12 +1224,12 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
            until_at = excluded.until_at, times = excluded.times, anchor_at = excluded.anchor_at, next_at = excluded.next_at,
            updated_at = excluded.updated_at`,
       )
-        .bind(ws, key, everyDays, tz, untilAt, times, next, userOf(c), now, anchor)
+        .bind(ws, key, everyDays, tz, untilAt, times, first, userOf(c), now, anchor)
         .run();
       await audit(c, "item_repeat", key, { every_days: everyDays, until, times });
       return {
         key,
-        repeat: { everyDays, until, times, made, next: next === null ? null : zoneStamp(next, tz) },
+        repeat: { everyDays, until, times, made, next: zoneStamp(first, tz) },
       };
     }),
   );

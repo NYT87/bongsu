@@ -442,7 +442,7 @@ export const en = {
   "repeat.save": "Save the cycle",
   "repeat.stop": "Stop repeating",
   "repeat.note":
-    "Each copy is made as a draft 3 days ahead with the same texts and media, and needs its own approval. Instagram may show an exact repost to fewer people: change the caption. Give an end date or a number of copies.",
+    "Each copy is made as a draft 3 days ahead with the same texts, media and Trial Reel choice, and needs its own approval. Instagram may show an exact repost to fewer people: change the caption. Give an end date or a number of copies.",
   "trial.note":
     "A Trial Reel is shown to non-followers first and reaches your followers too if it does well. Both: the regular Reel, then the same video as a Trial Reel.",
   "trial.unavailable": "Trial Reels aren't possible on this account: this Reel goes out as a regular Reel.",

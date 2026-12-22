@@ -4,11 +4,13 @@ import { noteFetch, type StepDeps } from "./budget";
 import type { Env } from "./env";
 import { shiftDate, zoneClock, zoneDate, zoneToUnix } from "./formats/time";
 import { notifier } from "./notify";
+import { trialModeOf } from "./platforms/instagram";
 import { repeatDrafts } from "./texts/notifications";
 
 /** A copy appears as a draft this long before its due time. */
 export const REPEAT_LEAD_S = 3 * 86400;
-export const REPEATS_PER_RUN = 20;
+/** Two statements a copy, and D1 caps a run's queries: the rest are made by the next runs, well within the lead. */
+export const REPEATS_PER_RUN = 5;
 
 /** The first due time after `afterS` on a cycle of `everyDays` from `fromS` (the first cycle's, never a later copy's),
  *  at the same local time in `tz`: each occurrence is placed from `fromS` on its own, so a daylight-saving change
@@ -44,6 +46,7 @@ interface Row {
   alt: string | null;
   media: string | null;
   format: string | null;
+  options: string | null;
   account: string;
 }
 
@@ -53,7 +56,7 @@ export async function makeRepeats(env: Env, deps: StepDeps): Promise<{ made: num
   const nowS = Math.floor(deps.now.getTime() / 1000);
   const { results } = await env.DB.prepare(
     `SELECT r.workspace_id, r.item_key, r.every_days, r.tz, r.until_at, r.times, r.made, r.anchor_at, r.next_at, r.created_by,
-            i.item_key AS i_key, i.folder, i.name, i.caption, i.comment, i.comment2, i.alt, i.media, i.format, i.account
+            i.item_key AS i_key, i.folder, i.name, i.caption, i.comment, i.comment2, i.alt, i.media, i.format, i.options, i.account
        FROM repeats r JOIN workspaces w ON w.id = r.workspace_id AND w.archived_at IS NULL
        LEFT JOIN plan_items i ON i.workspace_id = r.workspace_id AND i.item_key = r.item_key
       WHERE r.next_at IS NOT NULL AND r.next_at <= ?1 ORDER BY r.next_at LIMIT ${REPEATS_PER_RUN}`,
@@ -78,6 +81,11 @@ export async function makeRepeats(env: Env, deps: StepDeps): Promise<{ made: num
       out.ended++;
       continue;
     }
+    if (r.times !== null && r.made >= r.times) {
+      await save(r, null).run(); // the rule was saved while its last copy was being made
+      out.ended++;
+      continue;
+    }
     if (r.next_at <= nowS) {
       // upkeep was off past its time: skip it, don't make a late copy
       const next = after(r, nowS, r.made);
@@ -87,6 +95,7 @@ export async function makeRepeats(env: Env, deps: StepDeps): Promise<{ made: num
     }
     const n = r.made + 1;
     const media = JSON.parse(r.media) as unknown[];
+    const trial = r.format === "video" ? trialModeOf(JSON.parse(r.options ?? "{}").trial) : null;
     const title = `${r.name} (repeat ${n})`;
     const payload = {
       title,
@@ -97,6 +106,8 @@ export async function makeRepeats(env: Env, deps: StepDeps): Promise<{ made: num
       comment2: r.comment2,
       alt: r.alt,
       media,
+      // a Reel meant for non-followers first must not come back as a regular one by the account's default
+      ...(trial ? { options: { trial } } : {}),
       // the instant: the draft list turns it into the date and time on the reader's clock
       due_at: r.next_at,
       repeat_of: r.item_key,

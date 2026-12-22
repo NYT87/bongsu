@@ -1037,6 +1037,18 @@ describe("repeating a published post (#247)", () => {
     await run(first + 7 * DAY - DAY);
     expect(await rule()).toMatchObject({ made: 2, next_at: null }); // times: 2
     expect((await copies()).length).toBe(2);
+    expect((await repeat({ every: 1, times: 2 })).status).toBe(400); // both were made: it would end at once
+    expect((await repeat({ every: 1, times: 3 })).status).toBe(200);
+  });
+
+  it("carries a Reel's own Trial Reel choice, and nothing else of its options", async () => {
+    await seed({ format: "video" });
+    await env.DB.prepare("UPDATE plan_items SET options = ?1 WHERE item_key = ?2")
+      .bind('{"location":"111","trial":"trial"}', KEY)
+      .run();
+    await repeat({ every: 1, times: 1 });
+    await run(Number((await rule())!.next_at) - DAY);
+    expect((await copies())[0].payload.options).toEqual({ trial: "trial" });
   });
 
   it("skips a time upkeep missed, ends when the source is gone and leaves an archived workspace alone", async () => {
