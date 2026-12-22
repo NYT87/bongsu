@@ -24,13 +24,13 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3",
-    "@electric-sql/pglite-socket": "0.3.3",
-    "@playwright/test": "1.66.0",
+    "@electric-sql/pglite-socket": "0.3.4",
+    "@playwright/test": "1.66.1",
     "@types/better-sqlite3": "9.6.0",
     "@types/node": "22.20.8",
     "@types/nodemailer": "8.0.2",
     "esbuild": "0.28.2",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vitest": "4.1.12"
   }
 }
