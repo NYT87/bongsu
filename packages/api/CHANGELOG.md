@@ -1,5 +1,30 @@
 # @bongsu/api
 
+## 0.13.0
+
+### Minor Changes
+
+- 1bc5aa8: Per account, a follow-up rule (metric, threshold, hours, repost or YouTube comment) proposes a draft when a post's collected stats cross it; the owner approves it as usual. Set it in the dashboard's Accounts page.
+- ff8e019: Each Reel chooses regular, Trial Reel only, or both; agents set `options.trial` to the mode
+- 6c520eb: A published post can repeat on a cycle (every N days or weeks, until a date or a number of times): each copy arrives in Drafts three days ahead with the same texts and media and needs its own approval.
+- dd96f9e: Share a read-only preview of a planned item from its page: a signed link that expires after 7 days and can be revoked. Visitors see the texts, media and time and can leave comments, shown on the item page and sent as a notification. The link never approves.
+- 1e8d108: Reusable text snippets per workspace or account: manage them in the app's Settings and insert one at the cursor in a caption, first comment or YouTube title; agents read them with `list_snippets` (`GET /v1/snippets`, scope read). Inserting changes the text, so an approved post needs a new approval.
+
+### Patch Changes
+
+- 8c7d2cb: The dashboard's Content page opens on a new **All content** list: everything planned or posted, newest first. Its filters no longer sit right against the table.
+- 6849e43: "Next 3 days" on Today and the Queue list the videos and Shorts scheduled on YouTube itself too, as the calendar does.
+- 6849e43: A Shorts comment waiting for your approval is listed on Today under "Needs you" and at the top of the Queue, and counts in the Queue tab's badge. Before, it showed only on the video's own page.
+- Updated dependencies [8c7d2cb]
+- Updated dependencies [1bc5aa8]
+- Updated dependencies [ff8e019]
+- Updated dependencies [6c520eb]
+- Updated dependencies [dd96f9e]
+- Updated dependencies [6849e43]
+- Updated dependencies [6849e43]
+- Updated dependencies [1e8d108]
+  - @bongsu/core@0.13.0
+
 ## 0.12.0
 
 ### Minor Changes
