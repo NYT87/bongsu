@@ -570,7 +570,7 @@ describe("the owner's apps follow the signed-in user's workspace (Phase 4b)", ()
         "INSERT INTO drafts (id, kind, account, payload, source, created_by, status, created_at, updated_at, workspace_id) VALUES ('d_a', 'reel', 'demo_travel', '{\"caption\":\"x\"}', 'api', 'key:ka', 'draft', 0, 0, 'default')",
       ),
     ]);
-    for (const show of ["next", "approval", "held", "missed", "failed", "posted", "drafts"]) {
+    for (const show of ["all", "next", "approval", "held", "missed", "failed", "posted", "drafts"]) {
       expect((await as("owner", "dashboard", `/admin-api/content?show=${show}`)).json.rows, show).not.toEqual([]);
       const b = await as("bea", "dashboard", `/admin-api/content?show=${show}`);
       expect([b.status, b.json.rows], show).toEqual([200, []]);

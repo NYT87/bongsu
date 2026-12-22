@@ -1,4 +1,4 @@
-// Content: the workspace's posts, read-only, opening on what's next to be posted. Each row opens in the app, where the
+// Content: the workspace's posts, read-only, opening on all of them. Each row opens in the app, where the
 // texts are edited and approved. The filters live in the address, so a view can be bookmarked or shared.
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -22,6 +22,7 @@ interface Answer {
 }
 
 const SHOW: [string, string][] = [
+  ["all", "All content"],
   ["next", "Next to be posted"],
   ["approval", "Needs approval"],
   ["held", "On hold"],
@@ -42,6 +43,7 @@ const STATUS: Record<string, [string, string]> = {
 };
 
 const EMPTY: Record<string, string> = {
+  all: "Nothing planned or posted yet.",
   next: "Nothing next to be posted.",
   approval: "Nothing needs approval.",
   held: "Nothing on hold.",
@@ -54,7 +56,7 @@ const EMPTY: Record<string, string> = {
 const param = (k: string) => new URLSearchParams(location.search).get(k) ?? "";
 
 export function Content({ state }: Props) {
-  const [show, setShow] = useState(() => param("show") || "next");
+  const [show, setShow] = useState(() => param("show") || "all");
   const [account, setAccount] = useState(() => param("account"));
   const [platform, setPlatform] = useState(() => param("platform"));
   const [answer, setAnswer] = useState<Answer | null>(null);
@@ -113,7 +115,7 @@ export function Content({ state }: Props) {
       intro="Everything the workspace has planned or posted. Open one in the app to edit or approve it."
     >
       <Card>
-        <div className="row">
+        <div className="ds-toolbar table-bar">
           {select("Show", show, setShow, SHOW)}
           {select("Account", account, setAccount, [
             ["", "All accounts"],

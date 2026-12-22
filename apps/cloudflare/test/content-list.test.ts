@@ -201,6 +201,44 @@ describe("the dashboard's content list", () => {
     expect(r.json.rows[0].href).toBe(`/?w=default#/item/${encodeURIComponent("reel:D/held")}`);
   });
 
+  it("all content: every state but drafts, newest first and undated last, paged and narrowed", async () => {
+    await item("reel:D/undated-a", { due: null });
+    await item("reel:D/undated-b", { due: null, hold: true });
+    await env.DB.prepare(
+      "INSERT INTO plan_items (item_key, format, account, folder, name, due_at, options, hold, sort, created_at, updated_at, workspace_id) VALUES ('reel:D/theirs', 'video', 'b_shop', 'demo', 'theirs', ?1, '{}', 0, 0, 0, 0, 'b')",
+    )
+      .bind(t + H)
+      .run();
+    const all = [
+      ["reel:D/later", "approved"],
+      ["reel:D/held", "held"],
+      ["reel:D/moved", "needs_approval"],
+      ["reel:D/soon", "needs_approval"],
+      ["reel:D/missed2", "missed"],
+      ["reel:D/missed", "missed"],
+      ["reel:D/failed", "failed"],
+      ["reel:D/posted", "posted"],
+      ["reel:D/undated-b", "held"],
+      ["reel:D/undated-a", "needs_approval"],
+    ];
+    const r = await get("?show=all");
+    expect(r.json.rows.map((x) => [x.key, x.status])).toEqual(all);
+    expect(r.json.rows.slice(-2).map((x) => [x.due, x.due_at])).toEqual([
+      [null, null],
+      [null, null],
+    ]);
+    const { contentList } = await import("@bongsu/core/content-list");
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await contentList(env.DB, "default", t, { show: "all", limit: 1, cursor });
+      seen.push(...page.rows.map((x) => x.key));
+      cursor = page.next ?? undefined;
+    } while (cursor);
+    expect(seen).toEqual(all.map(([key]) => key));
+    expect(await keys("?show=all&platform=youtube")).toEqual(["reel:D/moved"]);
+  });
+
   it("an editor reads it, a creator is sent to the app", async () => {
     await setRole("edd", "editor");
     await setRole("cee", "creator");

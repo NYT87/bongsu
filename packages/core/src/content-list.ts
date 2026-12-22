@@ -4,7 +4,7 @@ import { approvalState, latestApprovals } from "./data";
 import type { Db } from "./db";
 import type { Approval } from "./formats/approved";
 
-export const CONTENT_SHOWS = ["next", "approval", "held", "missed", "failed", "posted"] as const;
+export const CONTENT_SHOWS = ["all", "next", "approval", "held", "missed", "failed", "posted"] as const;
 export type ContentShow = (typeof CONTENT_SHOWS)[number];
 export type ContentStatus = "posted" | "failed" | "held" | "missed" | "needs_approval" | "approved";
 
@@ -15,8 +15,8 @@ export interface ContentRow {
   format: string | null;
   title: string | null;
   name: string;
-  /** Unix seconds: when it was posted (posted), when its job last failed (failed), else when it's due; null: an
-   *  unscheduled item on hold. */
+  /** Unix seconds: when it was posted (posted; all, once posted), when its job last failed (failed), else when it's
+   *  due; null: an unscheduled item. */
   at: number | null;
   status: ContentStatus;
 }
@@ -38,9 +38,11 @@ export function itemStatus(
 
 // Each filter: the time it lists by, what it keeps, its order, and whether it reads `now` (?7).
 const AT_DUE = "p.due_at";
-/** Where an unscheduled held item sorts: after every real time (the year 9999), so the cursor never meets a NULL. */
+/** Where an unscheduled item sorts, soonest first: after every real time (the year 9999), so the cursor never meets a
+ *  NULL. Newest first it sorts as 0, last too. */
 const UNDATED = 253402300799;
 const FILTERS: Record<ContentShow, { at: string; where: string; desc: boolean; now: boolean }> = {
+  all: { at: "COALESCE(x.published_at, x.at, p.due_at, 0)", where: "1 = 1", desc: true, now: false },
   next: { at: AT_DUE, where: "x.item_key IS NULL AND p.due_at >= ?7", desc: false, now: true },
   // approved (approvalState) is: the item's latest approval is for its time; a failed job is "failed", not this
   approval: {
@@ -84,6 +86,7 @@ export async function contentList(
   q: { show: ContentShow; account?: string; platform?: string; cursor?: string; limit?: number },
 ): Promise<{ rows: ContentRow[]; next: string | null }> {
   const f = FILTERS[q.show];
+  const undated = f.desc ? 0 : UNDATED;
   const limit = Math.min(Math.max(q.limit ?? 50, 1), 100);
   let after: { at: number; key: string } | null = null;
   if (q.cursor) {
@@ -126,7 +129,7 @@ export async function contentList(
     format: r.format,
     title: r.title,
     name: r.name,
-    at: Number(r.at) === UNDATED ? null : Number(r.at),
+    at: Number(r.at) === undated ? null : Number(r.at),
     status: itemStatus(
       {
         posted: r.posted_key !== null,
@@ -140,5 +143,5 @@ export async function contentList(
   }));
   const rows = out.slice(0, limit);
   const last = rows[rows.length - 1];
-  return { rows, next: out.length > limit && last ? `${last.at ?? UNDATED}:${last.key}` : null };
+  return { rows, next: out.length > limit && last ? `${last.at ?? undated}:${last.key}` : null };
 }

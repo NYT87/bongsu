@@ -54,7 +54,8 @@ for seeing what is coming and finding a post; it is read-only, so editing, appro
 happen in the [app](the-app.md). Each row shows **When** (in your zone), **Account**, **Type**, **Title** and a
 **Status**; the title opens that post in the app, in this workspace. A draft opens the app's Drafts.
 
-**Show** picks the list: **Next to be posted** (the default: not yet posted, soonest first, on hold and unapproved
+**Show** picks the list: **All content** (the default: everything planned or posted, newest date first, posts without a
+date last; drafts keep their own list), **Next to be posted** (not yet posted, soonest first, on hold and unapproved
 included), **Needs approval**, **On hold**, **Missed** (its time passed and it was never posted, held or failed),
 **Failed**, **Posted** and **Drafts**. **Account** and **Platform** narrow it. The choices are kept in the address, so a
 view can be bookmarked. The list shows 50 rows at a time; **Show more** loads the next ones.

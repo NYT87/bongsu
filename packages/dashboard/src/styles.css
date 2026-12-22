@@ -329,8 +329,8 @@ button.ws-token[aria-expanded="true"] {
   text-align: center;
 }
 
-/* the Videos page's search and filters, with Check YouTube now level with their controls */
-.videos-bar {
+/* the search and filters over a table (Videos, Content), with a button beside them level with their controls */
+.table-bar {
   align-items: flex-end;
   margin-bottom: var(--space-5);
 }
