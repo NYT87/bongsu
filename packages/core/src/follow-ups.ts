@@ -6,6 +6,7 @@ import { type Account, listAccounts } from "./accounts";
 import { noteFetch, type StepDeps } from "./budget";
 import { METRICS_STOP_S } from "./constants";
 import { approvalRef, lastSeg, latestApprovalsFor } from "./data";
+import type { DbStatement } from "./db";
 import type { Env } from "./env";
 import { settingsLike } from "./metrics";
 import { notifier } from "./notify";
@@ -58,20 +59,28 @@ export function followUpRule(a: Pick<Account, "settings">): FollowUpRule | null 
 /** What scheduleDraft takes as a project's name; a source folder that doesn't fit falls back to its default. */
 const PROJECT = /^[A-Za-z0-9_.-]{1,80}$/;
 
-/** Whether the post's completed job went out as a video (a single-video folder post has no plan format). */
-async function wasReel(env: Env, ws: string, key: string, account: string): Promise<boolean> {
-  const j = await env.DB.prepare(
-    "SELECT payload FROM jobs WHERE workspace_id = ?1 AND item_key = ?2 AND account = ?3 AND kind != 'comment' LIMIT 1",
+/** Of the account's posts, those whose job went out as a video (a single-video folder post has no plan format). */
+async function sentAsVideo(env: Env, ws: string, account: string, afterS: number): Promise<Set<string>> {
+  // matched through `posted`: a job's own account is its connection's id, not the account's
+  const { results } = await env.DB.prepare(
+    `SELECT j.item_key, j.payload FROM jobs j JOIN posted x ON x.workspace_id = j.workspace_id AND x.item_key = j.item_key
+      WHERE j.workspace_id = ?1 AND x.account = ?2 AND COALESCE(x.published_at, x.at) > ?3 AND j.kind != 'comment'`,
   )
-    .bind(ws, key, account)
-    .first<{ payload: unknown }>();
-  try {
-    const p = typeof j?.payload === "string" ? JSON.parse(j.payload) : j?.payload;
-    return (p as { reel?: boolean } | null)?.reel === true;
-  } catch {
-    return false;
-  }
+    .bind(ws, account, afterS)
+    .all<{ item_key: string; payload: unknown }>();
+  const reel = (payload: unknown) => {
+    try {
+      const p = typeof payload === "string" ? JSON.parse(payload) : payload;
+      return (p as { reel?: boolean } | null)?.reel === true;
+    } catch {
+      return false;
+    }
+  };
+  return new Set(results.filter((j) => reel(j.payload)).map((j) => j.item_key));
 }
+
+/** Drafts proposed in one run: each costs database queries, which D1 caps per run. The rest come in the next runs. */
+const PROPOSALS_PER_RUN = 5;
 
 export const draftKind = (format: string | null, mediaCount: number): "reel" | "carousel" | "photo" =>
   format === "video" ? "reel" : mediaCount > 1 ? "carousel" : "photo";
@@ -96,6 +105,7 @@ export async function proposeFollowUps(env: Env, deps: StepDeps): Promise<{ prop
     return rule ? [{ a, rule }] : [];
   });
   const proposed: string[] = [];
+  let failed: unknown;
   if (!ruled.length) return { proposed };
   // the query ignores posts older than this, so a pruned mark can't fire again
   await env.DB.prepare("DELETE FROM settings WHERE key LIKE ?1 AND updated_at < ?2")
@@ -142,15 +152,22 @@ export async function proposeFollowUps(env: Env, deps: StepDeps): Promise<{ prop
             fresh.map((h) => ({ workspaceId: a.workspaceId, key: h.item_key })),
           )
         : new Map<string, { media: { store: string }[] }>();
+    const videos =
+      rule.action === "repost" && fresh.some((h) => h.format == null)
+        ? await sentAsVideo(env, a.workspaceId, a.id, nowS - METRICS_STOP_S)
+        : new Set<string>();
     for (const h of fresh) {
+      if (proposed.length >= PROPOSALS_PER_RUN) break;
       // a single-video post has no plan format: the job recorded that it went out as a video
-      if (h.format == null && (await wasReel(env, a.workspaceId, h.item_key, a.id))) h.format = "video";
+      if (h.format == null && videos.has(h.item_key)) h.format = "video";
       // a draft scheduleDraft would always refuse isn't proposed: a photo or carousel for YouTube, or a YouTube video
       // with its subtitle and thumbnail files for a platform that takes the video alone (the owner can't remove files)
       if (to?.platform === "youtube" && h.format !== "video") continue;
       const approval = approvals.get(approvalRef(a.workspaceId, h.item_key));
       if (to && to.platform !== "youtube" && h.format === "video" && (approval?.media.length ?? 0) > 1) continue;
       const count = approval?.media.length ?? 0;
+      // published by hand, without an approval: Bongsu has no files of it to repost
+      if (to && !count) continue;
       // a repost the target would refuse at approval: no video there, no images, or more files than it takes
       const t = platform(to?.platform ?? "");
       if (to && h.format === "video" && !t?.formats.includes("video")) continue;
@@ -161,21 +178,28 @@ export async function proposeFollowUps(env: Env, deps: StepDeps): Promise<{ prop
       )
         continue;
       const mark = markOf(a.workspaceId, h.item_key);
-      // claimed before anything is written, so two runs can't both propose; released if the write fails
-      const claimed = await env.DB.prepare(
-        "INSERT INTO settings (key, value, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO NOTHING RETURNING key",
-      )
-        .bind(mark, String(nowS), nowS)
-        .first();
-      if (!claimed) continue;
+      // the proposal is written only while the post has no mark, and the mark with it in one transaction: two runs can't
+      // both propose, and a run cut short leaves neither without the other
+      const propose = async (st: DbStatement): Promise<boolean> => {
+        const [made] = await env.DB.batch([
+          st,
+          env.DB.prepare(
+            "INSERT INTO settings (key, value, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO NOTHING",
+          ).bind(mark, String(nowS), nowS),
+        ]);
+        return made.results.length > 0;
+      };
       try {
         const title = h.title ?? h.item_key;
         if (rule.action === "comment") {
-          const queued = await env.DB.prepare(
-            "INSERT INTO shorts_comments (video_id, channel, file, label, sort, text, created_at, workspace_id) VALUES (?1, ?2, '', ?3, (SELECT COALESCE(MAX(sort), 0) + 1 FROM shorts_comments WHERE workspace_id = ?5), ?4, ?6, ?5) ON CONFLICT (workspace_id, video_id) DO NOTHING RETURNING video_id",
-          )
-            .bind(h.media_id, a.id, title, rule.text, a.workspaceId, nowS)
-            .first();
+          const queued = await propose(
+            env.DB.prepare(
+              `INSERT INTO shorts_comments (video_id, channel, file, label, sort, text, created_at, workspace_id)
+               SELECT ?1, ?2, '', ?3, (SELECT COALESCE(MAX(sort), 0) + 1 FROM shorts_comments WHERE workspace_id = ?5), ?4, ?6, ?5
+                WHERE NOT EXISTS (SELECT 1 FROM settings WHERE key = ?7)
+               ON CONFLICT (workspace_id, video_id) DO NOTHING RETURNING video_id`,
+            ).bind(h.media_id, a.id, title, rule.text, a.workspaceId, nowS, mark),
+          );
           // already listed (waiting or commented): nothing new to propose, the mark stays spent
           if (!queued) continue;
           tell(a.workspaceId, `${title} on @${a.handle}`, `comment:${h.media_id}`);
@@ -193,10 +217,12 @@ export async function proposeFollowUps(env: Env, deps: StepDeps): Promise<{ prop
           note.push("its media is not in a Drive store and moves to _posted/: upload the files as a new draft");
         }
         const id = `d_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
-        await env.DB.prepare(
-          "INSERT INTO drafts (id, kind, account, payload, source, created_by, status, created_at, updated_at, workspace_id) VALUES (?1, ?2, ?3, ?4, 'api', 'follow-up', 'draft', ?5, ?5, ?6)",
-        )
-          .bind(
+        const drafted = await propose(
+          env.DB.prepare(
+            `INSERT INTO drafts (id, kind, account, payload, source, created_by, status, created_at, updated_at, workspace_id)
+             SELECT ?1, ?2, ?3, ?4, 'api', 'follow-up', 'draft', ?5, ?5, ?6
+              WHERE NOT EXISTS (SELECT 1 FROM settings WHERE key = ?7) RETURNING id`,
+          ).bind(
             id,
             draftKind(h.format, media.length),
             rule.to,
@@ -212,19 +238,21 @@ export async function proposeFollowUps(env: Env, deps: StepDeps): Promise<{ prop
             }),
             nowS,
             a.workspaceId,
-          )
-          .run();
+            mark,
+          ),
+        );
+        if (!drafted) continue;
         tell(a.workspaceId, `${title} on @${a.handle}`, "drafts");
         proposed.push(h.item_key);
       } catch (e) {
-        // the write failed: release the mark so a later run proposes it again
-        await env.DB.prepare("DELETE FROM settings WHERE key = ?1").bind(mark).run();
-        throw e;
+        // nothing was written: a later run proposes it again; the others go on, and are told below
+        failed ??= e;
       }
     }
   }
 
   const note = notifier(env, noteFetch(deps), nowS);
   for (const [ws, t] of told) await note.send(followUps(t.lines, t.target), ws);
+  if (failed) throw failed; // the run is recorded as failed
   return { proposed };
 }

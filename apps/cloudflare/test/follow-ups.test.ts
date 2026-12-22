@@ -269,9 +269,36 @@ describe("follow-up drafts", () => {
     await post("reel:A/a", s(0), [{ at: s(20), views: 12000 }]);
     await env.DB.prepare("UPDATE plan_items SET format = NULL").run();
     await env.DB.prepare(
-      "INSERT INTO jobs (item_key, kind, account, due_at, state, dry_run, payload, created_at, updated_at, workspace_id) VALUES ('reel:A/a', 'image', 'demo_travel', 0, 'done', 0, '{\"reel\":true}', 0, 0, 'default')",
+      "INSERT INTO jobs (item_key, kind, account, due_at, state, dry_run, payload, created_at, updated_at, workspace_id) VALUES ('reel:A/a', 'image', 'a-connection-ref', 0, 'done', 0, '{\"reel\":true}', 0, 0, 'default')",
     ).run();
     expect((await run()).proposed).toEqual(["reel:A/a"]);
+  });
+
+  it("still tells the owner of the drafts made when one can't be written, and proposes that one later", async () => {
+    await setRule(rule());
+    await post("reel:A/a", s(0), [{ at: s(20), views: 12000 }]);
+    await post("reel:A/b", s(0), [{ at: s(20), views: 12000 }]);
+    await env.DB.prepare(
+      "CREATE TRIGGER no_b BEFORE INSERT ON drafts WHEN NEW.payload LIKE '%short b%' BEGIN SELECT RAISE(ABORT, 'refused'); END",
+    ).run();
+    try {
+      await env.DB.prepare("UPDATE plan_items SET title = 'short b' WHERE item_key = 'reel:A/b'").run();
+      await expect(run()).rejects.toThrow("refused");
+    } finally {
+      await env.DB.prepare("DROP TRIGGER no_b").run();
+    }
+    expect(await count("drafts")).toBe(1);
+    expect(w.notifications).toHaveLength(1);
+    expect((await run()).proposed).toEqual(["reel:A/b"]);
+  });
+
+  it("proposes a few per run and the rest in the next, and nothing for a post without an approval", async () => {
+    await setRule(rule());
+    for (let i = 0; i < 6; i++) await post(`reel:A/${i}`, s(0), [{ at: s(20), views: 12000 }]);
+    expect((await run()).proposed).toHaveLength(5);
+    await env.DB.prepare("DELETE FROM approvals").run();
+    expect((await run()).proposed).toEqual([]);
+    expect(await count("drafts")).toBe(5);
   });
 
   it("keeps the account suffix of a long name, and names an imported post after its draft", async () => {

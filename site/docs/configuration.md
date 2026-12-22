@@ -59,8 +59,9 @@ show the same checks.
 ### Follow-up drafts
 
 An admin can give an account one follow-up rule in the Accounts page, under **Follow-up**: when a post's collected
-stats (views, likes, shares or follows) reach a threshold within some hours of publishing (1 to 168), Bongsu proposes a
-draft. It lives in `accounts.settings.followUp`, e.g.
+stats (views, likes, shares or follows; YouTube reports no shares) reach a threshold within some hours of publishing
+(1 to 168), Bongsu proposes a draft. Stats are collected from Instagram and YouTube about every 6 hours, so a window
+under 6 hours rarely catches anything. It lives in `accounts.settings.followUp`, e.g.
 `{"metric": "views", "threshold": 10000, "withinHours": 48, "action": "repost", "to": "demo_running"}`. It reads only
 the samples Bongsu already took, so it costs no extra calls, and it counts only posts published after the rule was
 saved. A rule fires once per post, even if the draft is refused or the rule edited. The action is `repost` (a draft

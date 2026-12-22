@@ -117,6 +117,20 @@ describe("follow-up drafts across workspaces", () => {
       )
         .bind(account, now - 1800, views, ws)
         .run();
+      await addApproval(env.DB, {
+        key: "reel:x/y",
+        workspaceId: ws,
+        account,
+        dueAt: now - 3600,
+        captionSha256: "x",
+        commentSha256: null,
+        comment2Sha256: null,
+        altSha256: null,
+        media: [{ store: "drive", id: "f", checksum: "c" }],
+        approvedAt: "2026-10-17T01:00:00Z",
+        approvedBy: "owner@test",
+        optionsSha256: null,
+      });
     }
     await proposeFollowUps(e, { fetch: w.fetch, now: new Date() });
     const d = await env.DB.prepare("SELECT workspace_id, account FROM drafts").all();
@@ -125,9 +139,12 @@ describe("follow-up drafts across workspaces", () => {
     expect(marks.results).toEqual([{ key: "followup:b:reel:x/y" }]);
     // later tests count B's accounts and samples
     await env.DB.batch(
-      ["DELETE FROM accounts WHERE id = 'b_two'", "DELETE FROM post_metrics", "DELETE FROM posted"].map((q) =>
-        env.DB.prepare(q),
-      ),
+      [
+        "DELETE FROM accounts WHERE id = 'b_two'",
+        "DELETE FROM post_metrics",
+        "DELETE FROM posted",
+        "DELETE FROM approvals WHERE item_key = 'reel:x/y'",
+      ].map((q) => env.DB.prepare(q)),
     );
   });
 });

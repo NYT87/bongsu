@@ -1435,6 +1435,10 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
     const whole = (n: unknown, max: number) => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= max;
     if (!FOLLOW_UP_METRICS.includes(metric as never) || !whole(threshold, 1e9) || !whole(withinHours, 168))
       throw new AdminError(400, FOLLOW_UP_HELP);
+    // stats are collected from Instagram and YouTube only, and YouTube reports no shares: such a rule could never fire
+    if (acc.platform !== "instagram" && acc.platform !== "youtube")
+      throw new AdminError(400, "no stats are collected from this platform, so a rule would never apply");
+    if (acc.platform === "youtube" && metric === "shares") throw new AdminError(400, "YouTube doesn't report shares");
     const base = { metric, threshold, withinHours, action, since: nowS() };
     if (action === "repost") {
       const to = accounts.find((a) => a.id === o.to && a.status === "active");

@@ -255,11 +255,13 @@ function FollowUpSettings({
               value={rule.metric}
               onChange={(e) => set("metric", e.target.value)}
             >
-              {Object.entries(METRIC_NAMES).map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
+              {Object.entries(METRIC_NAMES)
+                .filter(([id]) => id !== "shares" || a.platform !== "youtube") // YouTube doesn't report them
+                .map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
             </select>
           )}
         </Field>
@@ -520,7 +522,8 @@ function AccountCard({
           <Settings account={a} save={save} />
         </div>
       )}
-      {platform?.formats.length ? (
+      {/* the platforms whose stats are collected: elsewhere a rule could never apply */}
+      {platform?.formats.length && (a.platform === "instagram" || a.platform === "youtube") ? (
         <div className="account-settings">
           <FollowUpSettings
             key={JSON.stringify(a.followUp)}
