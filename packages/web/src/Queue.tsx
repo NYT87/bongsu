@@ -2,6 +2,7 @@
 
 import { type ReactNode, useState } from "react";
 import type { QueueItem } from "./api";
+import { type CalEvent, EventRow, external } from "./Calendar";
 import {
   type Channel,
   cap,
@@ -111,29 +112,25 @@ export function Row({
   );
 }
 
-export function QueueList({
-  items,
-  empty = EMPTY.scheduled,
-  timeOnly = false,
-}: {
-  items: QueueItem[];
-  empty?: ReactNode;
-  timeOnly?: boolean;
-}) {
+/** A planned item's row. `timeOnly`: under its day's heading. */
+const ItemRow = ({ i, timeOnly }: { i: QueueItem; timeOnly?: boolean }) => (
+  <Row
+    channel={itemChannel(i)}
+    title={i.title || nice(i.name)}
+    time={timeOnly && dueTime(i.due) ? `${dueTime(i.due)} ${zoneLabel()}` : when(i.due)}
+    account={i.account}
+    extra={project(i.folder)}
+    status={queueStatus(i)}
+    href={`#/item/${encodeURIComponent(i.key)}`}
+  />
+);
+
+export function QueueList({ items, empty = EMPTY.scheduled }: { items: QueueItem[]; empty?: ReactNode }) {
   if (!items.length) return <p className="muted">{empty}</p>;
   return (
     <ul className="ds-list ds-list--cards">
       {items.map((i) => (
-        <Row
-          key={i.key}
-          channel={itemChannel(i)}
-          title={i.title || nice(i.name)}
-          time={timeOnly && dueTime(i.due) ? `${dueTime(i.due)} ${zoneLabel()}` : when(i.due)}
-          account={i.account}
-          extra={project(i.folder)}
-          status={queueStatus(i)}
-          href={`#/item/${encodeURIComponent(i.key)}`}
-        />
+        <ItemRow key={i.key} i={i} />
       ))}
     </ul>
   );
@@ -159,14 +156,18 @@ export function ShortsList({ shorts }: { shorts: WaitingShort[] }) {
   );
 }
 
-/** A queue split into one group per day, with the day as a heading. */
-function DayGroups({ items }: { items: QueueItem[] }) {
-  if (!items.length) return <p className="muted">{EMPTY.scheduled}</p>;
-  const by = new Map<string, QueueItem[]>();
-  for (const i of items) {
-    const d = dueDate(i.due) ?? "none";
-    by.set(d, [...(by.get(d) ?? []), i]);
-  }
+/** The queue and YouTube's scheduled videos, in order of time, in one group per day with the day as a heading. */
+function DayGroups({ items, videos }: { items: QueueItem[]; videos: CalEvent[] }) {
+  const rows = [
+    ...items.map((i) => ({
+      day: dueDate(i.due) ?? "none",
+      time: dueTime(i.due) ?? "",
+      row: <ItemRow key={i.key} i={i} timeOnly />,
+    })),
+    ...videos.map((e) => ({ day: e.date, time: e.time ?? "", row: <EventRow key={e.url} e={e} /> })),
+  ].sort((a, b) => `${a.day} ${a.time}`.localeCompare(`${b.day} ${b.time}`));
+  const by = new Map<string, ReactNode[]>();
+  for (const r of rows) by.set(r.day, [...(by.get(r.day) ?? []), r.row]);
   return (
     <>
       {[...by].map(([d, list]) => (
@@ -186,7 +187,7 @@ function DayGroups({ items }: { items: QueueItem[] }) {
               </span>
             ) : null}
           </h2>
-          <QueueList items={list} timeOnly />
+          <ul className="ds-list ds-list--cards">{list}</ul>
         </section>
       ))}
     </>
@@ -247,11 +248,20 @@ export function QueuePage({ days }: { days: number }) {
   const all = data?.items ?? [];
   const waiting = all.filter((i) => needs(i));
   const shown = only === "needs" ? waiting : all;
+  // Scheduled on YouTube itself, so not in the queue. They need no approval and have no project: only the whole list
+  // has them.
+  const day = useLoad<{ events: CalEvent[]; warnings: string[] }>(`day?date=${zoneToday()}&days=${days + 1}`, [
+    zoneToday(),
+    days,
+  ]);
+  const videos =
+    channel || group ? [] : (day.data?.events ?? []).filter((e) => external(e) && e.status === "scheduled");
+  const shownVideos = only === "needs" ? [] : videos;
   return (
     <section>
       <div className="segmented ds-seg ds-seg--block" role="group" aria-label={t("results.show")}>
         <button type="button" className="ds-seg__item" aria-pressed={only !== "needs"} onClick={() => setOnly("")}>
-          {t("queue.all")} <span className="muted">{all.length + shorts.length}</span>
+          {t("queue.all")} <span className="muted">{all.length + shorts.length + videos.length}</span>
         </button>
         <button type="button" className="ds-seg__item" aria-pressed={only === "needs"} onClick={() => setOnly("needs")}>
           {t("status.notApproved")} <span className="muted">{waiting.length + shorts.length}</span>
@@ -298,13 +308,18 @@ export function QueuePage({ days }: { days: number }) {
       ) : (
         <>
           <ShortsList shorts={shorts} />
-          {shown.length ? (
-            <DayGroups items={shown} />
+          {shown.length || shownVideos.length ? (
+            <DayGroups items={shown} videos={shownVideos} />
           ) : shorts.length ? null : (
             <p className="muted">{only === "needs" ? t("queue.noneNeeds") : EMPTY.scheduled}</p>
           )}
         </>
       )}
+      {day.data?.warnings.map((w) => (
+        <p key={w} className="ds-alert ds-alert--warn small">
+          <span>{w}</span>
+        </p>
+      ))}
     </section>
   );
 }

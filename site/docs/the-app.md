@@ -97,7 +97,8 @@ published elsewhere don't show: Instagram doesn't list them. Neither do posts an
 ## Queue
 
 The next 60 days, grouped by day. **All** and **Needs approval** (each with a count) switch the list, and the two
-selects filter by channel and project. Tap a row to open the item.
+selects filter by channel and project. Tap a row to open the item. The videos and Shorts you scheduled on YouTube itself
+are listed too, under **All** with no filter chosen: they need no approval here and belong to no project.
 
 ![Queue](assets/app/queue-light.png)
 

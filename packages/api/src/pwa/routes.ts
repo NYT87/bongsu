@@ -564,13 +564,13 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
   );
 
   // One day's events, posted or pending (Instagram + YouTube): ?date=YYYY-MM-DD (the workspace's zone, default today);
-  // &days=N for that many days from it.
+  // &days=N for that many days from it, up to the Queue's 60 and today.
   app.get(`${P}/day`, async (c) => {
     const tz = await zone(c);
     const date = c.req.query("date") ?? zoneDate(new Date(), tz);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return c.json({ error: "date must be YYYY-MM-DD" }, 400);
     const days = num(c.req.query("days")) ?? 1;
-    if (!Number.isInteger(days) || days < 1 || days > 7) return c.json({ error: "days must be 1 to 7" }, 400);
+    if (!Number.isInteger(days) || days < 1 || days > 61) return c.json({ error: "days must be 1 to 61" }, 400);
     return c.json({
       date,
       ...(await calendar(c.env, fetcher, { id: me(c).workspaceId, tz }, date, shiftDate(date, days - 1), {

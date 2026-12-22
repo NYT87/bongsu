@@ -473,7 +473,7 @@ describe("the day view and the queue from tomorrow", () => {
     // several days from a date (Today's "Next 3 days")
     const next = (await (await call("/app-api/day?date=2026-10-20&days=2")).json()) as { events: { title: string }[] };
     expect(next.events.map((e) => e.title).sort()).toEqual(["short0_done", "short1_today", "short2_tomorrow"]);
-    expect((await call("/app-api/day?date=2026-10-20&days=99")).status).toBe(400);
+    expect((await call("/app-api/day?date=2026-10-20&days=62")).status).toBe(400);
     const it = (await (await call(`/app-api/item?key=${encodeURIComponent(done)}`)).json()) as {
       published: { at: string; permalink: string };
     };

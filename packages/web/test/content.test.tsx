@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The content screens apart from the app's chrome: their routes and titles, and a cache of the person's workspace, so
 // two workspaces never read each other's answers in the same browser.
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cacheGet, cachePut, type Me, setCacheScope, zoneShift } from "../src/common";
 import { applyContent, ContentProviders, contentRoute, useSharedState } from "../src/content";
@@ -11,6 +11,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   setCacheScope("");
+  localStorage.clear(); // the answers one test's screens cached
 });
 
 describe("the cache", () => {
@@ -127,6 +128,58 @@ describe("the content module", () => {
     const row = await screen.findByRole("link", { name: /Demo video/ });
     expect(row.textContent).toContain("Tomorrow · 18:00");
     expect(row.getAttribute("href")).toBe(`#/video/demo_running/vidTOMORROW?d=${tomorrow}`);
+  });
+
+  it("the Queue lists YouTube's scheduled videos among the items, in All only", async () => {
+    applyContent(me, []);
+    const today = zoneShift(0);
+    const tomorrow = zoneShift(1);
+    const item = (name: string, time: string) => ({
+      key: `reel:demo/${name}`,
+      platform: "instagram",
+      label: "Reel",
+      kind: "reel",
+      account: "demo_travel",
+      due: `${tomorrow} ${time} UTC`,
+      folder: "demo",
+      name,
+      title: name,
+      format: "video",
+      options: {},
+      hold: false,
+      approved: false,
+      approval_matches_schedule: false,
+      note: null,
+    });
+    const video = (title: string, date: string, status: string) => ({
+      date,
+      time: "12:00",
+      platform: "youtube",
+      format: "video",
+      label: "Short",
+      title: `Short · ${title}`,
+      status,
+      url: "https://youtu.be/vidTOMORROW",
+      account: "demo_running",
+    });
+    fakeApi({
+      "GET queue?days=60": { body: { items: [item("Early", "09:00"), item("Late", "18:00")] } },
+      [`GET day?date=${today}&days=61`]: {
+        body: {
+          events: [video("Out already", today, "public"), video("Demo Short", tomorrow, "scheduled")],
+          warnings: ["YouTube Demo: not read"],
+        },
+      },
+    });
+    render(<Host route="/queue" />);
+    await screen.findByText("Demo Short");
+    const titles = () => [...document.querySelectorAll(".day-group strong")].map((s) => s.textContent);
+    await waitFor(() => expect(titles()).toEqual(["Early", "Demo Short", "Late"]));
+    expect(document.querySelectorAll(".day-group")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "All 3" })).toBeTruthy();
+    expect(screen.getByText("YouTube Demo: not read")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /2$/ }));
+    expect(titles()).toEqual(["Early", "Late"]);
   });
 
   it("the screens call the app's API and cache their workspace's answers", async () => {
