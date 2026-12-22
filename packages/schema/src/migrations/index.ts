@@ -31,6 +31,7 @@ import { steps as workspaceKeys } from "./0034_workspace_keys";
 import { steps as approvalOptions } from "./0035_approval_options";
 import { steps as snippets } from "./0037_snippets";
 import { steps as shareLinks } from "./0038_share_links";
+import { steps as repeats } from "./0039_repeats";
 
 export const MIGRATIONS: Migration[] = [
   {
@@ -72,4 +73,5 @@ export const MIGRATIONS: Migration[] = [
   { name: "0035_approval_options", steps: approvalOptions },
   { name: "0037_snippets", steps: snippets },
   { name: "0038_share_links", steps: shareLinks },
+  { name: "0039_repeats", steps: repeats },
 ];

@@ -1247,6 +1247,7 @@ export const PLAN_TABLES = [
   "share_comments",
   "share_links",
   "plan_items",
+  "repeats",
   "approvals",
   "posted",
   "shorts_comments",

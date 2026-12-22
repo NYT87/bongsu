@@ -99,6 +99,7 @@ export async function scheduleDraft(
     name?: string;
     title?: string;
     options?: unknown;
+    repeat_of?: unknown;
   };
   const media = (p.media ?? [])
     .filter((m) => typeof m?.store === "string" && typeof m?.id === "string" && m.id)
@@ -208,8 +209,8 @@ export async function scheduleDraft(
       key,
       account,
       insert: env.DB.prepare(
-        `INSERT INTO plan_items (item_key, format, account, folder, name, due_at, options, hold, note, sort, updated_by, content, caption, comment, alt, media, draft_id, comment2, workspace_id, created_at, updated_at, texts, texts_at, texts_by)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8, (SELECT COALESCE(MAX(sort), 0) + 1 FROM plan_items), 'owner@app', 'db', ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?16, ?17, ?18, ?19)`,
+        `INSERT INTO plan_items (item_key, format, account, folder, name, due_at, options, hold, note, sort, updated_by, content, caption, comment, alt, media, draft_id, comment2, workspace_id, created_at, updated_at, texts, texts_at, texts_by, repeat_of)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8, (SELECT COALESCE(MAX(sort), 0) + 1 FROM plan_items WHERE workspace_id = ?17), 'owner@app', 'db', ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?16, ?17, ?18, ?19, ?20)`,
       ).bind(
         key,
         format,
@@ -230,6 +231,7 @@ export async function scheduleDraft(
         texts === null ? null : JSON.stringify(texts),
         texts === null ? null : nowS,
         texts === null ? null : "owner@app",
+        typeof p.repeat_of === "string" ? p.repeat_of.slice(0, 300) : null,
       ),
     });
   }

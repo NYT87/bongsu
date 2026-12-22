@@ -14,6 +14,7 @@ import { sha256Hex } from "@bongsu/core/formats/approved";
 import { iconByHash, removeIcon, setIcon } from "@bongsu/core/icon";
 import { notifier } from "@bongsu/core/notify";
 import { addMember } from "@bongsu/core/people";
+import { makeRepeats } from "@bongsu/core/repeats";
 import { tick } from "@bongsu/core/tick";
 import { setDisplayName, setWorkspaceSettings } from "@bongsu/core/workspaces";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -145,6 +146,56 @@ describe("an agent key in workspace B", () => {
     const status = (await call(KEY_B, "/v1/status")).json;
     expect(status).toMatchObject({ accounts: ["b_shop"], timezone: "Europe/Madrid" });
     expect((await call(KEY_A, "/v1/status")).json).toMatchObject({ timezone: "Asia/Seoul" });
+  });
+
+  it("another workspace can't set a repeat on, or see the repeat of, a published post", async () => {
+    const key = "post:20261101_DEMO/rocks";
+    await env.DB.batch(
+      [
+        `INSERT INTO plan_items (item_key, format, account, folder, name, due_at, options, hold, sort, created_at, updated_at, workspace_id, content, caption, media) VALUES ('${key}', NULL, 'demo_travel', '20261101_DEMO', 'rocks', 1790000000, '{}', 0, 1, 0, 0, 'default', 'db', 'Rocks', '[{"store":"drive","id":"f1"}]')`,
+        `INSERT INTO posted (item_key, account, source, published_at, workspace_id) VALUES ('${key}', 'demo_travel', 'scheduler', 1790000000, 'default')`,
+        `INSERT INTO repeats (workspace_id, item_key, every_days, tz, times, made, anchor_at, next_at, created_at, updated_at) VALUES ('default', '${key}', 7, 'UTC', 3, 0, 0, 1893456000, 0, 0)`,
+        "INSERT INTO users (id, email, name, created_at) VALUES ('rpb', 'rpb@example.com', 'rpb', 0) ON CONFLICT (id) DO NOTHING",
+        "INSERT INTO memberships (workspace_id, user_id, role, created_at) VALUES ('b', 'rpb', 'admin', 0) ON CONFLICT DO NOTHING",
+      ].map((q) => env.DB.prepare(q)),
+    );
+    const e = await testEnv(env, { PUBLIC_URL: "https://bongsu.test" } as Partial<Env>);
+    const token = await createSession(env.DB, Math.floor(Date.now() / 1000), { userId: "rpb" });
+    await setSessionWorkspace(env.DB, token, "b");
+    const app = (path: string, body?: unknown) =>
+      appRoutes(w.fetch).request(
+        `https://bongsu.test${path}`,
+        {
+          method: body === undefined ? "GET" : "POST",
+          headers: { "Content-Type": "application/json", Cookie: `bongsu_session=${token}` },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        },
+        e,
+      );
+    expect((await app("/app-api/item/repeat", { key, every: 1, times: 2 })).status).toBe(404);
+    expect((await app("/app-api/item/repeat", { key, every: null })).status).toBe(404);
+    expect((await app(`/app-api/item?key=${encodeURIComponent(key)}`)).status).toBe(404);
+    // A's rule is untouched, and B has none
+    expect(await env.DB.prepare("SELECT workspace_id, every_days FROM repeats").all()).toMatchObject({
+      results: [{ workspace_id: "default", every_days: 7 }],
+    });
+    // A's rule makes its copy in A only
+    await makeRepeats(e, { fetch: w.fetch, now: new Date(1893456000 * 1000 - 86400_000) });
+    expect(
+      await env.DB.prepare("SELECT workspace_id FROM drafts WHERE json_extract(payload, '$.repeat_of') = ?1")
+        .bind(key)
+        .all(),
+    ).toMatchObject({
+      results: [{ workspace_id: "default" }],
+    });
+    await env.DB.batch(
+      [
+        "DELETE FROM repeats",
+        "DELETE FROM sessions WHERE user_id = 'rpb'",
+        "DELETE FROM memberships WHERE user_id = 'rpb'",
+        "DELETE FROM users WHERE id = 'rpb'",
+      ].map((q) => env.DB.prepare(q)),
+    );
   });
 
   it("another workspace can't set a video's settings, edit its texts or schedule its draft in the app", async () => {

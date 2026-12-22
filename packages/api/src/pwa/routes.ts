@@ -23,12 +23,12 @@ import {
 import type { Db } from "@bongsu/core/db";
 import type { Env } from "@bongsu/core/env";
 import { sha256Hex } from "@bongsu/core/formats/approved";
-import { shiftDate, utcIso, zoneDate, zoneStamp } from "@bongsu/core/formats/time";
+import { shiftDate, utcIso, zoneDate, zoneStamp, zoneToUnix } from "@bongsu/core/formats/time";
 import { withIconUrls } from "@bongsu/core/icon";
 import { MemberError } from "@bongsu/core/invites";
 import { mediaUrl } from "@bongsu/core/media";
 import { defaultIds, mediaStores, storeRows } from "@bongsu/core/media/index";
-import { isVideo, type MediaStore } from "@bongsu/core/media/store";
+import { isVideo, type MediaRef, type MediaStore } from "@bongsu/core/media/store";
 import { notifier } from "@bongsu/core/notify";
 import { effectivePrefs, isNoteGroup, setPref } from "@bongsu/core/notify-prefs";
 import { platform, platforms } from "@bongsu/core/platforms/index";
@@ -38,6 +38,7 @@ import { youtubeSettings } from "@bongsu/core/platforms/youtube";
 import { connectSpecs } from "@bongsu/core/providers/index";
 import { isPushEndpoint, sendPush } from "@bongsu/core/push";
 import { moveRelease, releaseStatus } from "@bongsu/core/release";
+import { nextRepeat, REPEAT_LEAD_S } from "@bongsu/core/repeats";
 import { isRole, mayConnect } from "@bongsu/core/roles";
 import {
   addShareComment,
@@ -842,6 +843,32 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     return c.json({ revoked: true });
   });
 
+  /** Why a repeat can't be set on the item (null: it can): a published, app-made Instagram post with media. */
+  const repeatProblem = async (c: C, i: NonNullable<Awaited<ReturnType<typeof getItem>>>, live = false) => {
+    if (!(await isPosted(c.env.DB, me(c).workspaceId, i.item_key)))
+      return { status: 409, message: "only a published post can repeat" };
+    const acc = await findAccount(c.env.DB, i.account, me(c).workspaceId);
+    if (i.content !== "db" || !i.media || platform(acc?.platform ?? "")?.id === "youtube" || i.format === "story")
+      return { status: 400, message: "only a post made in the app, not a YouTube video or a Story, can repeat" };
+    // S3 ids are keys: cleanup's move to _posted/ renamed them (Drive ids, the instance's or a workspace's own, and
+    // a local store's inodes survive a move)
+    const moved = await c.env.DB.prepare(
+      "SELECT 1 AS x FROM media_cleanup WHERE workspace_id = ?1 AND item_key = ?2 AND moved_at IS NOT NULL AND store NOT LIKE 'drive%' AND store NOT LIKE 'local%' LIMIT 1",
+    )
+      .bind(me(c).workspaceId, i.item_key)
+      .first();
+    // the POST also asks the store: the files may be gone for another reason
+    const stores = live ? await mediaStores(c.env, fetcher, me(c).workspaceId) : null;
+    let gone = false;
+    for (const ref of live ? (JSON.parse(i.media) as MediaRef[]) : []) {
+      const store = stores?.for(ref);
+      if (!store || !(await store.stat(ref.id))) gone = true;
+    }
+    if (moved || gone)
+      return { status: 409, message: "its media was moved to _posted/: upload it again as a new draft" };
+    return null;
+  };
+
   // One item as it would be published, with short-lived links to preview its media.
   app.get(`${P}/item`, async (c) => {
     const tz = await zone(c);
@@ -899,7 +926,32 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
       job?.state === "failed" ? { error: job.last_error, again: !mayBeLive(job, JSON.parse(job.payload)) } : null;
     // a YouTube upload's phase (uploading, processing, ready…); null for anything else
     const progress = job ? uploadProgress(job) : null;
-    return c.json({ ...r, media, published, fingerprint, results, trial, failed, progress });
+    let repeat: Record<string, unknown> | null = null;
+    let repeatable = false;
+    if (p) {
+      const rule = await c.env.DB.prepare(
+        "SELECT every_days, until_at, times, made, next_at FROM repeats WHERE workspace_id = ?1 AND item_key = ?2",
+      )
+        .bind(me(c).workspaceId, r.key)
+        .first<{
+          every_days: number;
+          until_at: number | null;
+          times: number | null;
+          made: number;
+          next_at: number | null;
+        }>();
+      if (rule)
+        repeat = {
+          everyDays: rule.every_days,
+          until: rule.until_at ? zoneDate(new Date(rule.until_at * 1000), tz) : null,
+          times: rule.times,
+          made: rule.made,
+          next: rule.next_at ? zoneStamp(rule.next_at, tz) : null,
+        };
+      const plan = await getItem(c.env.DB, r.key, me(c).workspaceId);
+      repeatable = plan ? (await repeatProblem(c, plan)) === null : false;
+    }
+    return c.json({ ...r, media, published, fingerprint, results, trial, failed, progress, repeat, repeatable });
   });
 
   // Approve: options bind the passkey challenge to a snapshot of what was shown (the page's fingerprint must still match
@@ -1116,6 +1168,69 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
       if (!r) throw new ops.ApiError(404, `${key} isn't planned`);
       await audit(c, "item_trial", key, { mode });
       return { key, ...(await trialFor(c.env.DB, r)) };
+    }),
+  );
+  // Repeat a published post on a cycle: each copy becomes a draft a few days ahead and is approved on its own
+  // (core/repeats.ts). `every: null` stops the series.
+  app.post(
+    `${P}/item/repeat`,
+    wrap(async (c) => {
+      const b = await body(c);
+      const key = String(b.key ?? "");
+      const ws = me(c).workspaceId;
+      const i = await getItem(c.env.DB, key, ws);
+      if (!i) throw new ops.ApiError(404, `${key} isn't planned`);
+      if (b.every === null) {
+        // the row stays, ended: cleanup holds the files until the copies made are posted
+        await c.env.DB.prepare(
+          "UPDATE repeats SET next_at = NULL, updated_at = ?3 WHERE workspace_id = ?1 AND item_key = ?2",
+        )
+          .bind(ws, key, nowS())
+          .run();
+        await audit(c, "item_repeat", key, { off: true });
+        return { key, repeat: null };
+      }
+      const problem = await repeatProblem(c, i, true);
+      if (problem) throw new ops.ApiError(problem.status, problem.message);
+      const everyDays = Number(b.every) * (b.unit === "weeks" ? 7 : 1);
+      if (!Number.isInteger(everyDays) || everyDays < 1 || everyDays > 365)
+        throw new ops.ApiError(400, "every: 1 to 365 days");
+      const times = b.times === undefined || b.times === null ? null : Number(b.times);
+      if (times !== null && !(Number.isInteger(times) && times >= 1 && times <= 52))
+        throw new ops.ApiError(400, "times: 1 to 52");
+      const until = b.until === undefined || b.until === null || b.until === "" ? null : String(b.until);
+      if (until === null && times === null) throw new ops.ApiError(400, "give an end date or a number of copies");
+      const tz = await zone(c);
+      const untilAt = until === null ? null : zoneToUnix(until, "23:59", tz);
+      if (until !== null && untilAt === null) throw new ops.ApiError(400, "until: a date, YYYY-MM-DD");
+      const now = nowS();
+      const posted = await getPosted(c.env.DB, ws, key);
+      // From beyond the lead window: saving a rule again never remakes a copy, they were all due before it
+      const anchor = i.due_at ?? posted?.published_at ?? now;
+      const first = nextRepeat(anchor, everyDays, tz, now + REPEAT_LEAD_S);
+      if (untilAt !== null && first > untilAt) throw new ops.ApiError(400, "no repeat falls before that date");
+      const made =
+        (
+          await c.env.DB.prepare("SELECT made FROM repeats WHERE workspace_id = ?1 AND item_key = ?2")
+            .bind(ws, key)
+            .first<{ made: number }>()
+        )?.made ?? 0;
+      if (times !== null && times <= made)
+        throw new ops.ApiError(400, `${made} copies were already made: give a higher number`);
+      await c.env.DB.prepare(
+        `INSERT INTO repeats (workspace_id, item_key, every_days, tz, until_at, times, made, anchor_at, next_at, created_by, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?10, ?7, ?8, ?9, ?9)
+         ON CONFLICT (workspace_id, item_key) DO UPDATE SET every_days = excluded.every_days, tz = excluded.tz,
+           until_at = excluded.until_at, times = excluded.times, anchor_at = excluded.anchor_at, next_at = excluded.next_at,
+           updated_at = excluded.updated_at`,
+      )
+        .bind(ws, key, everyDays, tz, untilAt, times, first, userOf(c), now, anchor)
+        .run();
+      await audit(c, "item_repeat", key, { every_days: everyDays, until, times });
+      return {
+        key,
+        repeat: { everyDays, until, times, made, next: zoneStamp(first, tz) },
+      };
     }),
   );
   // A YouTube video's settings (visibility, made for kids, category); null clears one back to the channel's default.
