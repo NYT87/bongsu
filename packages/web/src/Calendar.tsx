@@ -75,8 +75,12 @@ export const statusTone = (s: string) =>
         ? "bad"
         : "";
 
-/** A row read from the platform has its title there; a planned one is named the app's way. */
-const eventTitle = (e: CalEvent) => (external(e) ? e.title.replace(/^Short · /, "") : nice(e.title));
+/** A row read from the platform has its title there. A planned one's title is the name the owner set, shown as typed,
+ *  or else its file name (the end of its key), made readable. */
+const eventTitle = (e: CalEvent) => {
+  if (!e.key) return e.title.replace(/^Short · /, "");
+  return e.title === e.key.split("/").pop() ? nice(e.title) : e.title;
+};
 
 const waitingEvent = (e: CalEvent) => e.status === "not approved" || e.status === "re-approve";
 
