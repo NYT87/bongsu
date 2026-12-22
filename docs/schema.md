@@ -564,6 +564,40 @@ One-time codes that add a device: the device creates its passkey with one.
 | `used_at` | timestamp | yes |  |  |
 | `user_id` | text | no | "owner" |  |
 
+## `share_comments`
+
+A comment a visitor left through a share link.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | id | no |  | part of the primary key |
+| `workspace_id` | id | no |  | → `workspaces.id` |
+| `item_key` | text | no |  |  |
+| `link_id` | id | no |  | → `share_links.id` |
+| `name` | text | yes |  | what the visitor typed; NULL: none |
+| `body` | text | no |  |  |
+| `created_at` | timestamp | no |  |  |
+
+Primary key: (id).
+Index `share_comments_item`: (workspace_id, item_key, created_at).
+
+## `share_links`
+
+A read-only preview link to one plan item, for people without an account; signed, expires, revocable.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | id | no |  | part of the primary key |
+| `workspace_id` | id | no |  | → `workspaces.id` |
+| `item_key` | text | no |  |  |
+| `created_by` | text | yes |  | the person who made it (user id) |
+| `created_at` | timestamp | no |  |  |
+| `expires_at` | timestamp | no |  |  |
+| `revoked_at` | timestamp | yes |  | NULL: the link is live |
+
+Primary key: (id).
+Index `share_links_item`: (workspace_id, item_key).
+
 ## `shorts_commented`
 
 YouTube videos the Shorts comment was posted on.

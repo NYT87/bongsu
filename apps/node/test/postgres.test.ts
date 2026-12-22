@@ -12,6 +12,7 @@ import { deleteAccount } from "@bongsu/core/people";
 import { pgliteDriver } from "@bongsu/core/pglite";
 import { PostgresDb } from "@bongsu/core/postgres";
 import { runSchedule } from "@bongsu/core/schedules";
+import { addShareComment, createShareLink, revokeShareLink, shareComments, shareFor } from "@bongsu/core/share";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 import { nodeEnv } from "../src/env";
@@ -272,5 +273,27 @@ describe("Bongsu on Postgres (PGlite)", () => {
     expect(changed.json).toMatchObject({ snippets: [{ id, text: "See you" }] });
     // an account that isn't there: refused by the write itself
     expect((await call("/app-api/snippets", { name: "x", text: "x", account: "nobody" }, "app")).status).toBe(400);
+  });
+
+  it("makes a preview link, takes a comment through it and revokes it", async () => {
+    const KEY = "reel:x/shared";
+    await db
+      .prepare(
+        "INSERT INTO plan_items (item_key, account, folder, name, options, hold, sort, created_at, updated_at, workspace_id) VALUES (?1, 'demo_travel', 'x', 'shared', '{}', 0, 1, 0, 0, 'default')",
+      )
+      .bind(KEY)
+      .run();
+    const now = 1_800_000_000;
+    const make = (key: string) =>
+      createShareLink(db, "secret", "https://bongsu.test", { workspaceId: "default", key, userId: null }, now);
+    const link = (await make(KEY))!;
+    const share = (await shareFor(db, "secret", link.url.split("/share/")[1], now))!;
+    expect(share).toMatchObject({ workspaceId: "default", key: KEY });
+    await addShareComment(db, share, { name: null, text: "Hi" }, now);
+    expect(await shareComments(db, "default", KEY)).toMatchObject([{ name: null, text: "Hi" }]);
+    expect(await revokeShareLink(db, "default", link.id, now)).toBe(true);
+    await expect(addShareComment(db, share, { text: "again" }, now)).rejects.toMatchObject({ status: 404 });
+    expect(await make("reel:x/none")).toBeNull();
+    await db.prepare("DELETE FROM plan_items WHERE item_key = ?1").bind(KEY).run();
   });
 });
