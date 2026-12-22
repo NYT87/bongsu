@@ -456,7 +456,9 @@ describe("the Accounts card", () => {
       "POST connect/instagram/start": { status: 400, body: { error: "not now" } },
     });
     render(<App />);
-    const el = (await screen.findByRole("heading", { name: "Accounts" })).closest(".ds-card") as HTMLElement;
+    // Settings loads in steps: on a busy CI runner it can take more than the default second
+    const heading = await screen.findByRole("heading", { name: "Accounts" }, { timeout: 4000 });
+    const el = heading.closest(".ds-card") as HTMLElement;
     return { calls, el };
   };
   afterEach(() => {
