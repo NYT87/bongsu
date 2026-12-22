@@ -320,10 +320,10 @@ describe("scheduling a draft to several accounts (#30)", () => {
       },
     ],
   };
-  const page = () =>
+  const page = (data = answer) =>
     render(
       <SharedCtx.Provider
-        value={{ drafts: { data: answer, error: null, reload: () => {}, stale: null, at: null } } as unknown as Shared}
+        value={{ drafts: { data, error: null, reload: () => {}, stale: null, at: null } } as unknown as Shared}
       >
         <DraftsPage />
       </SharedCtx.Provider>,
@@ -339,9 +339,11 @@ describe("scheduling a draft to several accounts (#30)", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Schedule…" }));
     const picks = screen.getByRole("group", { name: "Accounts" });
-    expect(within(picks).getByRole("button", { name: "@demo_travel" }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(picks).getByRole("button", { name: "Instagram @demo_travel" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
     expect(screen.queryByText(/Each account gets its own item/)).toBeNull();
-    await user.click(within(picks).getByRole("button", { name: "@demo_bsky" }));
+    await user.click(within(picks).getByRole("button", { name: "Bluesky @demo_bsky" }));
     expect(screen.getByText(/Each account gets its own item/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Schedule" }));
     await waitFor(() => expect(location.hash).toBe(`#/item/${encodeURIComponent(keys[1])}`));
@@ -350,12 +352,32 @@ describe("scheduling a draft to several accounts (#30)", () => {
     expect(sent.account).toBeUndefined();
   });
 
+  it("tells accounts with the same name apart by their platform: its icon, or its name when it has none", async () => {
+    fakeApi({ "GET uploads/enabled": { body: { enabled: false, stores: [] } } });
+    page({
+      ...answer,
+      accounts: ["demo_travel", "demo-travel", "demo.travel"],
+      accountInfo: {
+        demo_travel: { platform: "instagram" },
+        "demo-travel": { platform: "youtube" },
+        "demo.travel": { platform: "fakenet" },
+      },
+    });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Schedule…" }));
+    const chip = (name: string) => screen.getByRole("button", { name });
+    expect(chip("Instagram @demo_travel").querySelector("svg")).toBeTruthy();
+    expect(chip("Youtube @demo-travel").querySelector("svg")).toBeTruthy();
+    const plain = chip("Fakenet @demo.travel");
+    expect(plain.querySelector("svg")).toBeNull();
+    expect(plain.querySelector(".vh")).toBeNull();
+  });
+
   it("asks for an account when none is picked, and sends nothing", async () => {
     const calls = fakeApi({ "GET uploads/enabled": { body: { enabled: false, stores: [] } } });
     page();
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Schedule…" }));
-    await user.click(screen.getByRole("button", { name: "@demo_travel" }));
+    await user.click(screen.getByRole("button", { name: "Instagram @demo_travel" }));
     await user.click(screen.getByRole("button", { name: "Schedule" }));
     expect(await screen.findByText("Pick at least one account.")).toBeTruthy();
     expect(calls.some((c) => c.path.startsWith("drafts/"))).toBe(false);
@@ -434,7 +456,9 @@ describe("the Accounts card", () => {
       "POST connect/instagram/start": { status: 400, body: { error: "not now" } },
     });
     render(<App />);
-    const el = (await screen.findByRole("heading", { name: "Accounts" })).closest(".ds-card") as HTMLElement;
+    // Settings loads in steps: on a busy CI runner it can take more than the default second
+    const heading = await screen.findByRole("heading", { name: "Accounts" }, { timeout: 4000 });
+    const el = heading.closest(".ds-card") as HTMLElement;
     return { calls, el };
   };
   afterEach(() => {

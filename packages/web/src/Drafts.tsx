@@ -14,6 +14,8 @@ import {
   ICON,
   MeCtx,
   nice,
+  platformIcon,
+  platformName,
   SetupNote,
   Stale,
   useLoad,
@@ -177,6 +179,18 @@ export function FreeSlots({ slots, onPick }: { slots: Slot[]; onPick: (s: Slot) 
   );
 }
 
+/** An account's platform before its name: the icon with the name for a screen reader, or the name where the app has no
+ *  icon. The same username on two platforms is two accounts. */
+const PlatformMark = ({ id }: { id: string }) => {
+  const icon = platformIcon(id);
+  return (
+    <>
+      {icon}
+      <span className={icon ? "vh" : undefined}>{platformName(id)} </span>
+    </>
+  );
+};
+
 /** Turn a draft into scheduled items: one or several accounts (cross-posting: an item each), date, time, name and
  *  texts; approval follows on each item's page. */
 function ScheduleForm({
@@ -273,7 +287,7 @@ function ScheduleForm({
             aria-pressed={picked.includes(a)}
             onClick={() => setPicked(picked.includes(a) ? picked.filter((x) => x !== a) : [...picked, a])}
           >
-            @{a}
+            {info[a] && <PlatformMark id={info[a].platform} />}@{a}
           </button>
         ))}
       </div>
