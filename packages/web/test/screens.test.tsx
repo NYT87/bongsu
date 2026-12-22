@@ -457,6 +457,39 @@ describe("the calendar", () => {
     expect(cell.querySelector(".cal-name.muted")).toBeNull();
   });
 
+  it("shows a name the owner set as typed, and only a file name made readable", async () => {
+    location.hash = "#/calendar";
+    const today = zoneToday();
+    const event = (title: string, file: string) => ({
+      date: today,
+      time: "09:00",
+      platform: "instagram",
+      format: "video",
+      label: "Reel",
+      title,
+      status: "approved",
+      key: `reel:20260823_LISBON/${file}`,
+      account: "demo_travel",
+    });
+    fakeApi({
+      "GET me": { body: base },
+      [`GET calendar?month=${today.slice(0, 7)}`]: {
+        body: {
+          events: [event("short0_new_video", "d_1a2b"), event("short5_lisbon_food", "short5_lisbon_food")],
+          warnings: [],
+        },
+      },
+    });
+    render(<App />);
+    const cell = await screen.findByRole("button", { name: /, today:/, pressed: true });
+    await waitFor(() =>
+      expect([...cell.querySelectorAll(".cal-name")].map((n) => n.textContent)).toEqual([
+        "short0_new_video",
+        "Lisbon food",
+      ]),
+    );
+  });
+
   it("marks a YouTube Short and a video apart, and names both under the grid", async () => {
     location.hash = "#/calendar";
     const today = zoneToday();

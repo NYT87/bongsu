@@ -56,7 +56,8 @@ Today opens first. At the top is **Needs you**, and only when something waits on
 - a line for items on hold: "won't go out until you release it".
 
 When nothing waits, the block isn't shown. Under it come **Today**, **Next 3 days** and **Recent activity**, a
-collapsed list of the latest notifications.
+collapsed list of the latest notifications. Today and Next 3 days list what the calendar does for those days, the videos
+you scheduled on YouTube itself included.
 
 ![Today](assets/app/today-light.png)
 
@@ -96,7 +97,8 @@ published elsewhere don't show: Instagram doesn't list them. Neither do posts an
 ## Queue
 
 The next 60 days, grouped by day. **All** and **Needs approval** (each with a count) switch the list, and the two
-selects filter by channel and project. Tap a row to open the item.
+selects filter by channel and project. Tap a row to open the item. The videos and Shorts you scheduled on YouTube itself
+are listed too, under **All** with no filter chosen: they need no approval here and belong to no project.
 
 ![Queue](assets/app/queue-light.png)
 
@@ -179,7 +181,8 @@ YouTube**. A video Bongsu uploads opens as an item like a post, with its title, 
 and its own **Approve** button (see [YouTube](youtube.md#uploading-videos)); the rest of this section is about videos
 uploaded elsewhere. Bongsu doesn't publish those, but a scheduled one has a **Release date** card: **Change date**, pick the
 date and time, **Save new date**, then confirm with your passkey. For a Short there is also the **Comment** Bongsu posts
-as your channel once the video is public, with its **Approve the comment** button. See [YouTube](youtube.md).
+as your channel once the video is public, with its **Approve the comment** button. A comment waiting for your approval is
+also listed under **Needs you** on Today and at the top of the Queue. See [YouTube](youtube.md).
 
 ![A scheduled Short](assets/app/video-light.png)
 

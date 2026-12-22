@@ -1,6 +1,6 @@
 // The Calendar tab: a month of posts and videos, and a day's list.
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
   type Channel,
   cap,
@@ -16,6 +16,7 @@ import {
   Stale,
   useLoad,
   useNoAccounts,
+  when,
   zoneLabel,
   zoneToday,
 } from "./common";
@@ -75,49 +76,58 @@ export const statusTone = (s: string) =>
         ? "bad"
         : "";
 
-/** A row read from the platform has its title there; a planned one is named the app's way. */
-const eventTitle = (e: CalEvent) => (external(e) ? e.title.replace(/^Short · /, "") : nice(e.title));
+/** A row read from the platform has its title there. A planned one's title is the name the owner set, shown as typed,
+ *  or else its file name (the end of its key), made readable. */
+const eventTitle = (e: CalEvent) => {
+  if (!e.key) return e.title.replace(/^Short · /, "");
+  return e.title === e.key.split("/").pop() ? nice(e.title) : e.title;
+};
 
 const waitingEvent = (e: CalEvent) => e.status === "not approved" || e.status === "re-approve";
 
-/** A day's events, posted or pending: a row opens its page in the app (an item, or a YouTube video's page; an Instagram
- *  post that wasn't planned here has none); the icon on a posted/public one opens it on Instagram or YouTube. */
-export function EventList({ events, empty }: { events: CalEvent[]; empty?: string }) {
+/** An event's row, posted or pending: it opens its page in the app (an item, or a YouTube video's page; an Instagram
+ *  post that wasn't planned here has none); the icon on a posted/public one opens it on Instagram or YouTube. `dated`:
+ *  the row says its day too, in a list of several. */
+export function EventRow({ e, dated }: { e: CalEvent; dated?: boolean }) {
+  const time = e.posted_at
+    ? t("calendar.posted", {
+        when: `${dueTime(e.posted_at) ?? dayName(e.posted_at.slice(0, 10))}${dueTime(e.posted_at) ? ` ${zoneLabel()}` : ""}`,
+      })
+    : dated
+      ? when(`${e.date} ${e.time ?? ""}`)
+      : e.time
+        ? `${e.time} ${zoneLabel()}`
+        : t("calendar.noTime");
+  // YouTube rows are the videos themselves (public / going public), read from YouTube; they need no approval here.
+  const yt = external(e) && e.platform === "youtube";
+  const href = e.key
+    ? `#/item/${encodeURIComponent(e.key)}`
+    : yt && e.url
+      ? `#/video/${e.account}/${e.url.split("/").pop()}?d=${e.date}`
+      : undefined;
+  return (
+    <Row
+      channel={e}
+      title={eventTitle(e)}
+      time={time}
+      account={yt ? e.account_name : e.account}
+      status={{ tone: statusTone(e.status) as Tone, word: statusWord(e.status) }}
+      href={href}
+      out={e.url && (e.status === "posted" || e.status === "public") ? e.url : undefined}
+    />
+  );
+}
+
+/** Events in order of time. */
+export function EventList({ events, empty, dated }: { events: CalEvent[]; empty?: ReactNode; dated?: boolean }) {
   if (!events.length) return <p className="muted">{empty ?? t("calendar.nothingThatDay")}</p>;
-  const sorted = [...events].sort((a, b) => (a.time ?? "").localeCompare(b.time ?? "")); // no time known: first
+  const at = (e: CalEvent) => `${e.date} ${e.time ?? ""}`;
+  const sorted = [...events].sort((a, b) => at(a).localeCompare(at(b))); // no time known: first
   return (
     <ul className="ds-list ds-list--cards">
-      {sorted.map((e, k) => {
-        const time = e.posted_at
-          ? t("calendar.posted", {
-              when: `${dueTime(e.posted_at) ?? dayName(e.posted_at.slice(0, 10))}${dueTime(e.posted_at) ? ` ${zoneLabel()}` : ""}`,
-            })
-          : e.time
-            ? `${e.time} ${zoneLabel()}`
-            : t("calendar.noTime");
-        // YouTube rows are the videos themselves (public / going public), read from YouTube; they need no approval here.
-        const yt = external(e) && e.platform === "youtube";
-        const title = eventTitle(e);
-        const status = { tone: statusTone(e.status) as Tone, word: statusWord(e.status) };
-        const href = e.key
-          ? `#/item/${encodeURIComponent(e.key)}`
-          : yt && e.url
-            ? `#/video/${e.account}/${e.url.split("/").pop()}?d=${e.date}`
-            : undefined;
-        const out = e.url && (e.status === "posted" || e.status === "public") ? e.url : undefined;
-        return (
-          <Row
-            key={k}
-            channel={e}
-            title={title}
-            time={time}
-            account={yt ? e.account_name : e.account}
-            status={status}
-            href={href}
-            out={out}
-          />
-        );
-      })}
+      {sorted.map((e, k) => (
+        <EventRow key={k} e={e} dated={dated} />
+      ))}
     </ul>
   );
 }

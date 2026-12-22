@@ -1,11 +1,13 @@
 // The Today tab: what needs you, then the day's posts.
 
+import type { ReactNode } from "react";
 import type { QueueItem } from "./api";
 import { type CalEvent, EventList } from "./Calendar";
 import {
   dayName,
   dueDate,
   dueTime,
+  EMPTY,
   ErrorNote,
   keyTitle,
   SetupNote,
@@ -13,10 +15,11 @@ import {
   useLoad,
   useNoAccounts,
   useShared,
+  type WaitingShort,
   zoneShift,
 } from "./common";
 import { t } from "./i18n";
-import { QueueList, QueuePage } from "./Queue";
+import { QueueList, ShortsList } from "./Queue";
 
 /** Notification text without links, and with item keys made readable. */
 const noteText = (s: string) =>
@@ -29,7 +32,7 @@ const noteText = (s: string) =>
 // ---------------------------------------------------------------- today
 
 export function TodayPage() {
-  const { status, attention, overdue, held, drafts, queue } = useShared();
+  const { status, attention, overdue, held, drafts, queue, shorts } = useShared();
   const noAccounts = useNoAccounts();
   const notes = useLoad<{ notifications: { at: string; title: string; text: string; target: string | null }[] }>(
     "notifications?limit=8",
@@ -50,6 +53,7 @@ export function TodayPage() {
       )}
       <NeedsYou
         attention={attention}
+        shorts={shorts}
         overdue={overdue}
         held={held}
         drafts={openDrafts}
@@ -60,7 +64,7 @@ export function TodayPage() {
       ) : (
         <>
           <TodaySection />
-          <QueuePage days={3} from={zoneShift(1)} title={t("today.next3")} />
+          <NextDays />
         </>
       )}
 
@@ -75,7 +79,7 @@ export function TodayPage() {
           <ul className="ds-list ds-list--cards compact">
             {notes.data.notifications.map((n, k) => (
               <li key={k} className="ds-list__item">
-                {n.target && /^(reel|post):/.test(n.target) ? (
+                {n.target && /^(reel|post|comment):/.test(n.target) ? (
                   <a className="ds-list__link" href={`#/item/${encodeURIComponent(n.target)}`}>
                     <Note n={n} />
                   </a>
@@ -96,18 +100,20 @@ export function TodayPage() {
 /** The first thing on Today when something waits on the owner (to approve, overdue, open drafts, on hold); nothing otherwise. */
 function NeedsYou({
   attention,
+  shorts,
   overdue,
   held,
   drafts,
   loading,
 }: {
   attention: QueueItem[];
+  shorts: WaitingShort[];
   overdue: QueueItem[];
   held: QueueItem[];
   drafts: number;
   loading: boolean;
 }) {
-  const n = attention.length + overdue.length + (drafts ? 1 : 0);
+  const n = attention.length + shorts.length + overdue.length + (drafts ? 1 : 0);
   if (loading) return null;
   const heldLine = held.length > 0 && (
     <p className="small held-line">
@@ -138,6 +144,7 @@ function NeedsYou({
         </>
       )}
       {attention.length > 0 && <QueueList items={attention} />}
+      <ShortsList shorts={shorts} />
       {drafts > 0 && (
         <p className="small">
           <a href="#/drafts" className="link">
@@ -152,25 +159,55 @@ function NeedsYou({
 
 /** Everything dated today (in the workspace's zone), posted or pending. */
 function TodaySection() {
-  const day = useLoad<{ events: CalEvent[]; warnings: string[] }>("day");
-  const events = day.data?.events ?? [];
+  const day = useLoad<DayAnswer>("day");
   return (
     <section>
       <h2>{t("day.today")}</h2>
-      {day.stale && <Stale msg={day.stale} at={day.at} onRetry={day.reload} />}
-      {day.error ? (
-        <ErrorNote msg={day.error} onRetry={day.reload} />
-      ) : !day.data ? (
-        <p className="muted">{t("common.loading")}</p>
-      ) : (
-        <EventList events={events} empty={t("today.nothing")} />
-      )}
+      <DayEvents day={day} empty={t("today.nothing")} />
       {day.data?.warnings.map((w) => (
         <p key={w} className="ds-alert ds-alert--warn small">
           <span>{w}</span>
         </p>
       ))}
     </section>
+  );
+}
+
+/** The three days after today, as the calendar has them: the videos scheduled on YouTube itself too, which the queue
+ *  doesn't have. A channel that can't be read is said once, under Today. */
+function NextDays() {
+  const from = zoneShift(1);
+  const day = useLoad<DayAnswer>(`day?date=${from}&days=3`, [from]);
+  return (
+    <section>
+      <h2>{t("today.next3")}</h2>
+      <DayEvents day={day} empty={EMPTY.scheduled} dated />
+    </section>
+  );
+}
+
+type DayAnswer = { events: CalEvent[]; warnings: string[] };
+
+function DayEvents({
+  day,
+  empty,
+  dated,
+}: {
+  day: ReturnType<typeof useLoad<DayAnswer>>;
+  empty: ReactNode;
+  dated?: boolean;
+}) {
+  return (
+    <>
+      {day.stale && <Stale msg={day.stale} at={day.at} onRetry={day.reload} />}
+      {day.error ? (
+        <ErrorNote msg={day.error} onRetry={day.reload} />
+      ) : !day.data ? (
+        <p className="muted">{t("common.loading")}</p>
+      ) : (
+        <EventList events={day.data.events} empty={empty} dated={dated} />
+      )}
+    </>
   );
 }
 

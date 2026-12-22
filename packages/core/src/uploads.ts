@@ -37,7 +37,8 @@ const moreKey = (id: string) => `yt_more:${id}`;
 /** A place saved before the total was kept goes on from the top, once: the list may lack videos YouTube left out. */
 const checked = (more: More): More => (more.total === undefined ? { ...more, next: "", total: null } : more);
 
-async function stored(env: Env, id: string) {
+/** A channel's list as last read, without asking YouTube. */
+export async function stored(env: Env, id: string) {
   const r = await env.DB.prepare("SELECT key, value, updated_at FROM settings WHERE key IN (?1, ?2)")
     .bind(listKey(id), moreKey(id))
     .all<{ key: string; value: string; updated_at: number }>();

@@ -2,6 +2,7 @@
 
 import { type ReactNode, useState } from "react";
 import type { QueueItem } from "./api";
+import { type CalEvent, EventRow, external } from "./Calendar";
 import {
   type Channel,
   cap,
@@ -24,6 +25,8 @@ import {
   Stale,
   useLoad,
   useNoAccounts,
+  useShared,
+  type WaitingShort,
   when,
   zoneLabel,
   zoneShift,
@@ -109,42 +112,62 @@ export function Row({
   );
 }
 
-export function QueueList({
-  items,
-  empty = EMPTY.scheduled,
-  timeOnly = false,
-}: {
-  items: QueueItem[];
-  empty?: ReactNode;
-  timeOnly?: boolean;
-}) {
+/** A planned item's row. `timeOnly`: under its day's heading. */
+const ItemRow = ({ i, timeOnly }: { i: QueueItem; timeOnly?: boolean }) => (
+  <Row
+    channel={itemChannel(i)}
+    title={i.title || nice(i.name)}
+    time={timeOnly && dueTime(i.due) ? `${dueTime(i.due)} ${zoneLabel()}` : when(i.due)}
+    account={i.account}
+    extra={project(i.folder)}
+    status={queueStatus(i)}
+    href={`#/item/${encodeURIComponent(i.key)}`}
+  />
+);
+
+export function QueueList({ items, empty = EMPTY.scheduled }: { items: QueueItem[]; empty?: ReactNode }) {
   if (!items.length) return <p className="muted">{empty}</p>;
   return (
     <ul className="ds-list ds-list--cards">
       {items.map((i) => (
+        <ItemRow key={i.key} i={i} />
+      ))}
+    </ul>
+  );
+}
+
+/** The Shorts comments waiting for the owner, each opening its own page; nothing when there are none. */
+export function ShortsList({ shorts }: { shorts: WaitingShort[] }) {
+  if (!shorts.length) return null;
+  return (
+    <ul className="ds-list ds-list--cards">
+      {shorts.map((s) => (
         <Row
-          key={i.key}
-          channel={itemChannel(i)}
-          title={i.title || nice(i.name)}
-          time={timeOnly && dueTime(i.due) ? `${dueTime(i.due)} ${zoneLabel()}` : when(i.due)}
-          account={i.account}
-          extra={project(i.folder)}
-          status={queueStatus(i)}
-          href={`#/item/${encodeURIComponent(i.key)}`}
+          key={s.key}
+          channel={{ platform: "youtube", format: "video", label: "Short" }}
+          title={s.title || (s.label ? nice(s.label) : t("comments.ytShort"))}
+          time={t("comment.title")}
+          account={s.account}
+          status={{ tone: "warn", word: t("status.notApproved") }}
+          href={`#/item/${encodeURIComponent(s.key)}`}
         />
       ))}
     </ul>
   );
 }
 
-/** A queue split into one group per day, with the day as a heading. */
-function DayGroups({ items }: { items: QueueItem[] }) {
-  if (!items.length) return <p className="muted">{EMPTY.scheduled}</p>;
-  const by = new Map<string, QueueItem[]>();
-  for (const i of items) {
-    const d = dueDate(i.due) ?? "none";
-    by.set(d, [...(by.get(d) ?? []), i]);
-  }
+/** The queue and YouTube's scheduled videos, in order of time, in one group per day with the day as a heading. */
+function DayGroups({ items, videos }: { items: QueueItem[]; videos: CalEvent[] }) {
+  const rows = [
+    ...items.map((i) => ({
+      day: dueDate(i.due) ?? "none",
+      time: dueTime(i.due) ?? "",
+      row: <ItemRow key={i.key} i={i} timeOnly />,
+    })),
+    ...videos.map((e) => ({ day: e.date, time: e.time ?? "", row: <EventRow key={e.url} e={e} /> })),
+  ].sort((a, b) => `${a.day} ${a.time}`.localeCompare(`${b.day} ${b.time}`));
+  const by = new Map<string, ReactNode[]>();
+  for (const r of rows) by.set(r.day, [...(by.get(r.day) ?? []), r.row]);
   return (
     <>
       {[...by].map(([d, list]) => (
@@ -164,7 +187,7 @@ function DayGroups({ items }: { items: QueueItem[] }) {
               </span>
             ) : null}
           </h2>
-          <QueueList items={list} timeOnly />
+          <ul className="ds-list ds-list--cards">{list}</ul>
         </section>
       ))}
     </>
@@ -190,21 +213,13 @@ export const remember = (k: string, v: string) => {
   }
 };
 
-export function QueuePage({
-  days,
-  title,
-  filters = false,
-  from,
-}: {
-  days: number;
-  title?: string;
-  filters?: boolean;
-  from?: string;
-}) {
+export function QueuePage({ days }: { days: number }) {
   const noAccounts = useNoAccounts();
-  const [channel, setChannelRaw] = useState(filters ? remembered("queue.channel") : "");
-  const [group, setGroupRaw] = useState(filters ? remembered("queue.group") : "");
-  const [only, setOnlyRaw] = useState(filters ? remembered("queue.only") : "");
+  // listed whatever the filter: they have no project to be found by
+  const { shorts } = useShared();
+  const [channel, setChannelRaw] = useState(remembered("queue.channel"));
+  const [group, setGroupRaw] = useState(remembered("queue.group"));
+  const [only, setOnlyRaw] = useState(remembered("queue.only"));
   const setChannel = (v: string) => {
     setChannelRaw(v);
     remember("queue.channel", v);
@@ -221,7 +236,6 @@ export function QueuePage({
   // The server filters: only the chosen channel/group comes back.
   const qs = new URLSearchParams({
     days: String(days),
-    ...(from ? { from } : {}),
     ...(channel ? { channel } : {}),
     ...(group ? { group } : {}),
   }).toString();
@@ -229,30 +243,31 @@ export function QueuePage({
   const facets = useLoad<{
     channels: { channel: string; n: number }[];
     groups: { channel: string; group: string; n: number }[];
-  }>(filters ? `queue/groups?days=${days}` : null);
+  }>(`queue/groups?days=${days}`);
   const groups = (facets.data?.groups ?? []).filter((g) => !channel || g.channel === channel);
   const all = data?.items ?? [];
   const waiting = all.filter((i) => needs(i));
   const shown = only === "needs" ? waiting : all;
+  // Scheduled on YouTube itself, so not in the queue. They need no approval and have no project: only the whole list
+  // has them.
+  const day = useLoad<{ events: CalEvent[]; warnings: string[] }>(`day?date=${zoneToday()}&days=${days + 1}`, [
+    zoneToday(),
+    days,
+  ]);
+  const videos =
+    channel || group ? [] : (day.data?.events ?? []).filter((e) => external(e) && e.status === "scheduled");
+  const shownVideos = only === "needs" ? [] : videos;
   return (
     <section>
-      {title && <h2>{title}</h2>}
-      {filters && (
-        <div className="segmented ds-seg ds-seg--block" role="group" aria-label={t("results.show")}>
-          <button type="button" className="ds-seg__item" aria-pressed={only !== "needs"} onClick={() => setOnly("")}>
-            {t("queue.all")} <span className="muted">{all.length}</span>
-          </button>
-          <button
-            type="button"
-            className="ds-seg__item"
-            aria-pressed={only === "needs"}
-            onClick={() => setOnly("needs")}
-          >
-            {t("status.notApproved")} <span className="muted">{waiting.length}</span>
-          </button>
-        </div>
-      )}
-      {filters && facets.data && (
+      <div className="segmented ds-seg ds-seg--block" role="group" aria-label={t("results.show")}>
+        <button type="button" className="ds-seg__item" aria-pressed={only !== "needs"} onClick={() => setOnly("")}>
+          {t("queue.all")} <span className="muted">{all.length + shorts.length + videos.length}</span>
+        </button>
+        <button type="button" className="ds-seg__item" aria-pressed={only === "needs"} onClick={() => setOnly("needs")}>
+          {t("status.notApproved")} <span className="muted">{waiting.length + shorts.length}</span>
+        </button>
+      </div>
+      {facets.data && (
         <div className="filters">
           <select
             className="ds-control ds-control--select"
@@ -282,7 +297,7 @@ export function QueuePage({
           </select>
         </div>
       )}
-      {filters && <p className="muted small">{t("queue.nextDays", { n: days, zone: zoneLabel() })}</p>}
+      <p className="muted small">{t("queue.nextDays", { n: days, zone: zoneLabel() })}</p>
       {stale && <Stale msg={stale} at={at} onRetry={reload} />}
       {noAccounts ? (
         <SetupNote />
@@ -290,15 +305,21 @@ export function QueuePage({
         <ErrorNote msg={error} onRetry={reload} />
       ) : !data ? (
         <p className="muted">{t("common.loading")}</p>
-      ) : filters ? (
-        shown.length ? (
-          <DayGroups items={shown} />
-        ) : (
-          <p className="muted">{only === "needs" ? t("queue.noneNeeds") : EMPTY.scheduled}</p>
-        )
       ) : (
-        <QueueList items={shown} />
+        <>
+          <ShortsList shorts={shorts} />
+          {shown.length || shownVideos.length ? (
+            <DayGroups items={shown} videos={shownVideos} />
+          ) : shorts.length ? null : (
+            <p className="muted">{only === "needs" ? t("queue.noneNeeds") : EMPTY.scheduled}</p>
+          )}
+        </>
       )}
+      {day.data?.warnings.map((w) => (
+        <p key={w} className="ds-alert ds-alert--warn small">
+          <span>{w}</span>
+        </p>
+      ))}
     </section>
   );
 }

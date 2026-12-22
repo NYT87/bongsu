@@ -9,11 +9,20 @@ import { ReleaseError } from "@bongsu/core/clients/youtube";
 import { replyToComment } from "@bongsu/core/comments";
 import { ConnectError, readyAppIds, startConnect } from "@bongsu/core/connections";
 import { LINK_TTL_S } from "@bongsu/core/constants";
-import { dueFrom, getItem, getPosted, isPosted, itemOptions, trialFor, WhenError } from "@bongsu/core/data";
+import {
+  dueFrom,
+  getItem,
+  getPosted,
+  isPosted,
+  itemOptions,
+  trialFor,
+  WhenError,
+  waitingShorts,
+} from "@bongsu/core/data";
 import type { Db } from "@bongsu/core/db";
 import type { Env } from "@bongsu/core/env";
 import { sha256Hex } from "@bongsu/core/formats/approved";
-import { zoneDate, zoneStamp } from "@bongsu/core/formats/time";
+import { shiftDate, zoneDate, zoneStamp } from "@bongsu/core/formats/time";
 import { withIconUrls } from "@bongsu/core/icon";
 import { MemberError } from "@bongsu/core/invites";
 import { mediaUrl } from "@bongsu/core/media";
@@ -29,6 +38,7 @@ import { moveRelease, releaseStatus } from "@bongsu/core/release";
 import { isRole, mayConnect } from "@bongsu/core/roles";
 import { mayBeLive } from "@bongsu/core/tick";
 import { uploadProgress } from "@bongsu/core/upload-progress";
+import { stored } from "@bongsu/core/uploads";
 import {
   callerZone,
   checkName,
@@ -454,6 +464,25 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
       }),
     ),
   );
+  // Shorts comments that wait for the owner. Titles come from the stored uploads: this loads with every screen, so it
+  // doesn't ask YouTube.
+  app.get(
+    `${P}/shorts/waiting`,
+    wrap(async (c) => {
+      const rows = await waitingShorts(c.env.DB, me(c).workspaceId);
+      const titles = new Map<string, string>();
+      for (const channel of new Set(rows.map((r) => r.channel)))
+        for (const u of (await stored(c.env, channel)).items) titles.set(u.id, u.title);
+      return {
+        comments: rows.map((r) => ({
+          key: `comment:${r.video_id}`,
+          account: r.channel,
+          title: titles.get(r.video_id) ?? null,
+          label: r.label,
+        })),
+      };
+    }),
+  );
   app.get(
     `${P}/queue/groups`,
     wrap((c) => ops.queueFacets(opctx(c), { days: num(c.req.query("days")) })),
@@ -534,14 +563,19 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     wrap((c) => ops.channelStats(opctx(c), { account: c.req.query("account") ?? "", days: c.req.query("days") })),
   );
 
-  // One day's events, posted or pending (Instagram + YouTube): ?date=YYYY-MM-DD (the workspace's zone, default today).
+  // One day's events, posted or pending (Instagram + YouTube): ?date=YYYY-MM-DD (the workspace's zone, default today);
+  // &days=N for that many days from it, up to the Queue's 60 and today.
   app.get(`${P}/day`, async (c) => {
     const tz = await zone(c);
     const date = c.req.query("date") ?? zoneDate(new Date(), tz);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return c.json({ error: "date must be YYYY-MM-DD" }, 400);
+    const days = num(c.req.query("days")) ?? 1;
+    if (!Number.isInteger(days) || days < 1 || days > 61) return c.json({ error: "days must be 1 to 61" }, 400);
     return c.json({
       date,
-      ...(await calendar(c.env, fetcher, { id: me(c).workspaceId, tz }, date, date, { older: true })),
+      ...(await calendar(c.env, fetcher, { id: me(c).workspaceId, tz }, date, shiftDate(date, days - 1), {
+        older: true,
+      })),
     });
   });
 

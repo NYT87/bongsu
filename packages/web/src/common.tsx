@@ -373,7 +373,11 @@ export function needs(i: QueueItem): "approve" | "re-approve" | null {
 
 // ---------------------------------------------------------------- shared state: status, what needs you, drafts
 
+/** A Shorts comment that waits for the owner's approval: it isn't a plan item, so it has no date. */
+export type WaitingShort = { key: string; account: string; title: string | null; label: string | null };
+
 export type Shared = {
+  shorts: WaitingShort[];
   status: ReturnType<typeof useLoad<Status>>;
   attention: QueueItem[];
   overdue: QueueItem[];

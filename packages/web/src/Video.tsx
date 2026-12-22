@@ -16,12 +16,13 @@ import {
   platformName,
   Segmented,
   useLoad,
+  useShared,
   when,
   zoneLabel,
   zoneShift,
   zoneToday,
 } from "./common";
-import { useApprove } from "./Item";
+import { BackLink, useApprove } from "./Item";
 import { t } from "./i18n";
 import { MetricsPanel, useMetrics, YT_METRICS, YT_METRICS_SUBS } from "./Metrics";
 
@@ -32,7 +33,11 @@ const useCan = (scope: string) => useContext(MeCtx)?.scopes?.includes(scope) ?? 
 function ShortComment({ video }: { video: string }) {
   const keyId = `comment:${video}`;
   const { data: c, error, reload, fresh } = useLoad<Item>(`item?key=${encodeURIComponent(keyId)}`, [video]);
-  const { approve, busy, done, err } = useApprove(keyId, c?.fingerprint, reload);
+  const { refresh } = useShared();
+  const { approve, busy, done, err } = useApprove(keyId, c?.fingerprint, () => {
+    reload();
+    refresh();
+  });
   if (error && /isn't in the plan/.test(error)) return null; // no comment listed for this Short
   if (error) return <ErrorNote msg={error} onRetry={reload} />;
   if (!c) return null;
@@ -78,6 +83,31 @@ function ShortComment({ video }: { video: string }) {
         </p>
       )}
     </>
+  );
+}
+
+/** A Shorts comment's own page, from the lists of what waits for the owner: it needs only the video's id, so it opens
+ *  for a video the calendar doesn't show too. */
+export function CommentPage({ video }: { video: string }) {
+  const { shorts } = useShared();
+  // kept once known: the comment leaves the list when it's approved, here
+  const title = useRef<string | null>(null);
+  title.current = shorts.find((s) => s.key === `comment:${video}`)?.title ?? title.current;
+  return (
+    <section>
+      <BackLink />
+      {title.current && <h2>{title.current}</h2>}
+      <a
+        className="ds-btn ds-btn--secondary ds-btn--lg"
+        href={`https://youtu.be/${video}`}
+        target="_blank"
+        rel="noopener"
+      >
+        {ICON.external}
+        {t("common.openOnYoutube")}
+      </a>
+      <ShortComment video={video} />
+    </section>
   );
 }
 

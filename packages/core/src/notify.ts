@@ -33,14 +33,17 @@ export function actionsFor(target: string | undefined, extra: Action[] = []): { 
   // Reel's; a bare `trial:<reel key>` is the copy's job (failed, refused…) and opens the Reel's page.
   const results = target?.startsWith("results:");
   const item = target?.replace(/^results:/, "").replace(/^trial:/, "");
-  if (item && /^(reel|post):/.test(item))
+  if (item && /^(reel|post|comment):/.test(item))
     own = results
       ? { label: "Open results", url: `/#/item/${encodeURIComponent(item)}/results` }
       : { label: "Open in app", url: `/#/item/${encodeURIComponent(item)}` };
   else if (target === "drafts") own = { label: "Review drafts", url: "/#/drafts" };
   else if (target === "comments") own = { label: "Open comments", url: "/#/comments" };
-  else if (target?.startsWith("comment:"))
-    own = { label: "Open in Studio", url: `https://studio.youtube.com/video/${target.slice(8)}/comments` };
+  else if (target?.startsWith("studio:comment:"))
+    own = {
+      label: "Open in Studio",
+      url: `https://studio.youtube.com/video/${target.slice("studio:comment:".length)}/comments`,
+    };
   return { url: own.url, actions: [...extra, own].slice(0, 2) };
 }
 
@@ -116,7 +119,8 @@ export function notifier(env: Env, fetcher: typeof fetch, nowS: number): Notifie
           title,
           body: text.slice(0, 1500),
           url: w(a.url),
-          tag: target ? `${workspaceId}:${target}` : undefined,
+          // a posted comment's push replaces the one that asked for its approval
+          tag: target ? `${workspaceId}:${target.replace(/^studio:/, "")}` : undefined,
           ...(icon ? { icon } : {}),
           actions: a.actions.map((x, i) => ({ action: `a${i}`, title: x.label, url: w(x.url) })),
         },

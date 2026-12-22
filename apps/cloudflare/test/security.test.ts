@@ -286,6 +286,49 @@ describe("Shorts comments need the owner's approval", () => {
   });
 });
 
+describe("Shorts comments waiting for the owner", () => {
+  it("are listed until exactly their text is approved, and only in their workspace", async () => {
+    const app = appRoutes(w.fetch, fake);
+    const headers = { Cookie: `bongsu_session=${await createSession(env.DB, nowS(), { userId: "owner" })}` };
+    const waiting = async () => {
+      const r = await app.request("https://bongsu.test/app-api/shorts/waiting", { headers }, e);
+      return ((await r.json()) as { comments: Record<string, unknown>[] }).comments;
+    };
+    await shortsAdd(opctx(), { video_id: "vidWAITING1", channel: "main", text: "Agent text", label: "x/short1_demo" });
+    await env.DB.prepare(
+      "INSERT INTO shorts_comments (video_id, channel, file, text, workspace_id) VALUES ('vidOTHERWS1', 'main', '', 'Theirs', 'w_other')",
+    ).run();
+    expect(await waiting()).toEqual([
+      { key: "comment:vidWAITING1", account: "main", title: null, label: "x/short1_demo" },
+    ]);
+    // the video's title, from the channel's stored list
+    await env.DB.prepare(
+      "INSERT INTO settings (key, value, updated_at) VALUES ('yt_uploads:main', ?1, 0) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+    )
+      .bind(JSON.stringify([{ id: "vidWAITING1", title: "Demo Short" }]))
+      .run();
+    expect(await waiting()).toMatchObject([{ title: "Demo Short" }]);
+
+    const approve = async (text: string) =>
+      addApproval(env.DB, {
+        key: "comment:vidWAITING1",
+        workspaceId: "default",
+        account: "main",
+        dueAt: 0,
+        captionSha256: await sha256Hex(text),
+        commentSha256: null,
+        altSha256: null,
+        media: [],
+        approvedAt: "2026-10-20T00:00:00Z",
+        approvedBy: "owner@app",
+      });
+    await approve("Another text");
+    expect(await waiting()).toHaveLength(1);
+    await approve("Agent text");
+    expect(await waiting()).toEqual([]);
+  });
+});
+
 describe("a passkey confirms only its own user's action", () => {
   // Two members' passkeys on one device: the owner is signed in, and Bea's passkey must not stand in for theirs.
   const setup = async () => {

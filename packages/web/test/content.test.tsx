@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 // The content screens apart from the app's chrome: their routes and titles, and a cache of the person's workspace, so
 // two workspaces never read each other's answers in the same browser.
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cacheGet, cachePut, type Me, setCacheScope } from "../src/common";
+import { cacheGet, cachePut, type Me, setCacheScope, zoneShift } from "../src/common";
 import { applyContent, ContentProviders, contentRoute, useSharedState } from "../src/content";
 import { fakeApi } from "./fake-api";
 
@@ -11,6 +11,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   setCacheScope("");
+  localStorage.clear(); // the answers one test's screens cached
 });
 
 describe("the cache", () => {
@@ -57,6 +58,128 @@ describe("the content module", () => {
       "Lisbon",
     );
     expect(contentRoute("/settings", null, noop)).toBeNull();
+  });
+
+  it("a Shorts comment waiting for approval is on Today and in the Queue, and opens its own page", async () => {
+    const key = "comment:vidWAITING1";
+    fakeApi({
+      "GET status": { body: { paused: false } },
+      "GET queue?days=7": { body: { items: [] } },
+      "GET queue?days=60": { body: { items: [] } },
+      "GET shorts/waiting": {
+        body: { comments: [{ key, account: "demo_running", title: "Demo Short", label: null }] },
+      },
+      [`GET item?key=${encodeURIComponent(key)}`]: {
+        body: {
+          key,
+          account: "demo_running",
+          caption: "Where to next?",
+          problems: [],
+          approved: null,
+          fingerprint: "f",
+        },
+      },
+    });
+    applyContent(me, []);
+    const href = `#/item/${encodeURIComponent(key)}`;
+    for (const route of ["", "/queue"]) {
+      render(<Host route={route} />);
+      expect((await screen.findByRole("link", { name: /Demo Short/ })).getAttribute("href")).toBe(href);
+      if (route)
+        expect(document.body.textContent).not.toContain(
+          "Nothing scheduled. Posts arrive from the inbox, from a draft, or from an agent: see",
+        );
+      cleanup();
+    }
+    render(<Host route={href.slice(1)} />);
+    await screen.findByText("Where to next?");
+    await screen.findByRole("heading", { name: "Demo Short" });
+    expect(screen.getByRole("button", { name: "Approve the comment" })).toHaveProperty("disabled", false);
+  });
+
+  it("Next 3 days lists the videos scheduled on YouTube itself, with their day", async () => {
+    applyContent(me, []);
+    const tomorrow = zoneShift(1);
+    fakeApi({
+      "GET status": { body: { paused: false } },
+      "GET queue?days=7": { body: { items: [] } },
+      "GET day": { body: { events: [], warnings: [] } },
+      [`GET day?date=${tomorrow}&days=3`]: {
+        body: {
+          events: [
+            {
+              date: tomorrow,
+              time: "18:00",
+              platform: "youtube",
+              format: "video",
+              label: "Video",
+              title: "Demo video",
+              status: "scheduled",
+              url: "https://youtu.be/vidTOMORROW",
+              account: "demo_running",
+              account_name: "Demo Running",
+            },
+          ],
+          warnings: [],
+        },
+      },
+    });
+    render(<Host route="" />);
+    const row = await screen.findByRole("link", { name: /Demo video/ });
+    expect(row.textContent).toContain("Tomorrow · 18:00");
+    expect(row.getAttribute("href")).toBe(`#/video/demo_running/vidTOMORROW?d=${tomorrow}`);
+  });
+
+  it("the Queue lists YouTube's scheduled videos among the items, in All only", async () => {
+    applyContent(me, []);
+    const today = zoneShift(0);
+    const tomorrow = zoneShift(1);
+    const item = (name: string, time: string) => ({
+      key: `reel:demo/${name}`,
+      platform: "instagram",
+      label: "Reel",
+      kind: "reel",
+      account: "demo_travel",
+      due: `${tomorrow} ${time} UTC`,
+      folder: "demo",
+      name,
+      title: name,
+      format: "video",
+      options: {},
+      hold: false,
+      approved: false,
+      approval_matches_schedule: false,
+      note: null,
+    });
+    const video = (title: string, date: string, status: string) => ({
+      date,
+      time: "12:00",
+      platform: "youtube",
+      format: "video",
+      label: "Short",
+      title: `Short · ${title}`,
+      status,
+      url: "https://youtu.be/vidTOMORROW",
+      account: "demo_running",
+    });
+    fakeApi({
+      "GET queue?days=60": { body: { items: [item("Early", "09:00"), item("Late", "18:00")] } },
+      [`GET day?date=${today}&days=61`]: {
+        body: {
+          events: [video("Out already", today, "public"), video("Demo Short", tomorrow, "scheduled")],
+          warnings: ["YouTube Demo: not read"],
+        },
+      },
+    });
+    render(<Host route="/queue" />);
+    await screen.findByText("Demo Short");
+    const titles = () => [...document.querySelectorAll(".day-group strong")].map((s) => s.textContent);
+    await waitFor(() => expect(titles()).toEqual(["Early", "Demo Short", "Late"]));
+    expect(document.querySelectorAll(".day-group")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "All 3" })).toBeTruthy();
+    expect(screen.getByText("YouTube Demo: not read")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /2$/ }));
+    expect(titles()).toEqual(["Early", "Late"]);
   });
 
   it("the screens call the app's API and cache their workspace's answers", async () => {
