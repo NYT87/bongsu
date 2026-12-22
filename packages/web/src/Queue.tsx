@@ -24,6 +24,8 @@ import {
   Stale,
   useLoad,
   useNoAccounts,
+  useShared,
+  type WaitingShort,
   when,
   zoneLabel,
   zoneShift,
@@ -137,6 +139,26 @@ export function QueueList({
   );
 }
 
+/** The Shorts comments waiting for the owner, each opening its own page; nothing when there are none. */
+export function ShortsList({ shorts }: { shorts: WaitingShort[] }) {
+  if (!shorts.length) return null;
+  return (
+    <ul className="ds-list ds-list--cards">
+      {shorts.map((s) => (
+        <Row
+          key={s.key}
+          channel={{ platform: "youtube", format: "video", label: "Short" }}
+          title={s.title || (s.label ? nice(s.label) : t("comments.ytShort"))}
+          time={t("comment.title")}
+          account={s.account}
+          status={{ tone: "warn", word: t("status.notApproved") }}
+          href={`#/item/${encodeURIComponent(s.key)}`}
+        />
+      ))}
+    </ul>
+  );
+}
+
 /** A queue split into one group per day, with the day as a heading. */
 function DayGroups({ items }: { items: QueueItem[] }) {
   if (!items.length) return <p className="muted">{EMPTY.scheduled}</p>;
@@ -202,6 +224,8 @@ export function QueuePage({
   from?: string;
 }) {
   const noAccounts = useNoAccounts();
+  // the Queue tab only (Today lists them under "Needs you"), whatever the filter: they have no project to be found by
+  const waitingShorts = useShared().shorts;
   const [channel, setChannelRaw] = useState(filters ? remembered("queue.channel") : "");
   const [group, setGroupRaw] = useState(filters ? remembered("queue.group") : "");
   const [only, setOnlyRaw] = useState(filters ? remembered("queue.only") : "");
@@ -233,6 +257,7 @@ export function QueuePage({
   const groups = (facets.data?.groups ?? []).filter((g) => !channel || g.channel === channel);
   const all = data?.items ?? [];
   const waiting = all.filter((i) => needs(i));
+  const shorts = filters ? waitingShorts : [];
   const shown = only === "needs" ? waiting : all;
   return (
     <section>
@@ -240,7 +265,7 @@ export function QueuePage({
       {filters && (
         <div className="segmented ds-seg ds-seg--block" role="group" aria-label={t("results.show")}>
           <button type="button" className="ds-seg__item" aria-pressed={only !== "needs"} onClick={() => setOnly("")}>
-            {t("queue.all")} <span className="muted">{all.length}</span>
+            {t("queue.all")} <span className="muted">{all.length + shorts.length}</span>
           </button>
           <button
             type="button"
@@ -248,7 +273,7 @@ export function QueuePage({
             aria-pressed={only === "needs"}
             onClick={() => setOnly("needs")}
           >
-            {t("status.notApproved")} <span className="muted">{waiting.length}</span>
+            {t("status.notApproved")} <span className="muted">{waiting.length + shorts.length}</span>
           </button>
         </div>
       )}
@@ -291,11 +316,14 @@ export function QueuePage({
       ) : !data ? (
         <p className="muted">{t("common.loading")}</p>
       ) : filters ? (
-        shown.length ? (
-          <DayGroups items={shown} />
-        ) : (
-          <p className="muted">{only === "needs" ? t("queue.noneNeeds") : EMPTY.scheduled}</p>
-        )
+        <>
+          <ShortsList shorts={shorts} />
+          {shown.length ? (
+            <DayGroups items={shown} />
+          ) : shorts.length ? null : (
+            <p className="muted">{only === "needs" ? t("queue.noneNeeds") : EMPTY.scheduled}</p>
+          )}
+        </>
       ) : (
         <QueueList items={shown} />
       )}

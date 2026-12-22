@@ -1,9 +1,9 @@
 // The plan data in D1 (see migrations/0001_init.sql): what's planned, approved, posted, the Shorts comments and
 // the pause switch. D1 is the source of truth; the repo only holds the content (captions, comments, alt texts).
 
-import { findAccount, trialCapable, trialDefaultOn } from "./accounts";
+import { findAccount, trialCapable, trialDefaultOn, youtubeAccounts } from "./accounts";
 import type { Db } from "./db";
-import type { Approval, MediaRef } from "./formats/approved";
+import { type Approval, type MediaRef, sha256Hex } from "./formats/approved";
 import { graphemeCount } from "./formats/graphemes";
 import { TextsError } from "./formats/texts";
 import {
@@ -640,6 +640,30 @@ export async function pendingShorts(db: Db, channel: string, workspaceId: string
     .bind(channel, workspaceId)
     .all<ShortRow>();
   return r.results;
+}
+
+/** Why a Shorts comment can't go out yet: no text, or no approval of exactly this text for this channel (the owner
+ *  approves it in the app, like a post). Null when it may. */
+export async function shortsVerdict(r: ShortRow, channel: string, a: Approval | undefined): Promise<string | null> {
+  const text = (r.text ?? "").trim();
+  if (!text) return `no comment text in the scheduler: add one in the app or with \`bongsu texts set <key> --comment\``;
+  if (!a || a.dueAt === null) return "not approved: approve the comment in the app";
+  if (a.account !== channel) return `approved for ${a.account ?? "no account"}, listed for ${channel}: approve again`;
+  if (a.captionSha256 !== (await sha256Hex(text))) return "the comment changed after approval: approve again";
+  return null;
+}
+
+/** The workspace's Shorts comments that wait for the owner: listed, not posted, and refused by `shortsVerdict`. */
+export async function waitingShorts(db: Db, workspaceId: string): Promise<ShortRow[]> {
+  const rows: ShortRow[] = [];
+  for (const a of await youtubeAccounts(db, workspaceId)) rows.push(...(await pendingShorts(db, a.id, workspaceId)));
+  const approvals = await latestApprovals(
+    db,
+    workspaceId,
+    rows.map((r) => `comment:${r.video_id}`),
+  );
+  const why = await Promise.all(rows.map((r) => shortsVerdict(r, r.channel, approvals.get(`comment:${r.video_id}`))));
+  return rows.filter((_, i) => why[i] !== null);
 }
 
 export async function recordCommented(

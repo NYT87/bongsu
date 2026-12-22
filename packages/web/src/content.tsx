@@ -23,6 +23,7 @@ import {
   setPlatforms,
   setZone,
   useLoad,
+  type WaitingShort,
   zoneClock,
   zoneToday,
 } from "./common";
@@ -32,7 +33,7 @@ import { setLocale, t } from "./i18n";
 import { QueuePage } from "./Queue";
 import { ChannelPage, StatsPage } from "./Stats";
 import { TodayPage } from "./Today";
-import { VideoPage } from "./Video";
+import { CommentPage, VideoPage } from "./Video";
 
 /** Sets the screens up for the person: their zone and language, the workspace's platforms, and a cache scoped to the
  *  workspace. */
@@ -59,14 +60,16 @@ export function useSharedState(): Shared {
   });
   const attention = items.filter((i) => needs(i) && !overdue.includes(i));
   const held = items.filter((i) => i.hold);
+  const shorts = useLoad<{ comments: WaitingShort[] }>("shorts/waiting");
   const unseen = useLoad<{ n: number }>("comments/unseen");
   const refresh = () => {
     status.reload();
     queue.reload();
     drafts.reload();
+    shorts.reload();
     unseen.reload();
   };
-  return { status, attention, overdue, held, queue, drafts, unseen, refresh };
+  return { shorts: shorts.data?.comments ?? [], status, attention, overdue, held, queue, drafts, unseen, refresh };
 }
 
 /** The open item's display name, once its page has loaded it (the title otherwise comes from its key). */
@@ -88,6 +91,8 @@ export function contentRoute(
     // #/item/<key>, or with the view it opens: #/item/<key>/results, #/item/<key>/post
     const m = /^\/item\/(.+?)(?:\/(results|post))?$/.exec(route);
     const key = m ? decodeURIComponent(m[1]) : "";
+    if (key.startsWith("comment:"))
+      return { page: <CommentPage key={key} video={key.slice("comment:".length)} />, title: t("comment.title") };
     return {
       page: <ItemPage keyId={key} view={m?.[2] as ItemView | undefined} onTitle={(title) => onTitle({ key, title })} />,
       title: named?.key === key && named.title ? named.title : keyTitle(key),

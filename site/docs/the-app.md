@@ -179,7 +179,8 @@ YouTube**. A video Bongsu uploads opens as an item like a post, with its title, 
 and its own **Approve** button (see [YouTube](youtube.md#uploading-videos)); the rest of this section is about videos
 uploaded elsewhere. Bongsu doesn't publish those, but a scheduled one has a **Release date** card: **Change date**, pick the
 date and time, **Save new date**, then confirm with your passkey. For a Short there is also the **Comment** Bongsu posts
-as your channel once the video is public, with its **Approve the comment** button. See [YouTube](youtube.md).
+as your channel once the video is public, with its **Approve the comment** button. A comment waiting for your approval is
+also listed under **Needs you** on Today and at the top of the Queue. See [YouTube](youtube.md).
 
 ![A scheduled Short](assets/app/video-light.png)
 

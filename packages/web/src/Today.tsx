@@ -13,10 +13,11 @@ import {
   useLoad,
   useNoAccounts,
   useShared,
+  type WaitingShort,
   zoneShift,
 } from "./common";
 import { t } from "./i18n";
-import { QueueList, QueuePage } from "./Queue";
+import { QueueList, QueuePage, ShortsList } from "./Queue";
 
 /** Notification text without links, and with item keys made readable. */
 const noteText = (s: string) =>
@@ -29,7 +30,7 @@ const noteText = (s: string) =>
 // ---------------------------------------------------------------- today
 
 export function TodayPage() {
-  const { status, attention, overdue, held, drafts, queue } = useShared();
+  const { status, attention, overdue, held, drafts, queue, shorts } = useShared();
   const noAccounts = useNoAccounts();
   const notes = useLoad<{ notifications: { at: string; title: string; text: string; target: string | null }[] }>(
     "notifications?limit=8",
@@ -50,6 +51,7 @@ export function TodayPage() {
       )}
       <NeedsYou
         attention={attention}
+        shorts={shorts}
         overdue={overdue}
         held={held}
         drafts={openDrafts}
@@ -96,18 +98,20 @@ export function TodayPage() {
 /** The first thing on Today when something waits on the owner (to approve, overdue, open drafts, on hold); nothing otherwise. */
 function NeedsYou({
   attention,
+  shorts,
   overdue,
   held,
   drafts,
   loading,
 }: {
   attention: QueueItem[];
+  shorts: WaitingShort[];
   overdue: QueueItem[];
   held: QueueItem[];
   drafts: number;
   loading: boolean;
 }) {
-  const n = attention.length + overdue.length + (drafts ? 1 : 0);
+  const n = attention.length + shorts.length + overdue.length + (drafts ? 1 : 0);
   if (loading) return null;
   const heldLine = held.length > 0 && (
     <p className="small held-line">
@@ -138,6 +142,7 @@ function NeedsYou({
         </>
       )}
       {attention.length > 0 && <QueueList items={attention} />}
+      <ShortsList shorts={shorts} />
       {drafts > 0 && (
         <p className="small">
           <a href="#/drafts" className="link">

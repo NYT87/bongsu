@@ -82,6 +82,22 @@ export function TrialCopy({ trial }: { trial: NonNullable<Item["trial"]> }) {
 
 export type ItemView = "results" | "post";
 
+/** Back to the list the page was opened from. */
+export const BackLink = () => (
+  <p className="back-row">
+    <a className="back" href={lastList}>
+      {ICON.back}
+      {lastList.startsWith("#/calendar")
+        ? t("tabs.calendar")
+        : lastList.startsWith("#/queue")
+          ? t("tabs.queue")
+          : lastList.startsWith("#/drafts")
+            ? t("tabs.drafts")
+            : t("tabs.today")}
+    </a>
+  </p>
+);
+
 export function ItemPage({
   keyId,
   view,
@@ -122,20 +138,7 @@ export function ItemPage({
       setHoldMsg((e as Error).message);
     }
   };
-  const back = (
-    <p className="back-row">
-      <a className="back" href={lastList}>
-        {ICON.back}
-        {lastList.startsWith("#/calendar")
-          ? t("tabs.calendar")
-          : lastList.startsWith("#/queue")
-            ? t("tabs.queue")
-            : lastList.startsWith("#/drafts")
-              ? t("tabs.drafts")
-              : t("tabs.today")}
-      </a>
-    </p>
-  );
+  const back = <BackLink />;
   if (error)
     return (
       <>

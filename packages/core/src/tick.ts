@@ -52,6 +52,7 @@ import {
   recordPosted,
   type ShortRow,
   shortKey,
+  shortsVerdict,
   trialFor,
 } from "./data";
 import type { Env } from "./env";
@@ -1475,17 +1476,6 @@ async function stepPublished(c: Ctx, job: JobRow, p: Payload) {
 // ---------------------------------------------------------------- Shorts comments
 
 const ptDate = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(d);
-
-/** Why a Shorts comment can't go out yet: no text, or no approval of exactly this text for this channel (the owner
- *  approves it in the app, like a post). Null when it may. */
-async function shortsVerdict(r: ShortRow, channel: string, a: Approval | undefined): Promise<string | null> {
-  const text = (r.text ?? "").trim();
-  if (!text) return `no comment text in the scheduler: add one in the app or with \`bongsu texts set <key> --comment\``;
-  if (!a || a.dueAt === null) return "not approved: approve the comment in the app";
-  if (a.account !== channel) return `approved for ${a.account ?? "no account"}, listed for ${channel}: approve again`;
-  if (a.captionSha256 !== (await sha256Hex(text))) return "the comment changed after approval: approve again";
-  return null;
-}
 
 /** Comments on posts published outside Bongsu (the Shorts comments), for every account whose platform does that
  *  (Platform.features.commentOnExisting), through its provider. Each needs the owner's approval of its text, as a

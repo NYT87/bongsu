@@ -9,7 +9,16 @@ import { ReleaseError } from "@bongsu/core/clients/youtube";
 import { replyToComment } from "@bongsu/core/comments";
 import { ConnectError, readyAppIds, startConnect } from "@bongsu/core/connections";
 import { LINK_TTL_S } from "@bongsu/core/constants";
-import { dueFrom, getItem, getPosted, isPosted, itemOptions, trialFor, WhenError } from "@bongsu/core/data";
+import {
+  dueFrom,
+  getItem,
+  getPosted,
+  isPosted,
+  itemOptions,
+  trialFor,
+  WhenError,
+  waitingShorts,
+} from "@bongsu/core/data";
 import type { Db } from "@bongsu/core/db";
 import type { Env } from "@bongsu/core/env";
 import { sha256Hex } from "@bongsu/core/formats/approved";
@@ -29,6 +38,7 @@ import { moveRelease, releaseStatus } from "@bongsu/core/release";
 import { isRole, mayConnect } from "@bongsu/core/roles";
 import { mayBeLive } from "@bongsu/core/tick";
 import { uploadProgress } from "@bongsu/core/upload-progress";
+import { stored } from "@bongsu/core/uploads";
 import {
   callerZone,
   checkName,
@@ -453,6 +463,25 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
         from: c.req.query("from"),
       }),
     ),
+  );
+  // Shorts comments that wait for the owner. Titles come from the stored uploads: this loads with every screen, so it
+  // doesn't ask YouTube.
+  app.get(
+    `${P}/shorts/waiting`,
+    wrap(async (c) => {
+      const rows = await waitingShorts(c.env.DB, me(c).workspaceId);
+      const titles = new Map<string, string>();
+      for (const channel of new Set(rows.map((r) => r.channel)))
+        for (const u of (await stored(c.env, channel)).items) titles.set(u.id, u.title);
+      return {
+        comments: rows.map((r) => ({
+          key: `comment:${r.video_id}`,
+          account: r.channel,
+          title: titles.get(r.video_id) ?? null,
+          label: r.label,
+        })),
+      };
+    }),
   );
   app.get(
     `${P}/queue/groups`,

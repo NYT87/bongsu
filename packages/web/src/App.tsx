@@ -179,7 +179,7 @@ function SignedIn({ me, hash, onRefresh }: { me: Me; hash: string; onRefresh: ()
   const page = content?.page ?? <SettingsPage me={me} onSignOut={onRefresh} />;
   const [picking, setPicking] = useState(false);
   const several = (me.workspaces?.length ?? 0) > 1;
-  const toApprove = shared.attention.length + shared.overdue.length;
+  const toApprove = shared.attention.length + shared.overdue.length + shared.shorts.length;
   const openDrafts = shared.drafts.data?.drafts.length ?? 0;
   const badge: Record<string, number> = { "#/queue": toApprove, "#/drafts": openDrafts };
   return (

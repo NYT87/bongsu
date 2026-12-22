@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The content screens apart from the app's chrome: their routes and titles, and a cache of the person's workspace, so
 // two workspaces never read each other's answers in the same browser.
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cacheGet, cachePut, type Me, setCacheScope } from "../src/common";
 import { applyContent, ContentProviders, contentRoute, useSharedState } from "../src/content";
@@ -57,6 +57,43 @@ describe("the content module", () => {
       "Lisbon",
     );
     expect(contentRoute("/settings", null, noop)).toBeNull();
+  });
+
+  it("a Shorts comment waiting for approval is on Today and in the Queue, and opens its own page", async () => {
+    const key = "comment:vidWAITING1";
+    fakeApi({
+      "GET status": { body: { paused: false } },
+      "GET queue?days=7": { body: { items: [] } },
+      "GET queue?days=60": { body: { items: [] } },
+      "GET shorts/waiting": {
+        body: { comments: [{ key, account: "demo_running", title: "Demo Short", label: null }] },
+      },
+      [`GET item?key=${encodeURIComponent(key)}`]: {
+        body: {
+          key,
+          account: "demo_running",
+          caption: "Where to next?",
+          problems: [],
+          approved: null,
+          fingerprint: "f",
+        },
+      },
+    });
+    applyContent(me, []);
+    const href = `#/item/${encodeURIComponent(key)}`;
+    for (const route of ["", "/queue"]) {
+      render(<Host route={route} />);
+      expect((await screen.findByRole("link", { name: /Demo Short/ })).getAttribute("href")).toBe(href);
+      if (route)
+        expect(document.body.textContent).not.toContain(
+          "Nothing scheduled. Posts arrive from the inbox, from a draft, or from an agent: see",
+        );
+      cleanup();
+    }
+    render(<Host route={href.slice(1)} />);
+    await screen.findByText("Where to next?");
+    await screen.findByRole("heading", { name: "Demo Short" });
+    expect(screen.getByRole("button", { name: "Approve the comment" })).toHaveProperty("disabled", false);
   });
 
   it("the screens call the app's API and cache their workspace's answers", async () => {
