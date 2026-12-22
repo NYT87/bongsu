@@ -116,7 +116,7 @@ export function Videos(_: Props) {
         <Loading error={error} retry={reload} />
       ) : (
         <>
-          <div className="ds-toolbar videos-bar">
+          <div className="ds-toolbar table-bar">
             {data.channels.length > 0 && (
               <>
                 <div className="ds-toolbar__grow">

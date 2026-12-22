@@ -1613,12 +1613,14 @@ describe("Content", () => {
   };
   const page = (rows: unknown[], next: string | null = null) => ({ timezone: "UTC", rows, next });
 
-  it("opens on next to be posted", async () => {
+  it("opens on all content, the first choice", async () => {
     const calls = fakeApi(routes(() => page([row("a"), row("b")])));
     open("content");
     await screen.findByText("Title a");
     expect(screen.getByText("Title b")).toBeTruthy();
-    expect(calls.filter((c) => c.path.startsWith("content")).map((c) => c.path)).toEqual(["content?show=next"]);
+    expect(calls.filter((c) => c.path.startsWith("content")).map((c) => c.path)).toEqual(["content?show=all"]);
+    const show = screen.getByLabelText("Show") as HTMLSelectElement;
+    expect([show.value, show.options[0].text]).toEqual(["all", "All content"]);
   });
 
   it("filters change the request and the address", async () => {
@@ -1649,14 +1651,14 @@ describe("Content", () => {
     await userEvent.click(screen.getByRole("button", { name: "Show more" }));
     await screen.findByText("Title b");
     expect(screen.getByText("Title a")).toBeTruthy();
-    expect(calls.some((c) => c.path === "content?show=next&cursor=c1")).toBe(true);
+    expect(calls.some((c) => c.path === "content?show=all&cursor=c1")).toBe(true);
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
   });
 
   it("an empty filter says so", async () => {
     fakeApi(routes(() => page([])));
     open("content");
-    await screen.findByText(/^Nothing next to be posted/);
+    await screen.findByText(/^Nothing planned or posted yet/);
     expect(within(screen.getByRole("main")).getByRole("link", { name: "Creator view" }).getAttribute("href")).toBe(
       "/?w=w1",
     );
@@ -1665,7 +1667,7 @@ describe("Content", () => {
   it("each filter's empty list says so in its own words", async () => {
     fakeApi(routes(() => page([])));
     open("content");
-    await screen.findByText(/^Nothing next to be posted\./);
+    await screen.findByText(/^Nothing planned or posted yet\./);
     await userEvent.selectOptions(screen.getByLabelText("Show"), "drafts");
     await screen.findByText(/^No drafts\./);
     await userEvent.selectOptions(screen.getByLabelText("Show"), "approval");
@@ -1685,8 +1687,8 @@ describe("Content", () => {
     const calls = fakeApi({
       "GET state": () => ({ body: state() }),
       "GET accounts": () => ({ body: accounts }),
-      "GET content?show=next": () => ({ body: page([row("a")], "c1") }),
-      "GET content?show=next&cursor=c1": () =>
+      "GET content?show=all": () => ({ body: page([row("a")], "c1") }),
+      "GET content?show=all&cursor=c1": () =>
         fail ? { status: 500, body: { error: "Boom" } } : { body: page([row("b")]) },
     });
     open("content");
@@ -1709,7 +1711,7 @@ describe("Content", () => {
     fakeApi({
       "GET state": () => ({ body: state() }),
       "GET accounts": () => ({ body: accounts }),
-      "GET content?show=next": async () => {
+      "GET content?show=all": async () => {
         await slow;
         return { body: page([row("old")]) };
       },
