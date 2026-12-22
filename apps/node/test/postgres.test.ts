@@ -263,4 +263,14 @@ describe("Bongsu on Postgres (PGlite)", () => {
     for (const p of ["/app-api/me", "/app-api/status", "/app-api/queue", "/app-api/drafts", "/app-api/comments"])
       expect([p, (await call(p, undefined, "app")).status]).toEqual([p, 200]);
   });
+
+  it("saves and changes a snippet", async () => {
+    const saved = await call("/app-api/snippets", { name: "Sign-off", text: "Bye", account: null }, "app");
+    expect([saved.status, saved.json]).toMatchObject([200, { snippets: [{ name: "Sign-off", account: null }] }]);
+    const { id } = (saved.json.snippets as { id: string }[])[0];
+    const changed = await call("/app-api/snippets", { id, name: "Sign-off", text: "See you", account: null }, "app");
+    expect(changed.json).toMatchObject({ snippets: [{ id, text: "See you" }] });
+    // an account that isn't there: refused by the write itself
+    expect((await call("/app-api/snippets", { name: "x", text: "x", account: "nobody" }, "app")).status).toBe(400);
+  });
 });

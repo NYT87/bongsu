@@ -296,6 +296,12 @@ When the app can't reach the instance it shows what it saved last, in an amber n
 can only be approved once its current version has loaded. **Settings → Version** says whether the app is current; if a
 newer one is deployed, **Update now** reloads it.
 
+## Snippets
+
+Settings has a **Snippets** card for reusable text: a sign-off, a hashtag set, a call to action. Give each a name and the text, for every account of the workspace or for one. When you edit an item's texts or schedule a draft, a picker under the caption (or description), the first comment and a YouTube title inserts the snippet where your cursor is.
+
+Inserting a snippet changes the text, so an approved item needs approving again. A snippet is copied in, not linked: editing or deleting it later never changes the posts it was already inserted into. Agents can read snippets (`list_snippets`) but not change them.
+
 ## Time zone
 
 Every time is shown with its zone. **Settings → Time zone** picks the one the app shows and takes times in: the

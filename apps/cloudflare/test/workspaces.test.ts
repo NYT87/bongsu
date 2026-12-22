@@ -533,6 +533,38 @@ describe("the owner's apps follow the signed-in user's workspace (Phase 4b)", ()
     expect(own.map((a) => a.id)).not.toContain("b_shop");
   });
 
+  it("snippets stay in their workspace: an agent key and a session of B can't read or change A's", async () => {
+    await env.DB.batch(
+      [
+        "DELETE FROM snippets",
+        "INSERT INTO snippets (id, workspace_id, account, name, body, created_at, updated_at) VALUES ('sn_a', 'default', NULL, 'A one', 'a text', 0, 0)",
+        "INSERT INTO snippets (id, workspace_id, account, name, body, created_at, updated_at) VALUES ('sn_b', 'b', NULL, 'B one', 'b text', 0, 0)",
+      ].map((q) => env.DB.prepare(q)),
+    );
+    const listed = (await call(KEY_B, "/v1/snippets")).json.snippets as { id: string }[];
+    expect(listed.map((x) => x.id)).toEqual(["sn_b"]);
+    const token = await createSession(env.DB, Math.floor(Date.now() / 1000), { app: "pwa", userId: "bea" });
+    await setSessionWorkspace(env.DB, token, "b");
+    const app = (path: string, method: string, body?: unknown) =>
+      appRoutes(w.fetch).request(
+        `https://bongsu.test/app-api/${path}`,
+        {
+          method,
+          headers: { "Content-Type": "application/json", Cookie: `bongsu_session=${token}` },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        },
+        env as unknown as Env,
+      );
+    expect(((await (await app("snippets", "GET")).json()) as { snippets: { id: string }[] }).snippets).toEqual([
+      expect.objectContaining({ id: "sn_b" }),
+    ]);
+    expect((await app("snippets", "POST", { id: "sn_a", name: "x", text: "hijack" })).status).toBe(404);
+    expect((await app("snippets/sn_a", "DELETE")).status).toBe(404);
+    expect((await app("snippets", "POST", { name: "x", text: "y", account: "demo_travel" })).status).toBe(400);
+    const row = await env.DB.prepare("SELECT name, body FROM snippets WHERE id = 'sn_a'").first();
+    expect(row).toEqual({ name: "A one", body: "a text" });
+  });
+
   it("the app reads the user's workspace: its zone, and no items of another", async () => {
     const { key } = await seedReel(w, { date: "2026-10-30" }); // the default workspace's
     expect((await as("bea", "pwa", "/app-api/me")).json.workspaceTimezone).toBe("Europe/Madrid");
