@@ -212,23 +212,13 @@ export const remember = (k: string, v: string) => {
   }
 };
 
-export function QueuePage({
-  days,
-  title,
-  filters = false,
-  from,
-}: {
-  days: number;
-  title?: string;
-  filters?: boolean;
-  from?: string;
-}) {
+export function QueuePage({ days }: { days: number }) {
   const noAccounts = useNoAccounts();
-  // the Queue tab only (Today lists them under "Needs you"), whatever the filter: they have no project to be found by
-  const waitingShorts = useShared().shorts;
-  const [channel, setChannelRaw] = useState(filters ? remembered("queue.channel") : "");
-  const [group, setGroupRaw] = useState(filters ? remembered("queue.group") : "");
-  const [only, setOnlyRaw] = useState(filters ? remembered("queue.only") : "");
+  // listed whatever the filter: they have no project to be found by
+  const { shorts } = useShared();
+  const [channel, setChannelRaw] = useState(remembered("queue.channel"));
+  const [group, setGroupRaw] = useState(remembered("queue.group"));
+  const [only, setOnlyRaw] = useState(remembered("queue.only"));
   const setChannel = (v: string) => {
     setChannelRaw(v);
     remember("queue.channel", v);
@@ -245,7 +235,6 @@ export function QueuePage({
   // The server filters: only the chosen channel/group comes back.
   const qs = new URLSearchParams({
     days: String(days),
-    ...(from ? { from } : {}),
     ...(channel ? { channel } : {}),
     ...(group ? { group } : {}),
   }).toString();
@@ -253,31 +242,22 @@ export function QueuePage({
   const facets = useLoad<{
     channels: { channel: string; n: number }[];
     groups: { channel: string; group: string; n: number }[];
-  }>(filters ? `queue/groups?days=${days}` : null);
+  }>(`queue/groups?days=${days}`);
   const groups = (facets.data?.groups ?? []).filter((g) => !channel || g.channel === channel);
   const all = data?.items ?? [];
   const waiting = all.filter((i) => needs(i));
-  const shorts = filters ? waitingShorts : [];
   const shown = only === "needs" ? waiting : all;
   return (
     <section>
-      {title && <h2>{title}</h2>}
-      {filters && (
-        <div className="segmented ds-seg ds-seg--block" role="group" aria-label={t("results.show")}>
-          <button type="button" className="ds-seg__item" aria-pressed={only !== "needs"} onClick={() => setOnly("")}>
-            {t("queue.all")} <span className="muted">{all.length + shorts.length}</span>
-          </button>
-          <button
-            type="button"
-            className="ds-seg__item"
-            aria-pressed={only === "needs"}
-            onClick={() => setOnly("needs")}
-          >
-            {t("status.notApproved")} <span className="muted">{waiting.length + shorts.length}</span>
-          </button>
-        </div>
-      )}
-      {filters && facets.data && (
+      <div className="segmented ds-seg ds-seg--block" role="group" aria-label={t("results.show")}>
+        <button type="button" className="ds-seg__item" aria-pressed={only !== "needs"} onClick={() => setOnly("")}>
+          {t("queue.all")} <span className="muted">{all.length + shorts.length}</span>
+        </button>
+        <button type="button" className="ds-seg__item" aria-pressed={only === "needs"} onClick={() => setOnly("needs")}>
+          {t("status.notApproved")} <span className="muted">{waiting.length + shorts.length}</span>
+        </button>
+      </div>
+      {facets.data && (
         <div className="filters">
           <select
             className="ds-control ds-control--select"
@@ -307,7 +287,7 @@ export function QueuePage({
           </select>
         </div>
       )}
-      {filters && <p className="muted small">{t("queue.nextDays", { n: days, zone: zoneLabel() })}</p>}
+      <p className="muted small">{t("queue.nextDays", { n: days, zone: zoneLabel() })}</p>
       {stale && <Stale msg={stale} at={at} onRetry={reload} />}
       {noAccounts ? (
         <SetupNote />
@@ -315,7 +295,7 @@ export function QueuePage({
         <ErrorNote msg={error} onRetry={reload} />
       ) : !data ? (
         <p className="muted">{t("common.loading")}</p>
-      ) : filters ? (
+      ) : (
         <>
           <ShortsList shorts={shorts} />
           {shown.length ? (
@@ -324,8 +304,6 @@ export function QueuePage({
             <p className="muted">{only === "needs" ? t("queue.noneNeeds") : EMPTY.scheduled}</p>
           )}
         </>
-      ) : (
-        <QueueList items={shown} />
       )}
     </section>
   );

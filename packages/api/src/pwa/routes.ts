@@ -22,7 +22,7 @@ import {
 import type { Db } from "@bongsu/core/db";
 import type { Env } from "@bongsu/core/env";
 import { sha256Hex } from "@bongsu/core/formats/approved";
-import { zoneDate, zoneStamp } from "@bongsu/core/formats/time";
+import { shiftDate, zoneDate, zoneStamp } from "@bongsu/core/formats/time";
 import { withIconUrls } from "@bongsu/core/icon";
 import { MemberError } from "@bongsu/core/invites";
 import { mediaUrl } from "@bongsu/core/media";
@@ -563,14 +563,19 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     wrap((c) => ops.channelStats(opctx(c), { account: c.req.query("account") ?? "", days: c.req.query("days") })),
   );
 
-  // One day's events, posted or pending (Instagram + YouTube): ?date=YYYY-MM-DD (the workspace's zone, default today).
+  // One day's events, posted or pending (Instagram + YouTube): ?date=YYYY-MM-DD (the workspace's zone, default today);
+  // &days=N for that many days from it.
   app.get(`${P}/day`, async (c) => {
     const tz = await zone(c);
     const date = c.req.query("date") ?? zoneDate(new Date(), tz);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return c.json({ error: "date must be YYYY-MM-DD" }, 400);
+    const days = num(c.req.query("days")) ?? 1;
+    if (!Number.isInteger(days) || days < 1 || days > 7) return c.json({ error: "days must be 1 to 7" }, 400);
     return c.json({
       date,
-      ...(await calendar(c.env, fetcher, { id: me(c).workspaceId, tz }, date, date, { older: true })),
+      ...(await calendar(c.env, fetcher, { id: me(c).workspaceId, tz }, date, shiftDate(date, days - 1), {
+        older: true,
+      })),
     });
   });
 

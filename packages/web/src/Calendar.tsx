@@ -1,6 +1,6 @@
 // The Calendar tab: a month of posts and videos, and a day's list.
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
   type Channel,
   cap,
@@ -16,6 +16,7 @@ import {
   Stale,
   useLoad,
   useNoAccounts,
+  when,
   zoneLabel,
   zoneToday,
 } from "./common";
@@ -85,10 +86,12 @@ const eventTitle = (e: CalEvent) => {
 const waitingEvent = (e: CalEvent) => e.status === "not approved" || e.status === "re-approve";
 
 /** A day's events, posted or pending: a row opens its page in the app (an item, or a YouTube video's page; an Instagram
- *  post that wasn't planned here has none); the icon on a posted/public one opens it on Instagram or YouTube. */
-export function EventList({ events, empty }: { events: CalEvent[]; empty?: string }) {
+ *  post that wasn't planned here has none); the icon on a posted/public one opens it on Instagram or YouTube. `dated`:
+ *  the events are of several days, so each row says its own. */
+export function EventList({ events, empty, dated }: { events: CalEvent[]; empty?: ReactNode; dated?: boolean }) {
   if (!events.length) return <p className="muted">{empty ?? t("calendar.nothingThatDay")}</p>;
-  const sorted = [...events].sort((a, b) => (a.time ?? "").localeCompare(b.time ?? "")); // no time known: first
+  const at = (e: CalEvent) => `${e.date} ${e.time ?? ""}`;
+  const sorted = [...events].sort((a, b) => at(a).localeCompare(at(b))); // no time known: first
   return (
     <ul className="ds-list ds-list--cards">
       {sorted.map((e, k) => {
@@ -96,9 +99,11 @@ export function EventList({ events, empty }: { events: CalEvent[]; empty?: strin
           ? t("calendar.posted", {
               when: `${dueTime(e.posted_at) ?? dayName(e.posted_at.slice(0, 10))}${dueTime(e.posted_at) ? ` ${zoneLabel()}` : ""}`,
             })
-          : e.time
-            ? `${e.time} ${zoneLabel()}`
-            : t("calendar.noTime");
+          : dated
+            ? when(at(e))
+            : e.time
+              ? `${e.time} ${zoneLabel()}`
+              : t("calendar.noTime");
         // YouTube rows are the videos themselves (public / going public), read from YouTube; they need no approval here.
         const yt = external(e) && e.platform === "youtube";
         const title = eventTitle(e);

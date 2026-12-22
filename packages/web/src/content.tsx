@@ -100,7 +100,7 @@ export function contentRoute(
   }
   if (onVideo) return { page: <VideoPage route={route} />, title: t("title.video") };
   if (route.startsWith("/calendar")) return { page: <CalendarPage />, title: t("tabs.calendar") };
-  if (route.startsWith("/queue")) return { page: <QueuePage days={60} filters />, title: t("tabs.queue") };
+  if (route.startsWith("/queue")) return { page: <QueuePage days={60} />, title: t("tabs.queue") };
   if (route.startsWith("/drafts")) return { page: <DraftsPage />, title: t("tabs.drafts") };
   if (route.startsWith("/stats/")) return { page: <ChannelPage route={route} />, title: t("title.channel") };
   if (route.startsWith("/stats")) return { page: <StatsPage />, title: t("tabs.stats") };

@@ -3,7 +3,7 @@
 // two workspaces never read each other's answers in the same browser.
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cacheGet, cachePut, type Me, setCacheScope } from "../src/common";
+import { cacheGet, cachePut, type Me, setCacheScope, zoneShift } from "../src/common";
 import { applyContent, ContentProviders, contentRoute, useSharedState } from "../src/content";
 import { fakeApi } from "./fake-api";
 
@@ -94,6 +94,39 @@ describe("the content module", () => {
     await screen.findByText("Where to next?");
     await screen.findByRole("heading", { name: "Demo Short" });
     expect(screen.getByRole("button", { name: "Approve the comment" })).toHaveProperty("disabled", false);
+  });
+
+  it("Next 3 days lists the videos scheduled on YouTube itself, with their day", async () => {
+    applyContent(me, []);
+    const tomorrow = zoneShift(1);
+    fakeApi({
+      "GET status": { body: { paused: false } },
+      "GET queue?days=7": { body: { items: [] } },
+      "GET day": { body: { events: [], warnings: [] } },
+      [`GET day?date=${tomorrow}&days=3`]: {
+        body: {
+          events: [
+            {
+              date: tomorrow,
+              time: "18:00",
+              platform: "youtube",
+              format: "video",
+              label: "Video",
+              title: "Demo video",
+              status: "scheduled",
+              url: "https://youtu.be/vidTOMORROW",
+              account: "demo_running",
+              account_name: "Demo Running",
+            },
+          ],
+          warnings: [],
+        },
+      },
+    });
+    render(<Host route="" />);
+    const row = await screen.findByRole("link", { name: /Demo video/ });
+    expect(row.textContent).toContain("Tomorrow · 18:00");
+    expect(row.getAttribute("href")).toBe(`#/video/demo_running/vidTOMORROW?d=${tomorrow}`);
   });
 
   it("the screens call the app's API and cache their workspace's answers", async () => {

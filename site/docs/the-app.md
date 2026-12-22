@@ -56,7 +56,8 @@ Today opens first. At the top is **Needs you**, and only when something waits on
 - a line for items on hold: "won't go out until you release it".
 
 When nothing waits, the block isn't shown. Under it come **Today**, **Next 3 days** and **Recent activity**, a
-collapsed list of the latest notifications.
+collapsed list of the latest notifications. Today and Next 3 days list what the calendar does for those days, the videos
+you scheduled on YouTube itself included.
 
 ![Today](assets/app/today-light.png)
 

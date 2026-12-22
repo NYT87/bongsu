@@ -1,11 +1,13 @@
 // The Today tab: what needs you, then the day's posts.
 
+import type { ReactNode } from "react";
 import type { QueueItem } from "./api";
 import { type CalEvent, EventList } from "./Calendar";
 import {
   dayName,
   dueDate,
   dueTime,
+  EMPTY,
   ErrorNote,
   keyTitle,
   SetupNote,
@@ -17,7 +19,7 @@ import {
   zoneShift,
 } from "./common";
 import { t } from "./i18n";
-import { QueueList, QueuePage, ShortsList } from "./Queue";
+import { QueueList, ShortsList } from "./Queue";
 
 /** Notification text without links, and with item keys made readable. */
 const noteText = (s: string) =>
@@ -62,7 +64,7 @@ export function TodayPage() {
       ) : (
         <>
           <TodaySection />
-          <QueuePage days={3} from={zoneShift(1)} title={t("today.next3")} />
+          <NextDays />
         </>
       )}
 
@@ -157,25 +159,55 @@ function NeedsYou({
 
 /** Everything dated today (in the workspace's zone), posted or pending. */
 function TodaySection() {
-  const day = useLoad<{ events: CalEvent[]; warnings: string[] }>("day");
-  const events = day.data?.events ?? [];
+  const day = useLoad<DayAnswer>("day");
   return (
     <section>
       <h2>{t("day.today")}</h2>
-      {day.stale && <Stale msg={day.stale} at={day.at} onRetry={day.reload} />}
-      {day.error ? (
-        <ErrorNote msg={day.error} onRetry={day.reload} />
-      ) : !day.data ? (
-        <p className="muted">{t("common.loading")}</p>
-      ) : (
-        <EventList events={events} empty={t("today.nothing")} />
-      )}
+      <DayEvents day={day} empty={t("today.nothing")} />
       {day.data?.warnings.map((w) => (
         <p key={w} className="ds-alert ds-alert--warn small">
           <span>{w}</span>
         </p>
       ))}
     </section>
+  );
+}
+
+/** The three days after today, as the calendar has them: the videos scheduled on YouTube itself too, which the queue
+ *  doesn't have. A channel that can't be read is said once, under Today. */
+function NextDays() {
+  const from = zoneShift(1);
+  const day = useLoad<DayAnswer>(`day?date=${from}&days=3`, [from]);
+  return (
+    <section>
+      <h2>{t("today.next3")}</h2>
+      <DayEvents day={day} empty={EMPTY.scheduled} dated />
+    </section>
+  );
+}
+
+type DayAnswer = { events: CalEvent[]; warnings: string[] };
+
+function DayEvents({
+  day,
+  empty,
+  dated,
+}: {
+  day: ReturnType<typeof useLoad<DayAnswer>>;
+  empty: ReactNode;
+  dated?: boolean;
+}) {
+  return (
+    <>
+      {day.stale && <Stale msg={day.stale} at={day.at} onRetry={day.reload} />}
+      {day.error ? (
+        <ErrorNote msg={day.error} onRetry={day.reload} />
+      ) : !day.data ? (
+        <p className="muted">{t("common.loading")}</p>
+      ) : (
+        <EventList events={day.data.events} empty={empty} dated={dated} />
+      )}
+    </>
   );
 }
 
