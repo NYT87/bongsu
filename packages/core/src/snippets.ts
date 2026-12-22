@@ -5,11 +5,12 @@ import type { Db } from "./db";
 export type Snippet = { id: string; name: string; text: string; account: string | null };
 
 const NAME_MAX = 60;
-// Instagram's caption limit: the longest field a snippet goes into.
+// Instagram's caption limit. A YouTube description takes more, but a snippet is a short piece of it.
 const TEXT_MAX = 2200;
 
 // Checked in the write itself, so an account removed meanwhile never gets a snippet (the removal cleans up after).
-const ACCOUNT_EXISTS = "(?5 IS NULL OR EXISTS (SELECT 1 FROM accounts WHERE id = ?5 AND workspace_id = ?2))";
+const ACCOUNT_EXISTS =
+  "(CAST(?5 AS TEXT) IS NULL OR EXISTS (SELECT 1 FROM accounts WHERE id = ?5 AND workspace_id = ?2))";
 
 /** The reason a snippet can't be saved, or null. */
 export function snippetProblem(s: { id?: unknown; name?: unknown; text?: unknown; account?: unknown }): string | null {

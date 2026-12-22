@@ -62,6 +62,28 @@ describe("the Snippets card", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
   });
 
+  it("leaves an edit without saving, so the next one is new; the fields wait while it saves", async () => {
+    let answerPost = (_: Response) => {};
+    fakeApi({ "GET snippets": { body: answer } });
+    render(<SnippetsCard />);
+    await screen.findByText("Sign-off");
+    const user = userEvent.setup();
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    await user.click(screen.getAllByRole("button", { name: "Edit" })[0]);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    const name = screen.getByLabelText("Name") as HTMLInputElement;
+    expect(name.value).toBe("");
+    await user.type(name, "New");
+    await user.type(screen.getByLabelText("Text"), "Hi");
+    const post = vi.fn((_url: unknown, _init?: RequestInit) => new Promise<Response>((r) => (answerPost = r)));
+    vi.stubGlobal("fetch", post);
+    await user.click(screen.getByRole("button", { name: "Save snippet" }));
+    expect(JSON.parse(String(post.mock.calls[0][1]?.body))).toEqual({ name: "New", text: "Hi", account: null });
+    expect(name.disabled).toBe(true);
+    answerPost(new Response(JSON.stringify(answer)));
+    await waitFor(() => expect([name.disabled, name.value]).toEqual([false, ""]));
+  });
+
   it("shows the server's refusal inline", async () => {
     fakeApi({ "GET snippets": { body: answer }, "POST snippets": { status: 400, body: { error: "name: 1 to 60" } } });
     render(<SnippetsCard />);

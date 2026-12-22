@@ -255,8 +255,6 @@ export function SnippetsCard() {
   const [account, setAccount] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const form = useRef({ id, name, text, account });
-  form.current = { id, name, text, account };
   if (!data) return null;
   const clear = () => {
     setId(null);
@@ -266,12 +264,10 @@ export function SnippetsCard() {
   };
   const save = () => {
     setBusy(true);
-    const sent = { id, name, text, account };
     return api("snippets", { ...(id ? { id } : {}), name, text, account: account || null })
       .then(() => {
         setErr(null);
-        // edits made while it was saving are newer than what was saved: keep them
-        if (JSON.stringify(sent) === JSON.stringify(form.current)) clear();
+        clear();
         reload();
       })
       .catch((e: Error) => setErr(e.message))
@@ -293,6 +289,7 @@ export function SnippetsCard() {
                 <div className="row">
                   <button
                     className="ds-btn ds-btn--secondary ds-btn--lg"
+                    disabled={busy}
                     onClick={() => {
                       setId(s.id);
                       setName(s.name);
@@ -323,13 +320,14 @@ export function SnippetsCard() {
         )}
         <label>
           {t("snippets.name")}
-          <input className="ds-control" value={name} onChange={(e) => setName(e.target.value)} />
+          <input className="ds-control" value={name} disabled={busy} onChange={(e) => setName(e.target.value)} />
         </label>
         <label>
           {t("snippets.account")}
           <select
             className="ds-control ds-control--select"
             value={account}
+            disabled={busy}
             onChange={(e) => setAccount(e.target.value)}
           >
             <option value="">{t("snippets.allAccounts")}</option>
@@ -346,6 +344,7 @@ export function SnippetsCard() {
             className="ds-control ds-control--area"
             rows={3}
             value={text}
+            disabled={busy}
             onChange={(e) => setText(e.target.value)}
           />
         </label>
@@ -354,9 +353,16 @@ export function SnippetsCard() {
             <span>{err}</span>
           </p>
         )}
-        <button className="ds-btn ds-btn--primary ds-btn--lg" disabled={busy} onClick={save}>
-          {t("snippets.save")}
-        </button>
+        <div className="row">
+          {id && (
+            <button className="ds-btn ds-btn--secondary ds-btn--lg" disabled={busy} onClick={clear}>
+              {t("common.cancel")}
+            </button>
+          )}
+          <button className="ds-btn ds-btn--primary ds-btn--lg" disabled={busy} onClick={save}>
+            {t("snippets.save")}
+          </button>
+        </div>
       </div>
     </div>
   );
