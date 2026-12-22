@@ -104,8 +104,8 @@ are listed too, under **All** with no filter chosen: they need no approval here 
 
 ## Drafts
 
-Drafts are things that arrived and aren't scheduled: files dropped into Drive's inbox, proposals from an agent, and
-what you add yourself. Each shows its media and its texts, with **Refuse** (it asks once, and a refused draft can't be
+Drafts are things that arrived and aren't scheduled: files dropped into Drive's inbox, proposals from an agent, ones an
+account's follow-up rule proposes (shown as by the follow-up rule), and what you add yourself. Each shows its media and its texts, with **Refuse** (it asks once, and a refused draft can't be
 brought back) and, once it has media, **Schedule…**. A draft without media, such as a proposal from an agent that
 hasn't attached any yet, can only be refused.
 

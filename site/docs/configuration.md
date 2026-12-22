@@ -56,6 +56,22 @@ platform's default, and a field of the wrong type is ignored. `POST /admin-api/a
 changes only the fields sent (`null` puts one back to the default). The PWA, the CLI's `approve` and the agent API all
 show the same checks.
 
+### Follow-up drafts
+
+An admin can give an account one follow-up rule in the Accounts page, under **Follow-up**: when a post's collected
+stats (views, likes, shares or follows; YouTube reports no shares) reach a threshold within some hours of publishing
+(1 to 168), Bongsu proposes a draft. Stats are collected from Instagram and YouTube about every 6 hours, so a window
+under 6 hours rarely catches anything. It lives in `accounts.settings.followUp`, e.g.
+`{"metric": "views", "threshold": 10000, "withinHours": 48, "action": "repost", "to": "demo_running"}`. It reads only
+the samples Bongsu already took, so it costs no extra calls, and it counts only posts published after the rule was
+saved. A rule fires once per post, even if the draft is refused or the rule edited. The action is `repost` (a draft
+for another account of the workspace, with the post's caption and its approved files) or `comment` (YouTube only, for videos Bongsu published: a
+Shorts comment with the rule's `text` joins the queue). It only drafts: you schedule and approve it as always. After
+posting, an S3 or local store renames the files, so a repost from one comes without them and can't be
+scheduled: refuse it and upload the files as a new draft (Drive keeps its files). Only YouTube accounts can comment, so a rule on another
+platform can't (Instagram comments are not covered). A repost takes the post's format: a photo or carousel isn't
+proposed for a YouTube channel, and a YouTube video that has subtitle or thumbnail files isn't proposed for another platform.
+
 ## Branding
 
 One instance is one brand. The app's name and theme colour are read by the browser before anyone signs in (the install

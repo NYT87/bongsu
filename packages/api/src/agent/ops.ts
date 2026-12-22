@@ -683,7 +683,12 @@ export async function listDrafts(c: OpCtx, opts: { status?: string } = {}) {
     drafts: r.results.map(({ user_id, texts, ...d }) => ({
       ...d,
       texts: parseTexts(texts),
-      by: (user_id ? by.people.get(user_id) : by.keys.get(d.created_by)) ?? null,
+      by:
+        (user_id
+          ? by.people.get(user_id)
+          : d.created_by === "follow-up"
+            ? "follow-up rule"
+            : by.keys.get(d.created_by)) ?? null,
       payload: draftPayload(d.payload, tz),
       created_at: stamp(d.created_at, tz),
       updated_at: stamp(d.updated_at, tz),

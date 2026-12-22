@@ -10,6 +10,7 @@ import { CRON_INSTAGRAM, CRON_SHORTS, CRON_UPKEEP } from "./constants";
 import { type Cron, firings, matcher, matches, nextFiring, parseCron, shortestGap } from "./cron";
 import { DIGEST_UNIT_CALLS, dailyDigest } from "./digest";
 import type { Env } from "./env";
+import { proposeFollowUps } from "./follow-ups";
 import { INBOX_UNIT_CALLS, scanInbox } from "./inbox";
 import { acquire, release } from "./lock";
 import { checkStores, STORES_UNIT_CALLS } from "./media/manage";
@@ -175,7 +176,7 @@ export async function runSchedule(
 }
 
 /** The upkeep steps, in order: the inbox in each workspace's media folder, a few workspaces a run (drafts only:
- *  nothing is published), moving posted media and unused uploads aside, the daily digest, the 24 h results, the metrics, the followers,
+ *  nothing is published), moving posted media and unused uploads aside, the daily digest, the 24 h results, the metrics (then the follow-up drafts they call for), the followers,
  *  new comments, the connections and the media stores. */
 export const UPKEEP_STEPS: readonly (readonly [string, (env: Env, deps: StepDeps) => Promise<unknown>])[] = [
   ["inbox", scanInbox],
@@ -188,7 +189,14 @@ export const UPKEEP_STEPS: readonly (readonly [string, (env: Env, deps: StepDeps
   ],
   ["digest", dailyDigest], // once a day, at the workspace's digest hour
   ["results", postResults],
-  ["metrics", sampleMetrics],
+  // follow-up drafts ride in this step, not a step of their own: a step keeps reserved calls and this one costs none
+  [
+    "metrics",
+    async (env, deps) => ({
+      ...(await sampleMetrics(env, deps)),
+      followUps: (await proposeFollowUps(env, deps)).proposed.length,
+    }),
+  ],
   ["accounts", sampleAccounts], // each account's followers, once a day
   ["comments", pollComments],
   ["connections", refreshConnections], // Instagram tokens renewed weekly
