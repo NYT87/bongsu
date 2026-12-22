@@ -15,8 +15,7 @@ import { bongsuVideos } from "./youtube-videos";
 
 /** `plan`: the key holds the plan scope, which moving a Bongsu upload (its plan item) needs. */
 export type ReleaseActor =
-  | { kind: "owner"; userId: string | null }
-  | { kind: "key"; id: string; name: string; plan: boolean };
+  { kind: "owner"; userId: string | null } | { kind: "key"; id: string; name: string; plan: boolean };
 
 export interface ReleaseRequest {
   workspaceId: string;
