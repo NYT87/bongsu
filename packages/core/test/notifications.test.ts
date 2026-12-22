@@ -134,7 +134,7 @@ describe("notification builders", () => {
     expect(N.commented("Short 9", "comment:dQw4w9WgXcQ")).toMatchObject({
       title: "commented on Short Short 9",
       text: "Pin it in YouTube Studio.",
-      target: "comment:dQw4w9WgXcQ",
+      target: "studio:comment:dQw4w9WgXcQ",
     });
   });
 
@@ -202,6 +202,19 @@ describe("where a notification opens", () => {
       { label: "Open post", url: URL },
       { label: "Open app", url: "/#/" },
     ]);
+  });
+
+  it("a Shorts comment opens its page, where it's approved; a posted one YouTube Studio, where it's pinned", () => {
+    const own = { label: "Open in app", url: "/#/item/comment%3AdQw4w9WgXcQ" };
+    expect(actionsFor(N.jobRefused("comment:dQw4w9WgXcQ", "not approved").target)).toEqual({
+      url: own.url,
+      actions: [own],
+    });
+    const studio = { label: "Open in Studio", url: "https://studio.youtube.com/video/dQw4w9WgXcQ/comments" };
+    expect(actionsFor(N.commented("Short 9", "comment:dQw4w9WgXcQ").target)).toEqual({
+      url: studio.url,
+      actions: [studio],
+    });
   });
 
   it("an app link opens its workspace (w); a link to another site is left as it is", () => {

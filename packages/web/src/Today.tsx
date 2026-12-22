@@ -77,7 +77,7 @@ export function TodayPage() {
           <ul className="ds-list ds-list--cards compact">
             {notes.data.notifications.map((n, k) => (
               <li key={k} className="ds-list__item">
-                {n.target && /^(reel|post):/.test(n.target) ? (
+                {n.target && /^(reel|post|comment):/.test(n.target) ? (
                   <a className="ds-list__link" href={`#/item/${encodeURIComponent(n.target)}`}>
                     <Note n={n} />
                   </a>

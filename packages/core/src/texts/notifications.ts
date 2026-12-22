@@ -169,7 +169,7 @@ export const commented = (label: string, key: string): Note => ({
   group: "published",
   title: `commented on Short ${label}`,
   text: "Pin it in YouTube Studio.",
-  target: key,
+  target: `studio:${key}`, // opens Studio, not the comment's page in the app
 });
 
 // ---- the other runs
