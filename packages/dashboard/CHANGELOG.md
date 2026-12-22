@@ -1,5 +1,15 @@
 # @bongsu/dashboard
 
+## 0.13.0
+
+### Minor Changes
+
+- 1bc5aa8: Per account, a follow-up rule (metric, threshold, hours, repost or YouTube comment) proposes a draft when a post's collected stats cross it; the owner approves it as usual. Set it in the dashboard's Accounts page.
+
+### Patch Changes
+
+- 8c7d2cb: The dashboard's Content page opens on a new **All content** list: everything planned or posted, newest first. Its filters no longer sit right against the table.
+
 ## 0.12.0
 
 No changes in this release.

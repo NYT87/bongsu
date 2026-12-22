@@ -1,5 +1,21 @@
 # @bongsu/cloudflare
 
+## 0.13.0
+
+### Patch Changes
+
+- Updated dependencies [8c7d2cb]
+- Updated dependencies [1bc5aa8]
+- Updated dependencies [6849e43]
+- Updated dependencies [ff8e019]
+- Updated dependencies [6c520eb]
+- Updated dependencies [dd96f9e]
+- Updated dependencies [6849e43]
+- Updated dependencies [6849e43]
+- Updated dependencies [1e8d108]
+  - @bongsu/core@0.13.0
+  - @bongsu/api@0.13.0
+
 ## 0.12.0
 
 ### Patch Changes
