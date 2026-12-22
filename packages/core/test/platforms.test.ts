@@ -17,13 +17,16 @@ describe("platforms", () => {
 
   it("checks a post's options against the platform and format", () => {
     const ig = requirePlatform("instagram");
-    expect(validateOptions(ig, "video", { trial: true, coverMs: 2300, location: "111" })).toEqual({
-      trial: true,
+    expect(validateOptions(ig, "video", { trial: "both", coverMs: 2300, location: "111" })).toEqual({
+      trial: "both",
       coverMs: 2300,
       location: "111",
     });
     expect(validateOptions(ig, "video", { trial: null })).toEqual({}); // null removes
-    expect(() => validateOptions(ig, "image", { trial: true })).toThrow(OptionsError); // Trial Reels are videos
+    expect(validateOptions(ig, "video", { trial: "trial" })).toEqual({ trial: "trial" });
+    expect(() => validateOptions(ig, "video", { trial: "x" })).toThrow(OptionsError);
+    expect(() => validateOptions(ig, "video", { trial: true })).toThrow(OptionsError); // the API turns booleans into modes
+    expect(() => validateOptions(ig, "image", { trial: "both" })).toThrow(OptionsError); // Trial Reels are videos
     expect(() => validateOptions(ig, "video", { coverMs: -1 })).toThrow(/between/);
     expect(() => validateOptions(ig, "video", { privacy: "public" })).toThrow(/no option privacy/);
     expect(() => validateOptions(ig, "image", { location: "Seoul" })).toThrow(/isn't valid/);

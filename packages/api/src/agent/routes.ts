@@ -149,6 +149,8 @@ export function apiRoutes(fetcher: typeof fetch) {
         due: r.due,
         due_at: r.dueAt,
         hold: r.hold,
+        // the Reel's mode: Trial Reel only is a different post from a regular Reel, so the owner sees it
+        trial_mode: r.platform === "instagram" && (r.postFormat ?? "video") === "video" ? r.trialMode : null,
         caption: r.caption,
         comment: r.comment,
         comment2: r.comment2,

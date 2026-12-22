@@ -309,7 +309,7 @@ export const TOOLS: Tool[] = [
         options: {
           type: "object",
           description:
-            "the platform's options for this post (list_accounts shows them; Instagram: location, coverMs, trial)",
+            "the platform's options for this post (list_accounts shows them; Instagram: location, coverMs, trial: regular | trial | both, unset for the account's default)",
         },
         kind: {
           type: "string",

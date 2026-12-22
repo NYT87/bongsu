@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { approvedSettings, canonicalJson, settingsApproved, youtubeSha } from "../src/formats/approved";
+import { approvedSettings, canonicalJson, optionsSha, settingsApproved, youtubeSha } from "../src/formats/approved";
+import { trialModeOf } from "../src/platforms/instagram";
 
 describe("texts fingerprint", () => {
   it("canonicalJson drops undefined keys, like JSON.stringify", () => {
@@ -41,5 +42,29 @@ describe("texts fingerprint", () => {
       privacy: "unlisted",
     });
     expect(await settingsApproved({ title: "B" }, ["video:1"], sha)).toBeNull();
+  });
+});
+
+describe("the options fingerprint and the Trial Reels mode", () => {
+  it("only a Trial Reel only changes the hash, so older approvals keep theirs", async () => {
+    const base = await optionsSha({ location: "111" });
+    for (const trial of ["both", "regular", true, false, undefined])
+      expect(await optionsSha({ location: "111", trial })).toBe(base);
+    expect(await optionsSha({ location: "111", trial: "trial" })).not.toBe(base);
+    expect(base).toBe("1027b6c00eb5491faf67fb6601776017f38c4b52ef545ca6fdabbce5a00a0c26"); // as before the modes
+  });
+
+  it("reads booleans from before the modes as both and regular", () => {
+    expect([true, false, "trial", "both", "regular", "x", 1, null, undefined].map(trialModeOf)).toEqual([
+      "both",
+      "regular",
+      "trial",
+      "both",
+      "regular",
+      null,
+      null,
+      null,
+      null,
+    ]);
   });
 });

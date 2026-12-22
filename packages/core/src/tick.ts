@@ -66,6 +66,7 @@ import { type MediaStores, mediaStores } from "./media/index";
 import { isMedia, isVideo, type MediaStore } from "./media/store";
 import { audit, type Notifier, notifier } from "./notify";
 import { leadOf, MAX_LEAD_S, platform } from "./platforms/index";
+import { trialModeOf } from "./platforms/instagram";
 import type { Format } from "./platforms/types";
 import { MediaRolesError, mediaRoles, roleKeys, type YouTubeSettings, youtubeSettings } from "./platforms/youtube";
 import { providerFor } from "./providers/index";
@@ -127,7 +128,7 @@ export interface Payload {
     /** sha256 of the approved YouTube texts; absent/null: the item has none. */
     textsSha256?: string | null;
     media: MediaRef[];
-    /** Whether a Trial Reel copy was approved with the post; null/absent: approved before this was kept. */
+    /** Whether a Trial Reel copy follows (mode both) was approved with the post; null/absent: approved before this was kept. */
     trial?: boolean | null;
     /** sha256 of the approved location and cover frame; null/absent: approved before this was kept. */
     optionsSha256?: string | null;
@@ -717,6 +718,15 @@ async function recheck(c: Ctx, job: JobRow, p: Payload): Promise<Recheck | null>
       };
     }
     if (item.hold) return { state: "wait", reason: "on hold: it goes out once released" };
+    // a Trial Reel only is always an explicit choice (a default can't produce it), so no account lookup unless it is one
+    const only = trialModeOf(p.options?.trial) === "trial";
+    if ((trialModeOf(itemOptions(item).trial) === "trial") !== only)
+      return { state: "refused", reason: "the Trial Reels choice changed after approval: approve again" };
+    if (only && !(await trialFor(c.env.DB, item)).capable)
+      return {
+        state: "refused",
+        reason: "Trial Reels aren't possible on this account: choose regular and approve again",
+      };
   }
   if (item.account !== p.username)
     return { state: "refused", reason: `planned for ${item.account} now, approved for ${p.username}: approve again` };
@@ -890,7 +900,16 @@ async function verify(
   // the location and cover frame as they go out (the job's copy of the plan): an approval from before they were kept has none
   if (ap.optionsSha256 && (await optionsSha(plannedOptions(p))) !== ap.optionsSha256)
     return {
-      problem: "the location or cover frame changed after approval: approve again",
+      problem: "the location, cover frame or Trial Reels choice changed after approval: approve again",
+      caption,
+      comment,
+      alts: [],
+      texts: null,
+    };
+  // an approval from before the hash existed never covers a Trial Reel only
+  if (!ap.optionsSha256 && trialModeOf(p.options?.trial) === "trial")
+    return {
+      problem: "a Trial Reel only isn't covered by this approval: approve again",
       caption,
       comment,
       alts: [],
@@ -1049,13 +1068,14 @@ async function stepPending(c: Ctx, job: JobRow, p: Payload) {
 }
 
 /** The post's platform options: as planned, or (a job queued before options existed) from its own fields. The trial
- *  switch only matters on the trial copy's job (the regular Reel goes out without it). */
+ *  choice only matters on the copy's job, or a Reel that goes out as a Trial Reel only (else it goes out regular). */
 function postOptions(p: Payload, format: Format): Record<string, unknown> {
   const o = plannedOptions(p);
+  const only = trialModeOf(o.trial) === "trial";
   delete o.trial;
   if (format === "story") delete o.location;
   if (format !== "video") delete o.coverMs;
-  if (format === "video" && p.trial) o.trial = true;
+  if (format === "video" && (p.trial || only)) o.trial = true;
   if (p.locationDropped) delete o.location;
   return o;
 }

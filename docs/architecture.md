@@ -79,8 +79,10 @@ past the limit with `BudgetSpent` before sending it.
    Instagram downloads the file through `bongsu`, which streams it from the media store (or, for a store with presigned
    URLs, straight from the store).
 5. Later ticks poll the container, publish it, post the self-comment (and second comment), record the post, and notify.
-6. If the account has Trial Reels on, the Reel's switch is on and the approval covered the copy (it records the switch), a
-   trial copy job follows.
+6. A Reel's Trial Reels choice (`options.trial`: regular, trial, both; unset: the account's default) decides how it
+   goes out. Trial only: the Reel itself is published with `trial_params`, and the approval covers it through
+   `options_sha`. Both: if the account has Trial Reels and the approval covered the copy (it records it in
+   `approvals.trial`), a trial copy job follows.
 
 ## Database
 

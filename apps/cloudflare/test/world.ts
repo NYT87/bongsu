@@ -1333,7 +1333,7 @@ export async function approve(
     /** The account approved for (default: the item's). */
     account?: string;
     /** The location and cover frame approved (default: none kept, as an approval from before they were). */
-    options?: { location?: string; coverMs?: number };
+    options?: { location?: string; coverMs?: number; trial?: string };
   },
 ) {
   const [d, t] = o.due.split(" ");

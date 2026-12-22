@@ -857,12 +857,27 @@ function askedOptions(
   if ("location" in b) patch.location = b.location ? String(b.location) : null;
   if (!Object.keys(patch).length) return current;
   try {
+    const merged = { ...current, ...patch };
+    // true/false (older callers, older stored values) mean both/regular
+    if (typeof merged.trial === "boolean") merged.trial = merged.trial ? "both" : "regular";
     // checked as the format it will most likely be (a post without one: as an image)
-    return validateOptions(p, format ?? "image", { ...current, ...patch });
+    return validateOptions(p, format ?? "image", merged);
   } catch (e) {
     if (e instanceof OptionsError) throw new ApiError(400, e.message);
     throw e;
   }
+}
+
+/** A Trial Reels choice that needs the account to post them (only when the caller sent one: an older item's other
+ *  edits don't fail). */
+function checkTrialAsked(
+  b: Record<string, unknown>,
+  options: Record<string, unknown>,
+  acc: Parameters<typeof trialCapable>[0],
+) {
+  const asked = b.options && typeof b.options === "object" ? (b.options as Record<string, unknown>).trial : undefined;
+  if (asked !== undefined && (options.trial === "trial" || options.trial === "both") && !trialCapable(acc))
+    throw new ApiError(400, `Trial Reels aren't possible on ${acc.id}`);
 }
 
 export async function planAdd(c: OpCtx, b: Record<string, unknown>) {
@@ -888,6 +903,7 @@ export async function planAdd(c: OpCtx, b: Record<string, unknown>) {
   if (!name || (format === "video" && name.includes("/")))
     throw new ApiError(400, "name: a video's base (short5_x) or a post's folder (posts/carousel3_green)");
   const options = askedOptions(b, plat, format);
+  checkTrialAsked(b, options, acc);
   // checked before the insert, so a refused one leaves nothing behind
   const video = "texts" in b ? checkOrFail(plat, b.texts) : undefined;
   const tz = await zoneOf(c);
@@ -961,7 +977,11 @@ export async function planUpdate(c: OpCtx, b: Record<string, unknown>) {
   if ("hold" in b) next.hold = b.hold ? 1 : 0;
   const acc = await findAccount(c.env.DB, i.account, c.caller.workspaceId);
   const plat = acc && platform(acc.platform);
-  if (plat) next.options = JSON.stringify(askedOptions(b, plat, i.format ?? null, itemOptions(i)));
+  if (plat) {
+    const options = askedOptions(b, plat, i.format ?? null, itemOptions(i));
+    if (acc) checkTrialAsked(b, options, acc);
+    next.options = JSON.stringify(options);
+  }
   // no platform: no options and no texts (no limits to check them by; dropping them would still answer 200)
   else if (b.options !== undefined || "location" in b || TEXT_FIELDS.some((f) => f in b))
     throw new ApiError(400, `${i.account}: unknown platform`);

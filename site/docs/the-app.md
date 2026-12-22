@@ -136,6 +136,10 @@ the caption, the self-comment, the second comment, the alt texts and the media. 
 If the caption has warnings, a **Caption check** notice lists them; they don't block. Problems that do block are listed
 under **Fix before approving:**. Both come from the checks in [Captions and checks](captions-and-checks.md).
 
+On an Instagram account that can post Trial Reels, a Reel's page has **How this Reel goes out**: **Regular**,
+**Trial Reel only** or **Both** (the regular Reel, then the same video as a Trial Reel). The line under it says what the
+account's default is, and **Use the default** goes back to it. Changing the choice after approving needs a new approval.
+
 ![An item waiting for approval](assets/app/item-light.png)
 
 ### Approving

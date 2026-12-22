@@ -173,6 +173,7 @@ describe("an agent key in workspace B", () => {
         )
       ).status;
     expect(await app("/app-api/item/youtube", { key, privacy: "unlisted" })).toBe(404);
+    expect(await app("/app-api/item/trial", { key, mode: "regular" })).toBe(404);
     expect(await app("/app-api/item/texts", { key, caption: "Taken", texts: { title: "Taken over" } })).toBe(404);
     expect(await app("/app-api/drafts/d_yt_a/schedule", { date: "2026-11-02", time: "18:00" })).toBe(404);
     // the drafts page offers B's accounts only: A's channel isn't among them

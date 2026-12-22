@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App, PausedBanner, WorkspaceSheet } from "../src/App";
 import { type DraftsAnswer, type Me, type Shared, SharedCtx, zoneToday } from "../src/common";
 import { DraftsPage } from "../src/Drafts";
-import { ApprovedText, TrialCopy } from "../src/Item";
+import { ApprovedText, TrialCard, TrialCopy } from "../src/Item";
 import { LeaveCard, VersionInfo, YouCard } from "../src/Settings";
 import { StatsPage } from "../src/Stats";
 import { fakeApi } from "./fake-api";
@@ -190,7 +190,16 @@ describe("the workspace picker", () => {
 });
 
 describe("the Trial Reel copy", () => {
-  const trial = { on: true, byDefault: true, explicit: false, permalink: null, at: null, results: null };
+  const trial = {
+    on: true,
+    capable: true,
+    mode: "both" as const,
+    byDefault: "both" as const,
+    explicit: false,
+    permalink: null,
+    at: null,
+    results: null,
+  };
 
   it("a copy closed without going out says it wasn't posted and why, not that it's still posting (#99)", () => {
     const { container, rerender } = render(
@@ -202,6 +211,67 @@ describe("the Trial Reel copy", () => {
     expect(container.textContent).toBe("Trial Reel posting the trial copy…");
     rerender(<TrialCopy trial={{ ...trial, state: "failed", error: "Instagram busy" }} />);
     expect(container.querySelector(".ds-badge--danger")).toBeTruthy();
+  });
+});
+
+describe("the Trial Reels choice", () => {
+  const base = {
+    on: false,
+    capable: true,
+    mode: "regular" as const,
+    byDefault: "both" as const,
+    explicit: true,
+    state: "planned",
+  };
+  const card = (t: Partial<typeof base>) =>
+    render(
+      <TrialCard
+        keyId="reel:x/y"
+        account="demo_running"
+        trial={{ ...base, ...t, error: null, permalink: null, at: null, results: null }}
+        onSaved={() => {}}
+      />,
+    );
+
+  it("shows the mode, saves a pick, and goes back to the default with null", async () => {
+    const calls = fakeApi({ "POST item/trial": { status: 200, body: {} } });
+    card({});
+    expect(screen.getByRole("button", { name: "Regular" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Both" }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByText(/default is Both/)).toBeTruthy();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Trial Reel only" }));
+    await user.click(screen.getByRole("button", { name: "Use the default" }));
+    const bodies = calls.filter((c) => c.path === "item/trial").map((c) => c.body);
+    expect(bodies).toEqual([
+      { key: "reel:x/y", mode: "trial" },
+      { key: "reel:x/y", mode: null },
+    ]);
+  });
+});
+
+describe("an unavailable Trial Reels choice", () => {
+  it("says a Both choice on an account that can't post Trial Reels goes out regular", () => {
+    render(
+      <TrialCard
+        keyId="reel:x/y"
+        account="demo_running"
+        trial={{
+          on: false,
+          capable: false,
+          mode: "both",
+          byDefault: "regular",
+          explicit: true,
+          state: "planned",
+          error: null,
+          permalink: null,
+          at: null,
+          results: null,
+        }}
+        onSaved={() => {}}
+      />,
+    );
+    expect(screen.getByText(/this Reel goes out as a regular Reel/)).toBeTruthy();
   });
 });
 
