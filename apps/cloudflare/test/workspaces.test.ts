@@ -157,6 +157,7 @@ describe("an agent key in workspace B", () => {
     const queueB = (await call(KEY_B, "/v1/queue?days=30")).json as { items: unknown[] };
     expect(queueB.items).toEqual([]);
     expect((await call(KEY_B, "/v1/plan/update", { key, date: "2026-10-31" })).status).toBe(404);
+    expect((await call(KEY_B, "/v1/plan/update", { key, title: "Taken over" })).status).toBe(404);
     expect((await call(KEY_B, "/v1/plan/remove", { key })).status).toBe(404);
     expect((await call(KEY_A, `/v1/items/${encodeURIComponent(key)}`)).json).toMatchObject({
       key,

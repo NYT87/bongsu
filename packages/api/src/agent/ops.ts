@@ -393,6 +393,7 @@ export async function item(c: OpCtx, key: string) {
     due: stamp(due, tz),
     due_at: iso(due),
     hold: !!i.hold,
+    title: i.title ?? null,
     note: i.note,
     caption,
     comment: commentText(caption, await readText(c.env.DB, c.caller.workspaceId, paths.comment)),
@@ -986,6 +987,13 @@ async function setTexts(
   return given;
 }
 
+/** An item's display name as asked (the app's pencil, plan_update's title): one line, 80 characters; null = the
+ *  readable file name. Only shown, never published, so no approval covers it. */
+export function displayName(v: unknown): string | null {
+  if (v !== undefined && v !== null && typeof v !== "string") throw new ApiError(400, "title must be text or null");
+  return v?.trim().replace(/\s+/g, " ").slice(0, 80) || null;
+}
+
 export async function planUpdate(c: OpCtx, b: Record<string, unknown>) {
   const tz = await zoneOf(c);
   const key = String(b.key ?? "");
@@ -1006,6 +1014,7 @@ export async function planUpdate(c: OpCtx, b: Record<string, unknown>) {
   else if (b.options !== undefined || "location" in b || TEXT_FIELDS.some((f) => f in b))
     throw new ApiError(400, `${i.account}: unknown platform`);
   if ("note" in b) next.note = b.note ? String(b.note).slice(0, 1000) : null;
+  if ("title" in b) next.title = displayName(b.title);
   const video = plat && "texts" in b ? checkOrFail(plat, b.texts) : undefined;
   if (next.due_at !== null && next.due_at !== i.due_at && i.format !== "story") {
     const taken = await slotTaken(c.env.DB, i.account, next.due_at, tz, { workspaceId: c.caller.workspaceId, key });
@@ -1014,20 +1023,31 @@ export async function planUpdate(c: OpCtx, b: Record<string, unknown>) {
   if (TEXT_FIELDS.some((f) => f in b) && (await getPosted(c.env.DB, c.caller.workspaceId, key)))
     throw new ApiError(409, `${key} was published: its texts can't change`);
   await c.env.DB.prepare(
-    "UPDATE plan_items SET due_at = ?1, hold = ?2, options = ?3, note = ?4, updated_at = ?7, updated_by = ?5 WHERE item_key = ?6 AND workspace_id = ?8",
+    "UPDATE plan_items SET due_at = ?1, hold = ?2, options = ?3, note = ?4, title = ?9, updated_at = ?7, updated_by = ?5 WHERE item_key = ?6 AND workspace_id = ?8",
   )
-    .bind(next.due_at, next.hold, next.options ?? "{}", next.note, c.caller.id, key, nowS(c), c.caller.workspaceId)
+    .bind(
+      next.due_at,
+      next.hold,
+      next.options ?? "{}",
+      next.note,
+      c.caller.id,
+      key,
+      nowS(c),
+      c.caller.workspaceId,
+      next.title ?? null,
+    )
     .run();
   const texts = plat ? await setTexts(c, i, plat, b, video) : undefined;
   const a = (await latestApprovals(c.env.DB, c.caller.workspaceId, [key])).get(key);
   const stillApproved = !!a && a.dueAt !== null && a.dueAt === next.due_at;
   await audit(c, "plan_update", key, {
-    from: { due_at: iso(i.due_at), hold: i.hold },
-    to: { due_at: iso(next.due_at), hold: next.hold },
+    from: { due_at: iso(i.due_at), hold: i.hold, ...("title" in b ? { title: i.title ?? null } : {}) },
+    to: { due_at: iso(next.due_at), hold: next.hold, ...("title" in b ? { title: next.title } : {}) },
     texts,
   });
   return {
     key,
+    ...("title" in b ? { title: next.title } : {}),
     due: stamp(next.due_at, tz),
     due_at: iso(next.due_at),
     hold: !!next.hold,

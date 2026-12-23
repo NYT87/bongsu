@@ -360,7 +360,7 @@ export const TOOLS: Tool[] = [
     name: "plan_update",
     scope: "plan",
     description:
-      "Reschedule, hold/unhold, change the options (location…) or note, or set the texts (caption, comment, comment2, alt, and for a YouTube video texts: the copy the scheduler posts) of a planned item. Moving an approved item, or changing an approved text, makes it need a new approval. Moving it into an hour the account already uses is refused (one item per account per hour).",
+      "Reschedule, hold/unhold, rename (title: the name shown in the app, never published, so the approval stays), change the options (location…) or note, or set the texts (caption, comment, comment2, alt, and for a YouTube video texts: the copy the scheduler posts) of a planned item. Moving an approved item, or changing an approved text, makes it need a new approval. Moving it into an hour the account already uses is refused (one item per account per hour).",
     inputSchema: obj(
       {
         key: { type: "string" },
@@ -377,6 +377,11 @@ export const TOOLS: Tool[] = [
         },
         location: { type: ["string", "null"], description: "older form of options.location" },
         note: { type: ["string", "null"] },
+        title: {
+          type: ["string", "null"],
+          description:
+            "the item's display name in the app (at most 80 characters; null = the readable file name). Not a YouTube video's title: that one is published, set it in texts.title",
+        },
         caption: {
           type: ["string", "null"],
           description:
