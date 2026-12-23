@@ -102,7 +102,7 @@ MCP clients get the input schemas from `tools/list`.
 
 ## Uploading media
 
-A draft's `media` are file ids in the workspace's default media store. To send a file there, `start_upload` with
+The `media` of `plan_add` and `create_draft` are file ids in the workspace's default media store. To send a file there, `start_upload` with
 `{ "name": "tram.mp4", "size": 52428800, "mimeType": "video/mp4" }` (images, videos, and subtitle files
 `<lang>.srt` or `.vtt` whose type may be left out; up to 1 GB). It answers where to send the bytes:
 `{ uploadUrl, method, headers, chunked, id, store }`. The bytes go straight to the store, not through Bongsu, and a
@@ -113,9 +113,12 @@ tool call can't carry them, so an MCP client sends them itself with HTTP (or `bo
   `Content-Range: bytes <first>-<last>/<size>`. `308` asks for the next piece, from one past the end of its `Range`
   header; the last answer is the file as JSON, and its `id` is the one to use.
 
-The file lands in `<folder>/_uploads/` of the key's workspace; a key can't choose another folder, store or
-workspace. Then `create_draft` with `"media": ["<id>", …]`. A file no open draft or plan item uses is moved to
-`<folder>/_unused/` after 7 days: nothing is deleted, you empty that folder when you like. A store that can't take
+The file lands in `<folder>/_uploads/` of the key's workspace; a key can't choose another folder, store or workspace.
+Then `"media": ["<id>", …]` in `plan_add`, which plans the post with those files for the owner to approve, or in
+`create_draft`, which proposes it for the owner to schedule. `plan_add` takes one file for a video, an image or a Story,
+the platform's limit for a carousel, and a YouTube video (`format`: `video`) with its subtitle files and thumbnail;
+without `media` it looks for the files at `folder`/`name` in the store. A file no open draft or plan item uses is moved
+to `<folder>/_unused/` after 7 days: nothing is deleted, you empty that folder when you like. A store that can't take
 uploads (the Node instance's `local` one) answers 503.
 
 ## YouTube videos
