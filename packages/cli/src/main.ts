@@ -7,6 +7,7 @@ import { ingest } from "./commands/ingest";
 import { login, logout } from "./commands/login";
 import { mcp } from "./commands/mcp";
 import { queue } from "./commands/queue";
+import { rename } from "./commands/rename";
 import { schema } from "./commands/schema";
 import { stats } from "./commands/stats";
 import { status } from "./commands/status";
@@ -20,6 +21,7 @@ const commands: Command[] = [
   status,
   queue,
   texts,
+  rename,
   approve,
   stats,
   ingest,

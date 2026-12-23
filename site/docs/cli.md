@@ -53,7 +53,7 @@ BONGSU_URL=https://bongsu.example.com BONGSU_TOKEN=bongsu_cli_… bongsu export 
 ## Commands
 
 Global options go before or after the command: `--workspace <name>`, `--json` (print the API's answer as JSON; for
-`queue`, `status`, `texts`, `approve`, `stats`, `ingest` and `upload`), `--help`, `--version`. Exit codes: 0 done; 2 an unknown command or
+`queue`, `status`, `texts`, `rename`, `approve`, `stats`, `ingest` and `upload`), `--help`, `--version`. Exit codes: 0 done; 2 an unknown command or
 option; 1 a command the CLI refuses or that fails (the reason is on stderr).
 
 | Command | What it does |
@@ -64,6 +64,7 @@ option; 1 a command the CLI refuses or that fails (the reason is on stderr).
 | `queue [--days n] [--account id]` | What is due next and whether it is approved |
 | `texts get <key>` | Prints caption, comment, comment2 and alt; for a YouTube video, the caption (its description) and comments, then its title, language and translations |
 | `texts set <key> [--caption f] [--comment f] [--comment2 f] [--alt f] [--title t] [--language lang] [--translation lang --title t --description f]` | Sets texts from files (`-` is stdin) |
+| `rename <key> <name>` \| `rename <key> --clear` | Sets or clears the name the app shows for an item |
 | `approve <key> [--yes]` | Shows what you are approving, then approves |
 | `stats <key> \| --account id [--daily] [--from d] [--to d]` | A post's metrics series, or an account's followers and views per day |
 | `ingest <file.json \| ->` | Uploads metrics samples collected elsewhere (needs the `metrics` scope) |
@@ -103,6 +104,16 @@ bongsu texts set video:demo/first_video --translation es --title "Lisboa en tran
 
 At least one field is needed, and `-` (stdin) may be used once per command. Approvals hash the texts, so an existing
 approval stops matching after a change: approve again.
+
+### rename
+
+```sh
+bongsu rename reel:demo/first_reel "Tram 28 at sunset"
+bongsu rename reel:demo/first_reel --clear      # back to the readable file name
+```
+
+The name is what the calendar, the queue and the item's page show (at most 80 characters). It is never published, so
+an approved item stays approved. A YouTube video's published title is another thing: `bongsu texts set --title`.
 
 ### approve
 
@@ -183,8 +194,8 @@ is explained in [Deploy on Cloudflare](deploy-cloudflare.md), section 6.
 | Token | Can |
 |---|---|
 | CLI token, admin or creator (or an instance admin) | Read, edit plans and texts, approve, plus draft, pause and resume in the API |
-| CLI token, editor | Read, draft, plan, move release dates and upload stats: can `texts set`, cannot approve, pause or resume |
+| CLI token, editor | Read, draft, plan, move release dates and upload stats: can `texts set` and `rename`, cannot approve, pause or resume |
 | Agent key | Only its scopes; never `approve` |
 
-`status`, `queue`, `texts get` and `export` need the `read` scope; `texts set` needs `plan`. A CLI token acts as its
+`status`, `queue`, `texts get` and `export` need the `read` scope; `texts set` and `rename` need `plan`. A CLI token acts as its
 person, with their role's rights, read on every request.
