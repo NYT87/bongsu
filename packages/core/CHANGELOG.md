@@ -1,5 +1,11 @@
 # @bongsu/core
 
+## 0.15.0
+
+### Minor Changes
+
+- 9195441: Agents can read Shorts comments back with `list_shorts_comments`: each one's text and whether it is waiting for approval, approved or posted.
+
 ## 0.14.0
 
 No changes in this release.

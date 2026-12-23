@@ -1,5 +1,11 @@
 # bongsu
 
+## 0.5.0
+
+### Minor Changes
+
+- b32face: `bongsu rename <key> <name>` sets the name the app shows for an item, and `--clear` removes it.
+
 ## 0.4.0
 
 ### Minor Changes

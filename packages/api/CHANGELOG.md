@@ -1,5 +1,18 @@
 # @bongsu/api
 
+## 0.15.0
+
+### Minor Changes
+
+- 9195441: Agents can read Shorts comments back with `list_shorts_comments`: each one's text and whether it is waiting for approval, approved or posted.
+- dd51dc0: Agents can plan a post with files they uploaded: `plan_add` takes `media`, the ids from `start_upload`. The owner still approves it with a passkey.
+
+### Patch Changes
+
+- 07dd5c6: An item scheduled from an agent's draft keeps the draft's title as its name, instead of showing the draft's id.
+- Updated dependencies [9195441]
+  - @bongsu/core@0.15.0
+
 ## 0.14.0
 
 ### Minor Changes
