@@ -299,7 +299,7 @@ export const TOOLS: Tool[] = [
     name: "start_upload",
     scope: "draft",
     description:
-      "Where to send a file for a draft: an image, a video or a subtitle file (<lang>.srt or .vtt), up to 1 GB. It goes into this workspace's media store, in its _uploads folder. Send the bytes yourself with an HTTP PUT to uploadUrl, with the headers given: a tool call can't carry them. When chunked (Google Drive), send pieces of a multiple of 256 KiB with Content-Range: bytes <first>-<last>/<size>; 308 asks for the next, and the last answer is the file as JSON, with its id. Otherwise (S3) one PUT, and id is given here. Put the ids in create_draft's media. A file no draft uses is moved to _unused after 7 days.",
+      "Where to send a file for a draft: an image, a video or a subtitle file (<lang>.srt or .vtt), up to 1 GB. It goes into this workspace's media store, in its _uploads folder. Send the bytes yourself with an HTTP PUT to uploadUrl, with the headers given: a tool call can't carry them. When chunked (Google Drive), send pieces of a multiple of 256 KiB with Content-Range: bytes <first>-<last>/<size>; 308 asks for the next, and the last answer is the file as JSON, with its id. Otherwise (S3) one PUT, and id is given here. Put the ids in plan_add's media (a planned item, for a person to approve) or create_draft's (a proposal, for a person to schedule). A file no draft uses is moved to _unused after 7 days.",
     inputSchema: obj(
       {
         name: { type: "string", description: "the file's name, with its extension" },
@@ -354,6 +354,12 @@ export const TOOLS: Tool[] = [
         time: {
           type: ["string", "null"],
           description: "HH:MM in your time zone, null = default (Reels 18:00, posts 19:00)",
+        },
+        media: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            "the post's own files: ids from start_upload, in slide order (one for a video; a YouTube video also takes its subtitle files and thumbnail). Without it, the files are looked for at folder/name in the media store",
         },
         location: { type: "string", description: "older form of options.location" },
         hold: { type: "boolean" },

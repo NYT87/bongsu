@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { createApp } from "@bongsu/api/app";
 import { appRoutes } from "@bongsu/api/pwa/routes";
 import type { Verifiers } from "@bongsu/api/pwa/webauthn";
 import { setAccountSettings, upsertConnection } from "@bongsu/core/accounts";
@@ -577,6 +578,78 @@ describe("a draft becomes a scheduled item (texts in D1)", () => {
     expect(await env.DB.prepare("SELECT source FROM posted WHERE item_key = ?1").bind(key).first("source")).toBe(
       "scheduler",
     );
+  });
+});
+
+describe("an agent plans a post with files it uploaded (plan_add media)", () => {
+  const KEY = "bongsu_mediamediamediamediamediamedia";
+  const add = async (body: object) => {
+    await env.DB.prepare(
+      "INSERT INTO api_keys (id, name, key_hash, scopes) VALUES ('k_media', 'test', ?1, '[\"plan\"]') ON CONFLICT (id) DO NOTHING",
+    )
+      .bind(await sha256Hex(KEY))
+      .run();
+    const r = await createApp(w.fetch).request(
+      "/v1/plan",
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ account: "demo_travel", folder: "vlogs/CONTENT/20260823_LISBON", ...body }),
+      },
+      e,
+    );
+    return { status: r.status, json: (await r.json()) as { key: string; error: string } };
+  };
+  const reel = { format: "video", date: "2026-10-20", time: "18:00", caption: "Tram 28\n\nBeen there?" };
+  const upload = (name: string, mimeType = "video/mp4") =>
+    w.drivePut(`UPLOADS/_uploads/${name}`, { md5: MD5, mimeType });
+  const publish = async () => {
+    for (const m of [2, 7, 12, 17]) await tick(e, { fetch: w.fetch, now: new Date(Date.UTC(2026, 9, 20, 9, m)) });
+  };
+
+  it("goes out from those files, and only once the owner approves it with the passkey", async () => {
+    await signUp();
+    const vid = upload("tram.mp4");
+    const { status, json } = await add({ ...reel, name: "short7_tram", media: [vid] });
+    expect([status, json.key]).toEqual([200, "reel:20260823_LISBON/short7_tram"]);
+    igHappyPath(w);
+    await publish();
+    expect(w.calls.find((c) => c.slug === "INSTAGRAM_POST_IG_USER_MEDIA")).toBeUndefined();
+    await env.DB.prepare("DELETE FROM jobs").run(); // the refusal above; the owner approves in time below
+
+    const item = (await (await call(`/app-api/item?key=${encodeURIComponent(json.key)}`)).json()) as {
+      media: { id: string }[];
+      problems: string[];
+      approved: unknown;
+    };
+    expect(item).toMatchObject({ problems: [], approved: null });
+    expect(item.media.map((m) => m.id)).toEqual([vid]);
+    const o = (await (await post("/app-api/approve/options", { key: json.key })).json()) as { challengeId: string };
+    await post("/app-api/approve/verify", { challengeId: o.challengeId, response: { id: "cred1" } });
+    await publish();
+    const created = w.calls.find((c) => c.slug === "INSTAGRAM_POST_IG_USER_MEDIA")!;
+    expect(String(created.args.video_url)).toContain(`/m/drive/${vid}.mp4`);
+    expect(await env.DB.prepare("SELECT source FROM posted WHERE item_key = ?1").bind(json.key).first("source")).toBe(
+      "scheduler",
+    );
+  });
+
+  it("refuses files that aren't the workspace's, too many, or none, and plans nothing", async () => {
+    const vid = upload("a.mp4");
+    const foreign = w.drivePut("elsewhere/b.mp4", { md5: MD5, mimeType: "video/mp4" });
+    const bad = async (body: object) => {
+      const r = await add({ ...reel, name: "short8_x", ...body });
+      expect(r.status).toBe(400);
+      return r.json.error;
+    };
+    expect(await bad({ media: [foreign] })).toBe("not in this workspace's media");
+    expect(await bad({ media: [vid, vid] })).toMatch(/takes 1 file at most/);
+    expect(await bad({ media: Array(11).fill(vid), format: "carousel" })).toMatch(/takes 10 files at most/);
+    expect(await bad({ media: [] })).toMatch(/a list of file ids/);
+    expect(await bad({ media: vid })).toMatch(/a list of file ids/);
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM plan_items").first("n")).toBe(0);
+    expect((await add({ ...reel, name: "short8_x", media: [vid] })).status).toBe(200);
+    expect((await add({ ...reel, name: "short9_y", media: [vid] })).status).toBe(409); // the hour is taken
   });
 });
 

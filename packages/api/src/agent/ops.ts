@@ -703,6 +703,34 @@ export async function listDrafts(c: OpCtx, opts: { status?: string } = {}) {
   };
 }
 
+/** File ids an agent gave, as references in the workspace's default media store; each must be the workspace's. */
+async function ownMedia(c: OpCtx, ids: unknown[]) {
+  const stores = await mediaStores(c.env, c.fetch, c.caller.workspaceId);
+  const store = stores.default;
+  if (!store) throw new ApiError(400, "no media store is set up: add one in the dashboard (Media)");
+  const refs = ids.map((m) => ({ store: store.id, id: String(m).slice(0, 200) }));
+  try {
+    await assertOwns(stores, (await workspaceSettings(c.env.DB, c.caller.workspaceId)).mediaFolder, refs);
+  } catch (e) {
+    if (e instanceof MediaError) throw new ApiError(e.status, e.message);
+    throw e;
+  }
+  return refs;
+}
+
+/** plan_add's `media`: how many files the format takes, as scheduling a draft checks it. */
+function checkMediaCount(media: unknown, p: Platform, format: Format | null): unknown[] {
+  if (!Array.isArray(media) || !media.length) throw new ApiError(400, "media: a list of file ids (see start_upload)");
+  const tube = p.id === "youtube";
+  if (tube && format !== "video") throw new ApiError(400, `${p.name} takes a video: give format "video"`);
+  if (format === "text") throw new ApiError(400, "a text post has no media");
+  // a YouTube video brings its subtitle files and thumbnail along
+  const max = tube ? 50 : format === "video" || format === "image" || format === "story" ? 1 : p.limits.mediaMax;
+  if (media.length > max)
+    throw new ApiError(400, `media: ${p.name} takes ${max} ${max === 1 ? "file" : "files"} at most for this post`);
+  return media;
+}
+
 export async function createDraft(c: OpCtx, body: Record<string, unknown>) {
   const kind = String(body.kind ?? "");
   if (!(KINDS as readonly string[]).includes(kind)) throw new ApiError(400, `kind must be one of ${KINDS.join(", ")}`);
@@ -736,17 +764,7 @@ export async function createDraft(c: OpCtx, body: Record<string, unknown>) {
   }
   // file ids in the workspace's default media store, in slide order; each must be in the workspace's media
   if (Array.isArray(body.media)) {
-    const stores = await mediaStores(c.env, c.fetch, c.caller.workspaceId);
-    const store = stores.default;
-    if (!store) throw new ApiError(400, "no media store is set up: add one in the dashboard (Media)");
-    const refs = body.media.slice(0, 10).map((m) => ({ store: store.id, id: String(m).slice(0, 200) }));
-    try {
-      await assertOwns(stores, (await workspaceSettings(c.env.DB, c.caller.workspaceId)).mediaFolder, refs);
-    } catch (e) {
-      if (e instanceof MediaError) throw new ApiError(e.status, e.message);
-      throw e;
-    }
-    payload.media = refs;
+    payload.media = await ownMedia(c, body.media.slice(0, 10));
   }
   if (body.options !== undefined) {
     if (!plat) throw new ApiError(400, `${account}: unknown platform`);
@@ -941,11 +959,12 @@ export async function planAdd(c: OpCtx, b: Record<string, unknown>) {
     const taken = await slotTaken(c.env.DB, account, due, tz, { workspaceId: c.caller.workspaceId, key });
     if (taken) throw await slotClash(c, account, due, key, taken);
   }
+  const media = b.media == null ? null : await ownMedia(c, checkMediaCount(b.media, plat, format));
   const r = await c.env.DB.prepare(
     `INSERT INTO plan_items (item_key, format, account, folder, name, due_at, options, hold, note, sort, updated_by,
-       content, workspace_id, created_at, updated_at)
+       content, workspace_id, created_at, updated_at, media)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, (SELECT COALESCE(MAX(sort), 0) + 1 FROM plan_items), ?10, ?11, ?12, ?13,
-       ?13)
+       ?13, ?14)
      ON CONFLICT (workspace_id, item_key) DO NOTHING RETURNING item_key`,
   )
     .bind(
@@ -959,9 +978,10 @@ export async function planAdd(c: OpCtx, b: Record<string, unknown>) {
       b.hold ? 1 : 0,
       b.note ? String(b.note).slice(0, 1000) : null,
       c.caller.id,
-      "repo",
+      media ? "db" : "repo", // its own files, as an item from a draft, or the ones at its path
       c.caller.workspaceId,
       nowS(c),
+      media && JSON.stringify(media),
     )
     .first();
   if (!r) throw new ApiError(409, `${key} is already planned (use plan_update)`);
