@@ -186,9 +186,10 @@ text no longer matches the item's approval, so the owner approves again before i
 is approved the same way, from the Short's page in the app. An approval is good for the account the item was planned
 for: removing an item and planning it again for another account needs a new one.
 
-Name: `plan_update` takes `title`, the item's display name in the calendar, the queue and the item page (at most 80
-characters; `null` goes back to the readable file name). It is never published, so an approved item stays approved. A
-YouTube video's own title is published: it goes in `texts.title`, and changing it needs a new approval.
+Name: `create_draft` takes a `title`, which the item scheduled from the draft keeps, and `plan_update` changes it: the
+item's display name in the calendar, the queue and the item page (at most 80 characters; `null` goes back to the
+readable file name). It is never published, so an approved item stays approved. A YouTube video's own title is
+published: it goes in `texts.title`, and changing it needs a new approval.
 
 ### CLI-only routes
 

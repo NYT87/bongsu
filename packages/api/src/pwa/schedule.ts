@@ -26,6 +26,7 @@ import { assertOwns, MediaError } from "@bongsu/core/media/owns";
 import { platform } from "@bongsu/core/platforms/index";
 import { type Format, OptionsError, type Platform, validateOptions } from "@bongsu/core/platforms/types";
 import { workspaceSettings } from "@bongsu/core/workspaces";
+import { displayName } from "../agent/ops";
 import { videoAlone } from "./approve";
 
 export class ScheduleError extends Error {
@@ -131,6 +132,9 @@ export async function scheduleDraft(
   if (story && media.length !== 1) throw new ScheduleError(400, "a Story is one image or one video");
   const project = String(p.folder ?? "drafts");
   const baseName = String(b.name ?? p.name ?? id);
+  // An agent's draft has a title and no name: without it the item would show the draft's id. A name says it already
+  // (an upload's title is only its project/name).
+  const title = baseName === id ? displayName(p.title) : null;
   // a draft's media decide the format later unless it's a Story or a video draft (a Reel)
   const format: Format | null = story ? "story" : d.kind === "reel" ? "video" : null;
   let due: number | null | undefined;
@@ -209,8 +213,8 @@ export async function scheduleDraft(
       key,
       account,
       insert: env.DB.prepare(
-        `INSERT INTO plan_items (item_key, format, account, folder, name, due_at, options, hold, note, sort, updated_by, content, caption, comment, alt, media, draft_id, comment2, workspace_id, created_at, updated_at, texts, texts_at, texts_by, repeat_of)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8, (SELECT COALESCE(MAX(sort), 0) + 1 FROM plan_items WHERE workspace_id = ?17), 'owner@app', 'db', ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?16, ?17, ?18, ?19, ?20)`,
+        `INSERT INTO plan_items (item_key, format, account, folder, name, due_at, options, hold, note, sort, updated_by, content, caption, comment, alt, media, draft_id, comment2, workspace_id, created_at, updated_at, texts, texts_at, texts_by, repeat_of, title)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8, (SELECT COALESCE(MAX(sort), 0) + 1 FROM plan_items WHERE workspace_id = ?17), 'owner@app', 'db', ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?16, ?17, ?18, ?19, ?20, ?21)`,
       ).bind(
         key,
         format,
@@ -232,6 +236,7 @@ export async function scheduleDraft(
         texts === null ? null : nowS,
         texts === null ? null : "owner@app",
         typeof p.repeat_of === "string" ? p.repeat_of.slice(0, 300) : null,
+        title,
       ),
     });
   }

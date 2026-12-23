@@ -638,6 +638,37 @@ describe("a draft cross-posted to several accounts (#30)", () => {
     }
   });
 
+  it("shows the title an agent gave the draft on every item, unless it has a name of its own", async () => {
+    const at = { accounts: ["demo_travel", "demo_bsky"], date: "2026-10-20", time: "19:00", caption: "x" };
+    const titles = async () =>
+      (
+        await env.DB.prepare("SELECT title FROM plan_items WHERE draft_id = 'd_x'").all<{ title: string | null }>()
+      ).results.map((r) => r.title);
+    const payload = async (extra: object) => {
+      const p = JSON.parse((await env.DB.prepare("SELECT payload FROM drafts WHERE id = 'd_x'").first("payload"))!);
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM plan_items WHERE draft_id = 'd_x'"),
+        env.DB.prepare("UPDATE drafts SET payload = ?1, status = 'draft' WHERE id = 'd_x'").bind(
+          JSON.stringify({ ...p, name: undefined, title: undefined, ...extra }),
+        ),
+      ]);
+    };
+    await setup();
+    await payload({ title: "  Glass   reindeer " });
+    // the form sends the draft's id as the name when nobody typed one
+    expect((await post("/app-api/drafts/d_x/schedule", { ...at, name: "d_x" })).status).toBe(200);
+    expect(await titles()).toEqual(["Glass reindeer", "Glass reindeer"]);
+    await payload({});
+    expect((await post("/app-api/drafts/d_x/schedule", at)).status).toBe(200);
+    expect(await titles()).toEqual([null, null]);
+    await payload({ title: "20261020_DEMO/photo", name: "photo" }); // an upload's own title
+    expect((await post("/app-api/drafts/d_x/schedule", at)).status).toBe(200);
+    expect(await titles()).toEqual([null, null]);
+    await payload({ title: "Glass reindeer" });
+    expect((await post("/app-api/drafts/d_x/schedule", { ...at, name: "typed_name" })).status).toBe(200);
+    expect(await titles()).toEqual([null, null]);
+  });
+
   it("plans none of them when one account can't take it, and says which", async () => {
     await setup(5);
     const r = await post("/app-api/drafts/d_x/schedule", {
