@@ -81,6 +81,49 @@ describe("texts in the database only", () => {
     });
   });
 
+  it("an agent renames an approved item and it stays approved and is published", async () => {
+    const { key } = await seedReel(w);
+    const rename = async (b: object) => (await req("/v1/plan/update", { key, ...b })).json();
+    const shown = async () => {
+      const item = (await (await req(`/v1/items/${encodeURIComponent(key)}`)).json()) as { title: string | null };
+      const q = (await (await req("/v1/queue?days=60&from=2026-10-01")).json()) as {
+        items: { key: string; title: string | null }[];
+      };
+      return [item.title, q.items.find((i) => i.key === key)?.title];
+    };
+    expect(await rename({ title: "  Turbines   at sunset " })).toMatchObject({
+      title: "Turbines at sunset",
+      approved: true,
+    });
+    expect(await shown()).toEqual(["Turbines at sunset", "Turbines at sunset"]);
+    expect(await rename({ title: null })).toMatchObject({ title: null, approved: true });
+    expect(await shown()).toEqual([null, null]);
+    expect((await req("/v1/plan/update", { key, title: { en: "x" } })).status).toBe(400);
+    await rename({ title: "x".repeat(90) });
+    expect(await shown()).toEqual(["x".repeat(80), "x".repeat(80)]);
+    await rename({ hold: false }); // a call without title leaves the name
+    expect((await shown())[0]).toBe("x".repeat(80));
+
+    igHappyPath(w);
+    const e = await testEnv(env);
+    for (let n = 0; n < 3; n++) await tick(e, { fetch: w.fetch, now: new Date(AT.getTime() + n * 5 * 60_000) });
+    expect(await env.DB.prepare("SELECT source FROM posted WHERE item_key = ?1").bind(key).first()).toEqual({
+      source: "scheduler",
+    });
+    expect(await rename({ title: "After posting" })).toMatchObject({ title: "After posting" });
+  });
+
+  it("a caption changed in the same call as the name still needs a new approval", async () => {
+    const { key } = await seedReel(w);
+    const r = (await (await req("/v1/plan/update", { key, title: "New name", caption: "Another caption" })).json()) as {
+      note: string;
+    };
+    expect(r.note).toMatch(/approve again/);
+    await tick(await testEnv(env), { fetch: w.fetch, now: AT });
+    expect(await env.DB.prepare("SELECT state FROM jobs").first()).toEqual({ state: "refused" });
+    expect(await env.DB.prepare("SELECT item_key FROM posted WHERE item_key = ?1").bind(key).first()).toBeNull();
+  });
+
   it("an agent sets the texts with plan_add and plan_update; they're what gets posted", async () => {
     const add = {
       kind: "post",

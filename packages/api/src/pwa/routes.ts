@@ -1282,8 +1282,7 @@ export function appRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVeri
     wrap(async (c) => {
       const b = await body(c);
       const key = String(b.key ?? "");
-      const title =
-        typeof b.title === "string" && b.title.trim() ? b.title.trim().replace(/\s+/g, " ").slice(0, 80) : null;
+      const title = ops.displayName(b.title);
       const r = await c.env.DB.prepare(
         "UPDATE plan_items SET title = ?1, updated_at = ?3, updated_by = ?5 WHERE item_key = ?2 AND workspace_id = ?4 RETURNING item_key",
       )
