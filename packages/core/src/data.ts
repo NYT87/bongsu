@@ -669,6 +669,39 @@ export async function waitingShorts(db: Db, workspaceId: string): Promise<ShortR
   return rows.filter((_, i) => why[i] !== null);
 }
 
+export type ShortState = "waiting" | "approved" | "posted";
+/** The most comments one answer lists. */
+const SHORTS_MAX = 200;
+
+/** The workspace's Shorts comments, the latest listed first, each with where it stands by the scheduler's own rule
+ *  (`shortsVerdict`); `why` says what a waiting one lacks. */
+export async function shortsComments(
+  db: Db,
+  workspaceId: string,
+  o: { video?: string; state?: ShortState } = {},
+): Promise<(ShortRow & { state: ShortState; why: string | null; posted_at: number | null })[]> {
+  const posted = o.state === undefined ? "" : `AND d.video_id IS ${o.state === "posted" ? "NOT " : ""}NULL`;
+  const { results } = await db
+    .prepare(
+      `SELECT s.video_id, s.channel, s.file, s.label, s.text, d.at AS posted_at FROM shorts_comments s
+         LEFT JOIN shorts_commented d ON d.workspace_id = s.workspace_id AND d.video_id = s.video_id
+       WHERE s.workspace_id = ?1 ${o.video === undefined ? "" : "AND s.video_id = ?2"} ${posted}
+       ORDER BY s.sort DESC LIMIT ${SHORTS_MAX}`,
+    )
+    .bind(workspaceId, ...(o.video === undefined ? [] : [o.video]))
+    .all<ShortRow & { posted_at: number | null }>();
+  const key = (r: ShortRow) => `comment:${r.video_id}`;
+  const approvals = await latestApprovals(db, workspaceId, results.filter((r) => r.posted_at === null).map(key));
+  const rows = await Promise.all(
+    results.map(async (r) => {
+      const why = r.posted_at === null ? await shortsVerdict(r, r.channel, approvals.get(key(r))) : null;
+      const state: ShortState = r.posted_at !== null ? "posted" : why ? "waiting" : "approved";
+      return { ...r, state, why };
+    }),
+  );
+  return rows.filter((r) => o.state === undefined || r.state === o.state);
+}
+
 export async function recordCommented(
   db: Db,
   c: {

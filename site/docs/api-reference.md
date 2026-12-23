@@ -83,6 +83,7 @@ checkout instead.
 | `list_jobs` | read | `GET /v1/jobs?days=` |
 | `list_notifications` | read | `GET /v1/notifications?limit=` |
 | `list_drafts` | read | `GET /v1/drafts?status=` |
+| `list_shorts_comments` | read | `GET /v1/shorts?video_id=&state=` |
 | `list_snippets` | read | `GET /v1/snippets?account=` |
 | `create_draft` | draft | `POST /v1/drafts` |
 | `start_upload` | draft | `POST /v1/uploads` |
@@ -190,6 +191,10 @@ Name: `create_draft` takes a `title`, which the item scheduled from the draft ke
 item's display name in the calendar, the queue and the item page (at most 80 characters; `null` goes back to the
 readable file name). It is never published, so an approved item stays approved. A YouTube video's own title is
 published: it goes in `texts.title`, and changing it needs a new approval.
+
+`list_shorts_comments` reads the comments added with `shorts_add` back: `{ video_id, channel, label, text, state }`,
+where `state` is `waiting` (`why` says what it lacks: the owner's approval, a new one after its text changed, or a
+text), `approved` (it goes out once the Short is public) or `posted` (with `posted_at`).
 
 ### CLI-only routes
 

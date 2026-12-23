@@ -124,6 +124,50 @@ describe("texts in the database only", () => {
     expect(await env.DB.prepare("SELECT item_key FROM posted WHERE item_key = ?1").bind(key).first()).toBeNull();
   });
 
+  it("an agent reads the Shorts comments back, with where each one stands", async () => {
+    const list = async (q = "") => {
+      const r = (await (await req(`/v1/shorts${q}`)).json()) as { comments: { video_id: string; state: string }[] };
+      return r.comments;
+    };
+    const states = async (q = "") => (await list(q)).map((c) => [c.video_id, c.state]);
+    for (const n of [1, 2, 3])
+      await req("/v1/shorts", { video_id: `vidPUBLIC0${n}`, channel: "main", text: `Text ${n}`, label: `short${n}` });
+    await env.DB.prepare(
+      "INSERT INTO shorts_comments (video_id, channel, file, text, workspace_id) VALUES ('vidOTHERWS1', 'main', '', 'Theirs', 'w_other')",
+    ).run();
+    await approveShort("vidPUBLIC02", "Text 2");
+    await req("/v1/shorts/commented", { video_id: "vidPUBLIC03", thread_id: "t3" });
+
+    expect(await states()).toEqual([
+      ["vidPUBLIC03", "posted"],
+      ["vidPUBLIC02", "approved"],
+      ["vidPUBLIC01", "waiting"],
+    ]);
+    expect(await list("?video_id=vidPUBLIC01")).toEqual([
+      {
+        video_id: "vidPUBLIC01",
+        channel: "main",
+        label: "short1",
+        text: "Text 1",
+        state: "waiting",
+        why: "not approved: approve the comment in the app",
+      },
+    ]);
+    expect(await states("?state=approved")).toEqual([["vidPUBLIC02", "approved"]]);
+    expect(await states("?state=posted")).toEqual([["vidPUBLIC03", "posted"]]);
+    expect((await req("/v1/shorts?state=nope")).status).toBe(400);
+    expect(await list("?video_id=vidOTHERWS1")).toEqual([]);
+    // a text changed after its approval waits again, as the scheduler sees it
+    await env.DB.prepare("UPDATE shorts_comments SET text = 'Edited' WHERE video_id = 'vidPUBLIC02'").run();
+    expect(await list("?state=waiting")).toMatchObject([
+      { video_id: "vidPUBLIC02", text: "Edited", why: "the comment changed after approval: approve again" },
+      { video_id: "vidPUBLIC01" },
+    ]);
+    const item = await req("/v1/items/comment%3AvidPUBLIC01");
+    expect(item.status).toBe(400);
+    expect(((await item.json()) as { error: string }).error).toContain("list_shorts_comments");
+  });
+
   it("an agent sets the texts with plan_add and plan_update; they're what gets posted", async () => {
     const add = {
       kind: "post",
