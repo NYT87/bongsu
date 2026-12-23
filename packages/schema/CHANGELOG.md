@@ -1,5 +1,11 @@
 # @bongsu/schema
 
+## 0.6.1
+
+### Patch Changes
+
+- @bongsu/core@0.14.0
+
 ## 0.6.0
 
 ### Minor Changes

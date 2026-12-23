@@ -1,5 +1,15 @@
 # @bongsu/api
 
+## 0.14.0
+
+### Minor Changes
+
+- 6245c92: Agents can rename a planned item with `plan_update`'s `title`: the name shown in the app changes and the approval stays.
+
+### Patch Changes
+
+- @bongsu/core@0.14.0
+
 ## 0.13.0
 
 ### Minor Changes
