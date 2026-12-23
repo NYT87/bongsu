@@ -253,7 +253,11 @@ export const TOOLS: Tool[] = [
           description:
             "an account id from list_accounts: Instagram for reels and posts, YouTube for videos and Shorts comments",
         },
-        title: { type: "string" },
+        title: {
+          type: "string",
+          description:
+            "the draft's name in the app; the item scheduled from it keeps it. Never published: a YouTube video's title goes in texts.title",
+        },
         caption: { type: "string", description: "for a YouTube video: its description" },
         comment: { type: "string" },
         comment2: { type: "string", description: "a second comment, posted right after the first (optional)" },

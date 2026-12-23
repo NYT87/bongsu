@@ -726,7 +726,7 @@ export async function createDraft(c: OpCtx, body: Record<string, unknown>) {
     "video_id",
     "note",
   ]) {
-    if (body[k] !== undefined) payload[k] = String(body[k]).slice(0, 5000);
+    if (body[k] !== undefined && body[k] !== null) payload[k] = String(body[k]).slice(0, 5000);
   }
   // file ids in the workspace's default media store, in slide order; each must be in the workspace's media
   if (Array.isArray(body.media)) {
