@@ -109,6 +109,10 @@ export function apiRoutes(fetcher: typeof fetch) {
   rest("get", "/v1/notifications", "list_notifications", async (c) => ({ limit: num(q(c, "limit")) }));
   rest("get", "/v1/drafts", "list_drafts", async (c) => ({ status: q(c, "status") }));
   rest("get", "/v1/snippets", "list_snippets", async (c) => ({ account: q(c, "account") }));
+  rest("get", "/v1/shorts", "list_shorts_comments", async (c) => ({
+    video_id: q(c, "video_id"),
+    state: q(c, "state"),
+  }));
   rest("post", "/v1/drafts", "create_draft", body);
   rest("post", "/v1/uploads", "start_upload", body);
   rest("post", "/v1/drafts/:id/withdraw", "withdraw_draft", async (c) => ({ id: c.req.param("id") ?? "" }));
@@ -208,7 +212,7 @@ export function apiRoutes(fetcher: typeof fetch) {
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "bongsu", version: "1.0.0" },
           instructions:
-            "Bongsu publishing scheduler. Start with list_accounts (the workspace's Instagram profiles and YouTube channels) and get_status (today's date and your time zone: dates and times you give and read are in it; times are stored in UTC, and due_at fields and `at` inputs are ISO 8601). Read the queue, items, jobs and notifications; edit the plan (add, reschedule, hold, remove; record manual posts/comments); set the texts it posts (plan_add / plan_update caption, comment, comment2, alt; shorts_add text); read the workspace's snippets (list_snippets); propose drafts; pause publishing in this workspace. Every post needs a person's approval: approving and resuming are for the people with a passkey (the workspace's admins and creators), never an agent key, and a changed text needs a new approval.",
+            "Bongsu publishing scheduler. Start with list_accounts (the workspace's Instagram profiles and YouTube channels) and get_status (today's date and your time zone: dates and times you give and read are in it; times are stored in UTC, and due_at fields and `at` inputs are ISO 8601). Read the queue, items, jobs and notifications; edit the plan (add, reschedule, hold, remove; record manual posts/comments); set the texts it posts (plan_add / plan_update caption, comment, comment2, alt; shorts_add text); read the Shorts comments and whether they're approved (list_shorts_comments) and the workspace's snippets (list_snippets); propose drafts; pause publishing in this workspace. Every post needs a person's approval: approving and resuming are for the people with a passkey (the workspace's admins and creators), never an agent key, and a changed text needs a new approval.",
         });
       case "ping":
         return reply({});

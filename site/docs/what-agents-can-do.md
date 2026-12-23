@@ -8,7 +8,7 @@ passkey, and approving also with their own CLI token ([`bongsu approve`](cli.md)
 
 | Scope | What the agent can do |
 |---|---|
-| `read` | See the accounts, status, queue, items, jobs, notifications, drafts and snippets, and the stats (`get_metrics`, `get_account_metrics`, `list_performance`) |
+| `read` | See the accounts, status, queue, items, jobs, notifications, drafts, Shorts comments (`list_shorts_comments`) and snippets, and the stats (`get_metrics`, `get_account_metrics`, `list_performance`) |
 | `draft` | Propose a draft (`create_draft`), send its media to your storage (`start_upload`), and withdraw any open draft of the workspace (`withdraw_draft`) |
 | `plan` | Add, change and remove plan items and their texts (`plan_add`, `plan_update`, `plan_remove`), add a YouTube Short to the comment list (`shorts_add`), record a post or comment you made by hand (`record_posted`, `record_commented`) |
 | `pause` | Pause publishing (`pause_scheduler`). Resuming is yours |

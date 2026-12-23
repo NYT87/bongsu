@@ -24,6 +24,7 @@ import {
   recordCommented,
   recordPosted,
   setPaused,
+  shortsComments,
   slotMessage,
   slotTaken,
   TextsError,
@@ -379,7 +380,12 @@ export async function exportPlan(c: OpCtx, opts: { texts?: boolean } = {}) {
 export async function item(c: OpCtx, key: string) {
   const tz = await zoneOf(c);
   if (!/^(reel|post):[^/]+\/[^/]+$/.test(key))
-    throw new ApiError(400, 'key must be "reel:<project>/<base>" or "post:<project>/<post dir>"');
+    throw new ApiError(
+      400,
+      key.startsWith("comment:")
+        ? "a Shorts comment isn't a planned item: read it with list_shorts_comments"
+        : 'key must be "reel:<project>/<base>" or "post:<project>/<post dir>"',
+    );
   const i = await getItem(c.env.DB, key, c.caller.workspaceId);
   if (!i) throw new ApiError(404, `${key} isn't planned`);
   const paths = contentPaths(i, (await workspaceSettings(c.env.DB, c.caller.workspaceId)).mediaFolder);
@@ -1139,6 +1145,26 @@ export async function shortsAdd(c: OpCtx, b: Record<string, unknown>) {
     note: text
       ? "The owner approves the comment in the app before it goes out (once the video is public)."
       : `No text given: the scheduler won't comment until it has one, approved by the owner (bongsu texts set, or the app).`,
+  };
+}
+
+const SHORT_STATES = ["waiting", "approved", "posted"] as const;
+
+/** The workspace's Shorts comments, or one video's: the text and whether it waits for approval. */
+export async function listShorts(c: OpCtx, o: { video_id?: string; state?: string }) {
+  const state = SHORT_STATES.find((s) => s === o.state);
+  if (o.state !== undefined && !state) throw new ApiError(400, `state must be one of ${SHORT_STATES.join(", ")}`);
+  const rows = await shortsComments(c.env.DB, c.caller.workspaceId, { video: o.video_id, state });
+  return {
+    comments: rows.map((r) => ({
+      video_id: r.video_id,
+      channel: r.channel,
+      label: r.label,
+      text: r.text,
+      state: r.state,
+      ...(r.why ? { why: r.why } : {}),
+      ...(r.posted_at === null ? {} : { posted_at: iso(r.posted_at) }),
+    })),
   };
 }
 

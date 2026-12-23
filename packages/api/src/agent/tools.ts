@@ -233,6 +233,18 @@ export const TOOLS: Tool[] = [
     run: (c, a) => ops.listDrafts(c, { status: a.status as string | undefined }),
   },
   {
+    name: "list_shorts_comments",
+    scope: "read",
+    description:
+      "The Shorts comments added with shorts_add (the latest 200): each one's text and state, waiting (for a person's approval, or a text: why says which), approved (goes out once the Short is public) or posted. Give video_id for one Short; an empty list means it has no comment.",
+    inputSchema: obj({
+      video_id: { type: "string" },
+      state: { type: "string", enum: ["waiting", "approved", "posted"] },
+    }),
+    run: (c, a) =>
+      ops.listShorts(c, { video_id: a.video_id as string | undefined, state: a.state as string | undefined }),
+  },
+  {
     name: "list_snippets",
     scope: "read",
     description:
