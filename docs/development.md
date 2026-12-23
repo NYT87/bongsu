@@ -199,11 +199,10 @@ weekly updates for npm, the workflows' actions and the Docker base image.
 `pnpm build` and commitlint over the commits of every pull request and push, and the smoke test (`e2e`, its own job
 since it needs a browser); `pr-title.yml` lints the pull request
 title (again when it's edited) as the squashed commit's message, with its ` (#123)`; `release.yml` (above); `pages.yml`
-(the site on GitHub Pages, called by `release.yml` or run by hand); `mirror.yml` (main and the tags to the private GitLab backup, with the
-`GITLAB_DEPLOY_KEY` secret: an SSH deploy key with write access on the GitLab project). None of them deploys an instance.
+(the site on GitHub Pages, called by `release.yml` or run by hand). None of them deploys an instance.
 
 GitHub is the only source: `main` takes squash merges of pull requests, with the `check` and `commitlint` checks
-required (a ruleset), and nothing is pushed to GitLab by hand. The GitLab project keeps the history from before the
+required (a ruleset), and nothing is pushed to GitLab. The GitLab project is an archive: it keeps the history from before the
 public squash on its `private-history` branch and tag; it stays private.
 
 ## Code style and commits

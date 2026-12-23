@@ -78,8 +78,8 @@ Before finishing a change: `pnpm check && pnpm typecheck && pnpm test` pass.
   `cli`, `schema`, `providers`, `docs`, `ci`, `deps`, `release`, `repo` (several: `core,api`). Breaking change:
   `feat(api)!: …` plus a `BREAKING CHANGE:` footer.
 - **GitHub is the source** (`github.com/NYT87/bongsu`): branches, pull requests, issues and releases live there.
-  `main` takes only squash merges of pull requests (the ruleset), and `.github/workflows/mirror.yml` copies it to the
-  private GitLab project, a backup that also keeps the history from before the public squash. Never push to GitLab.
+  `main` takes only squash merges of pull requests (the ruleset). The private GitLab project is an archive: it keeps the
+  history from before the public squash and gets no updates. Never push to GitLab.
 - **Issues:** every roadmap task is a GitHub issue (milestone = phase, label `phase-<n>`, `needs-owner` when it waits
   for the owner). Reference it in the commit body (`Refs #36`) and close it from the pull request description
   (`Closes #36`); tick the matching box in `docs/PLAN.md` too. Issue numbers before the move are GitLab's.
