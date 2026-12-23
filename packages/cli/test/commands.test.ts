@@ -403,6 +403,36 @@ describe("texts", () => {
   });
 });
 
+describe("rename", () => {
+  const key = "reel:demo/one";
+  const run = async (args: string[], answer: object = { key, title: "Tram 28", approved: true }) => {
+    const f = fakeCtx({ config, responses: { "POST /v1/plan/update": answer } });
+    return { code: await main(["rename", ...args], f.ctx), out: f.out.join(""), err: f.err.join(""), calls: f.calls };
+  };
+
+  it("sets the name the app shows, and --clear removes it", async () => {
+    const set = await run([key, "Tram 28"]);
+    expect([set.code, set.out]).toEqual([0, `renamed ${key} to Tram 28\n`]);
+    expect(set.calls[0].body).toEqual({ key, title: "Tram 28" });
+    const cleared = await run([key, "--clear"], { key, title: null });
+    expect([cleared.code, cleared.out]).toEqual([0, `cleared the name of ${key}\n`]);
+    expect(cleared.calls[0].body).toEqual({ key, title: null });
+  });
+
+  it("sends nothing without a name, with an unquoted one, or with a name and --clear", async () => {
+    for (const args of [[], [key], [key, " "], [key, "Tram", "28"], [key, "Tram", "--clear"]]) {
+      const r = await run(args);
+      expect([r.code, r.calls.length], args.join(" ")).toEqual([2, 0]);
+    }
+  });
+
+  it("says so when the instance is too old to rename", async () => {
+    const r = await run([key, "Tram 28"], { key, approved: true });
+    expect([r.code, r.out]).toEqual([1, ""]);
+    expect(r.err).toContain("update it");
+  });
+});
+
 describe("approve", () => {
   const key = "reel:demo/one";
   const route = `GET /v1/approve/${encodeURIComponent(key)}`;
