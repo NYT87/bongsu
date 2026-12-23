@@ -1,7 +1,7 @@
 # Bongsu: implementation plan
 
-Status: public on GitHub (https://github.com/NYT87/bongsu) since 2026-11-02; the private GitLab project is a mirror
-that keeps the history from before then. Decisions D1–D3 made: name **Bongsu**, MIT, private on GitLab until the
+Status: public on GitHub (https://github.com/NYT87/bongsu) since 2026-11-02; the private GitLab project is an
+archive that keeps the history from before then. Decisions D1–D3 made: name **Bongsu**, MIT, private on GitLab until the
 public release on GitHub.
 
 Goal: a standalone, open-source publishing scheduler that anyone can deploy for their own accounts, built from a
@@ -746,7 +746,7 @@ of the project (2.6).
         must be spelt as GitHub does (`NYT87/bongsu`). The release step marks the CLI's release as Latest.
   - [x] GitHub is the source (2026-11-03): issues and pull requests there, `main` mirrored to the private GitLab
         project (`mirror.yml`), whose `private-history` keeps the earlier history; `.gitlab-ci.yml`, `.gitlab/` and
-        `changesets-gitlab` removed.
+        `changesets-gitlab` removed. The mirror was removed on 2026-12-23: GitLab is an archive now.
 - [x] First public version tagged (the changesets gathered until then): 0.2.0 on 2026-11-03, `bongsu` on npm with
       provenance and `ghcr.io/nyt87/bongsu` (public; the Docker guide can use it through `BONGSU_IMAGE`). 0.1.0, the
       hand-published one, is deprecated.
