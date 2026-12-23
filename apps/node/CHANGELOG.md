@@ -1,5 +1,14 @@
 # @bongsu/node
 
+## 0.6.9
+
+### Patch Changes
+
+- Updated dependencies [6245c92]
+  - @bongsu/api@0.14.0
+  - @bongsu/core@0.14.0
+  - @bongsu/schema@0.6.1
+
 ## 0.6.8
 
 ### Patch Changes
