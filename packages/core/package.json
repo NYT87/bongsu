@@ -17,7 +17,7 @@
     "aws4fetch": "^1.0.20"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.6.3",
+    "@electric-sql/pglite": "0.6.4",
     "@types/node": "22.20.8",
     "typescript": "7.1.2",
     "vitest": "4.1.12"
