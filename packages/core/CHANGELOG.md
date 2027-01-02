@@ -1,5 +1,14 @@
 # @bongsu/core
 
+## 0.15.0
+
+### Minor Changes
+
+- 9195441: Agents can read Shorts comments back with `list_shorts_comments`: each one's text and whether it is waiting for approval, approved or posted.
+- 7044eda: Trial Reels are available from 200 followers (Instagram's minimum for professional accounts), not 1,000, and an account that gets there after connecting no longer needs a reconnect. They stay off on such an account until you turn them on.
+  
+  The dashboard's **Trial Reels by default** now wins over that minimum: you can turn it on for an account with fewer followers, though Instagram may refuse its Trial Reels.
+
 ## 0.14.0
 
 No changes in this release.
