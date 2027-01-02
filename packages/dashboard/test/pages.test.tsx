@@ -634,7 +634,7 @@ describe("Accounts: a card per account, with its platform's settings", () => {
         ],
         accounts: [
           account("demo_travel", "instagram", {
-            trialReels: { capable: true, on: false },
+            trialReels: { eligible: false, on: false },
             captionRules: { ...rules, defaults: rules },
           }),
           account("demo_vlogs", "youtube", { youtube: { madeForKids: null, category: null } }),
@@ -650,7 +650,10 @@ describe("Accounts: a card per account, with its platform's settings", () => {
     fakeApi(routes);
     open("accounts");
     const instagram = within(await card("demo_travel"));
-    expect(instagram.getByLabelText(/^Trial Reels by default/)).toBeTruthy();
+    // below Instagram's minimum: said, but still the owner's to turn on
+    const trial = instagram.getByLabelText(/^Trial Reels by default/) as HTMLInputElement;
+    expect(trial.disabled).toBe(false);
+    expect(instagram.getByText(/Instagram asks for 200 followers/)).toBeTruthy();
     expect(instagram.getByLabelText("Hashtags max")).toBeTruthy();
     expect(instagram.queryByLabelText("Category")).toBeNull();
     const youtube = within(await card("demo_vlogs"));

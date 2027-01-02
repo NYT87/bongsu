@@ -159,10 +159,17 @@ export const youtubeAccounts = (db: Db, workspaceId?: string) => listAccounts(db
 /** Every workspace's active accounts on a platform, but the archived workspaces': the scheduler's sampling runs. */
 export const workingAccounts = (db: Db, platform: PlatformId) => listAccounts(db, { platform, working: true });
 
-/** Trial Reels are possible here (Instagram requires a follower minimum). */
-export const trialCapable = (a: Account) => a.capabilities.trialReels === true;
-/** The account's Trial Reels default: on until the owner turns it off, where possible at all. */
+/** Instagram's follower minimum for Trial Reels is met, as of the last count. */
+export const trialEligible = (a: Pick<Account, "capabilities">) => a.capabilities.trialReels === true;
+/** Trial Reels are possible here: the minimum is met, or the owner turned them on anyway (their choice wins). */
+export const trialCapable = (a: Account) => trialEligible(a) || a.settings.trialReels === true;
+/** The account's Trial Reels default: the owner's choice, else on where the minimum is met. */
 export const trialDefaultOn = (a: Account) => trialCapable(a) && a.settings.trialReels !== false;
+
+/** An account's settings once its follower count is checked again. Becoming eligible turns the default off unless the
+ *  owner chose: it must not add trial copies nobody asked for, or void approvals given without one. */
+export const settingsOnTrialCheck = (a: Pick<Account, "capabilities" | "settings">, eligible: boolean) =>
+  eligible && !trialEligible(a) ? { trialReels: false, ...a.settings } : a.settings;
 
 /** The Composio connected-account id that posts for this account. */
 export const composioRef = (a: Account) => (a.connection?.provider === "composio" ? a.connection.externalRef : null);
