@@ -8,8 +8,8 @@ import {
   captionRules,
   listAccounts,
   setAccountSettings,
-  trialCapable,
   trialDefaultOn,
+  trialEligible,
   youtubeAccounts,
 } from "@bongsu/core/accounts";
 import { auditDetail, noEmail } from "@bongsu/core/audit-safe";
@@ -1471,7 +1471,7 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
               status: a.connection.status,
             }
           : null,
-        trialReels: platform(a.platform)?.features.trial ? { capable: trialCapable(a), on: trialDefaultOn(a) } : null,
+        trialReels: platform(a.platform)?.features.trial ? { eligible: trialEligible(a), on: trialDefaultOn(a) } : null,
         captionRules: accountCaptionRules(a),
         followUp: followUpRule(a),
         youtube: accountYoutube(a),
@@ -1487,7 +1487,8 @@ export function adminRoutes(fetcher: typeof fetch, verifiers: Verifiers = realVe
       const acc = accounts.find((a) => a.id === id);
       if (!acc) throw new AdminError(404, "no such account");
       if ("trialReels" in b) {
-        if (!trialCapable(acc)) throw new AdminError(409, "Trial Reels aren't possible on this account yet");
+        // the owner's choice wins over Instagram's follower minimum
+        if (!platform(acc.platform)?.features.trial) throw new AdminError(409, "this account has no Trial Reels");
         await setAccountSettings(c.env.DB, id, { trialReels: !!b.trialReels }, nowS());
       }
       if ("captionRules" in b) {

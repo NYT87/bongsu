@@ -17,9 +17,9 @@
     "@bongsu/api": "workspace:*",
     "@bongsu/core": "workspace:*",
     "@bongsu/schema": "workspace:*",
-    "@hono/node-server": "2.1.13",
+    "@hono/node-server": "2.2.0",
     "better-sqlite3": "13.2.0",
-    "nodemailer": "10.6.7",
+    "nodemailer": "10.6.11",
     "postgres": "3.4.11"
   },
   "devDependencies": {

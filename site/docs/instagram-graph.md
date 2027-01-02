@@ -97,7 +97,9 @@ In development mode, only Instagram accounts with a role on the app can be conne
 What Bongsu does with it: it exchanges the code for a long-lived token (60 days), asks Instagram which account it
 belongs to, and creates the account (or finds the one it already has, by its Instagram user id: an account posting
 through Composio switches to the new connection and keeps its plan, approvals and history). Trial Reels are switched
-on for accounts with 1,000 followers or more. The token is renewed every week; **Reconnect** on the Connections page
+on for a new account with 200 followers or more (Instagram's minimum for professional accounts). An account that gets
+there later is noticed by the daily follower count, without reconnecting: Trial Reels become available and stay off
+until you turn on **Trial Reels by default** on the dashboard's Accounts page or choose one for a Reel. The token is renewed every week; **Reconnect** on the Connections page
 makes a new one if it's ever refused.
 
 ### Or paste a token
