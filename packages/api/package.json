@@ -14,7 +14,7 @@
   "dependencies": {
     "@bongsu/core": "workspace:*",
     "@simplewebauthn/server": "14.2.1",
-    "hono": "4.13.27"
+    "hono": "4.13.28"
   },
   "devDependencies": {
     "typescript": "7.1.2"
