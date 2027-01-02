@@ -159,8 +159,9 @@ export async function refreshGraphToken(fetcher: typeof fetch, token: string, no
 
 const OAUTH_TOKEN = "https://api.instagram.com/oauth/access_token";
 const EXCHANGE = "https://graph.instagram.com/access_token";
-/** Trial Reels need a professional account with this many followers (Instagram's rule for the feature). */
-export const TRIAL_MIN_FOLLOWERS = 1000;
+/** Trial Reels need a professional account with this many followers (https://help.instagram.com/1013292530224018;
+ *  its 1,000 is for personal accounts, which can't publish through the API). */
+export const TRIAL_MIN_FOLLOWERS = 200;
 
 /** The account behind a token, as a connection's grant: the token (long-lived) and the one account it reaches. */
 export async function instagramGrant(fetcher: typeof fetch, creds: GraphCredentials): Promise<Grant> {

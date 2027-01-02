@@ -2,7 +2,9 @@
 // and the one-time backfill from the nightly snapshots.
 import { env } from "cloudflare:workers";
 import { sampleAccounts } from "@bongsu/core/account-metrics";
+import { setAccountSettings } from "@bongsu/core/accounts";
 import { ACCOUNT_BACKFILL_PER_RUN, ACCOUNTS_PER_RUN } from "@bongsu/core/constants";
+import { trialDefault } from "@bongsu/core/data";
 import { zoneToUnix } from "@bongsu/core/formats/time";
 import { callerZone } from "@bongsu/core/workspaces";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -95,6 +97,39 @@ describe("the account sampler", () => {
       await archive(null);
       await env.DB.prepare("UPDATE workspace_settings SET paused = NULL WHERE workspace_id = 'default'").run();
     }
+  });
+});
+
+describe("Trial Reels eligibility", () => {
+  const sampleAt = async (followers: number | null, day: number) => {
+    w.composio.INSTAGRAM_GET_USER_INFO = (a) => ({ id: a.ig_user_id, username: "x", followers_count: followers });
+    await run(at(day * 24));
+    await run(at(day * 24 + 0.25));
+  };
+  const trial = (id: string) => trialDefault(env.DB, id, "default");
+
+  it("follows the daily count, and stays off until the owner turns it on", async () => {
+    await sampleAt(199, 0);
+    expect(await trial("demo_travel")).toEqual({ capable: false, on: false });
+    await sampleAt(200, 1);
+    expect(await trial("demo_travel")).toEqual({ capable: true, on: false });
+    await setAccountSettings(env.DB, "demo_travel", { trialReels: true }, s(at(25)));
+    await sampleAt(201, 2);
+    expect(await trial("demo_travel")).toEqual({ capable: true, on: true });
+  });
+
+  it("an eligible account that drops below for a while gets its default back", async () => {
+    expect(await trial("demo_running")).toEqual({ capable: true, on: true });
+    await sampleAt(199, 0);
+    expect(await trial("demo_running")).toEqual({ capable: false, on: false });
+    await sampleAt(200, 1);
+    expect(await trial("demo_running")).toEqual({ capable: true, on: true });
+  });
+
+  it("a count Instagram doesn't give changes nothing", async () => {
+    await sampleAt(null, 0);
+    expect((await rows()).find((x) => x.account === "demo_running")?.followers).toBeNull();
+    expect(await trial("demo_running")).toEqual({ capable: true, on: true });
   });
 });
 

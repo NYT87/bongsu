@@ -5,7 +5,7 @@ import { adminRoutes } from "@bongsu/api/dashboard/routes";
 import { appRoutes } from "@bongsu/api/pwa/routes";
 import { createSession, setSessionWorkspace } from "@bongsu/api/pwa/session";
 import type { Verifiers } from "@bongsu/api/pwa/webauthn";
-import { connectionSecret, listAccounts } from "@bongsu/core/accounts";
+import { connectionSecret, listAccounts, trialDefaultOn } from "@bongsu/core/accounts";
 import { removeWorkspaceOAuthApp, saveWorkspaceOAuthApp } from "@bongsu/core/connections";
 import type { Env } from "@bongsu/core/env";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -172,6 +172,7 @@ describe("Connect Instagram (Instagram Login)", () => {
     const a = (await listAccounts(env.DB, { all: true })).find((x) => x.id === "demo_cycling")!;
     expect(a.connection?.provider).toBe("instagram");
     expect(a.capabilities.trialReels).toBe(true); // 1200 followers
+    expect(trialDefaultOn(a)).toBe(false); // it wasn't possible before: the owner turns it on
     const creds = JSON.parse((await connectionSecret(e, a.connection))!);
     expect(creds.access_token).toBe("ig-long");
     const c = await env.DB.prepare("SELECT credentials, expires_at, status FROM connections WHERE id = ?1")
@@ -482,6 +483,21 @@ describe("Connect through Composio", () => {
     const a = (await listAccounts(env.DB, { all: true })).find((x) => x.id === "new_account")!;
     expect(a.connection).toMatchObject({ provider: "composio", externalRef: "ca_new", credentials: null });
     expect(a.capabilities.trialReels).toBe(false);
+  });
+
+  it.each([
+    [199, false],
+    [200, true],
+  ])("a new account with %i followers: Trial Reels %s", async (followers, on) => {
+    w.composio.INSTAGRAM_GET_USER_INFO = () => ({
+      id: `178414000000${followers}`,
+      username: `new_${followers}`,
+      followers_count: followers,
+    });
+    expect((await call("/admin-api/connect/composio/paste", { value: `ca_${followers}` })).status).toBe(200);
+    const a = (await listAccounts(env.DB, { all: true })).find((x) => x.id === `new_${followers}`)!;
+    expect(a.capabilities.trialReels).toBe(on);
+    expect(trialDefaultOn(a)).toBe(on);
   });
 });
 

@@ -164,6 +164,17 @@ export const trialCapable = (a: Account) => a.capabilities.trialReels === true;
 /** The account's Trial Reels default: on until the owner turns it off, where possible at all. */
 export const trialDefaultOn = (a: Account) => trialCapable(a) && a.settings.trialReels !== false;
 
+/** An account's capabilities and settings once Instagram allows Trial Reels here or no longer does. A change keeps what
+ *  the account's Reels did until now, unless the owner chose: becoming eligible must not add trial copies nobody asked
+ *  for (or void approvals given without one), and dropping below the minimum for a while must not lose the default. */
+export const withTrialCapable = (a: Pick<Account, "capabilities" | "settings">, capable: boolean) => {
+  const was = a.capabilities.trialReels === true;
+  return {
+    capabilities: { ...a.capabilities, trialReels: capable },
+    settings: capable === was ? a.settings : { trialReels: was, ...a.settings },
+  };
+};
+
 /** The Composio connected-account id that posts for this account. */
 export const composioRef = (a: Account) => (a.connection?.provider === "composio" ? a.connection.externalRef : null);
 

@@ -3,7 +3,7 @@
 // verifier server side (oauth_states, single use), and a finished flow's grant becomes a connection (credentials
 // encrypted with ENCRYPTION_KEY) plus the accounts it reaches: existing rows are found again by their platform id, so a
 // reconnect keeps each account's plan and settings. Providers only supply the exchange (providers/index.ts).
-import { listAccounts } from "./accounts";
+import { listAccounts, withTrialCapable } from "./accounts";
 import { decryptSecret, encryptSecret } from "./crypto";
 import type { Db, DbStatement } from "./db";
 import type { Env } from "./env";
@@ -502,11 +502,13 @@ export async function saveGrant(
   for (const d of g.accounts) {
     const a = match(d);
     if (a) {
+      const trial = d.capabilities?.trialReels;
+      const settings = typeof trial === "boolean" ? withTrialCapable(a, trial).settings : a.settings;
       writes.push(
         db
           .prepare(
             `UPDATE accounts SET handle = ?1, display_name = COALESCE(?2, display_name), external_id = ?3,
-             connection_id = ?4, capabilities = ?5, updated_at = ?6 WHERE id = ?7`,
+             connection_id = ?4, capabilities = ?5, settings = ?6, updated_at = ?7 WHERE id = ?8`,
           )
           .bind(
             d.handle,
@@ -514,6 +516,7 @@ export async function saveGrant(
             d.externalId,
             id,
             JSON.stringify({ ...a.capabilities, ...d.capabilities }),
+            JSON.stringify(settings),
             nowS,
             a.id,
           ),
