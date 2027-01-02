@@ -1,5 +1,5 @@
 ---
-"bongsu": patch
+"bongsu": minor
 ---
 
 Trial Reels are available from 200 followers (Instagram's minimum for professional accounts), not 1,000, and an account that gets there after connecting no longer needs a reconnect. They stay off on such an account until you turn them on.
