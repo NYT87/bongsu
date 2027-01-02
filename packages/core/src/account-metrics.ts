@@ -2,7 +2,7 @@
 // channel's subscriber count become an account_metrics row, a few accounts per inbox run, for every workspace. The
 // nightly snapshots (imported from the earlier collector) backfill it once per workspace, so the channel page's
 // chart starts with their history.
-import { type Account, findAccount, listAccounts, trialCapable, withTrialCapable } from "./accounts";
+import { type Account, findAccount, listAccounts, settingsOnTrialCheck, trialEligible } from "./accounts";
 import { BudgetSpent, canAfford, type StepDeps } from "./budget";
 import {
   ACCOUNT_BACKFILL_PER_RUN,
@@ -16,7 +16,7 @@ import type { Env } from "./env";
 import { zoneToUnix } from "./formats/time";
 import { settingsLike } from "./metrics";
 import { providerFor } from "./providers/index";
-import { TRIAL_MIN_FOLLOWERS } from "./providers/instagram-graph";
+import { trialCheck } from "./providers/instagram-graph";
 import { YouTubeProvider } from "./providers/youtube";
 import { callerZone } from "./workspaces";
 
@@ -34,14 +34,14 @@ async function followersOf(env: Env, fetcher: typeof fetch, a: Account): Promise
 }
 
 /** Trial Reels follow the day's count, so an account that passes the minimum needs no reconnect. */
-async function updateTrialCapable(env: Env, a: Account, followers: number | null, nowS: number) {
-  if (a.platform !== "instagram" || followers === null) return;
-  const capable = followers >= TRIAL_MIN_FOLLOWERS;
-  if (capable === trialCapable(a)) return;
+async function updateTrialEligible(env: Env, a: Account, followers: number | null, nowS: number) {
+  const { trialReels } = trialCheck(followers);
+  if (a.platform !== "instagram" || trialReels === undefined || trialReels === trialEligible(a)) return;
   // read again: the owner may have changed a setting since the run listed its accounts
   const now = await findAccount(env.DB, a.id, a.workspaceId);
   if (!now) return;
-  const { capabilities, settings } = withTrialCapable(now, capable);
+  const capabilities = { ...now.capabilities, trialReels };
+  const settings = settingsOnTrialCheck(now, trialReels);
   await env.DB.prepare("UPDATE accounts SET capabilities = ?1, settings = ?2, updated_at = ?3 WHERE id = ?4")
     .bind(JSON.stringify(capabilities), JSON.stringify(settings), nowS, a.id)
     .run();
@@ -169,7 +169,7 @@ export async function sampleAccounts(env: Env, deps: StepDeps): Promise<{ sample
     attempts++;
     try {
       const followers = await followersOf(env, deps.fetch, a);
-      await updateTrialCapable(env, a, followers, nowS);
+      await updateTrialEligible(env, a, followers, nowS);
       await env.DB.prepare(
         "INSERT INTO account_metrics (account, platform, taken_at, followers, workspace_id) VALUES (?1, ?2, ?3, ?4, ?5)",
       )

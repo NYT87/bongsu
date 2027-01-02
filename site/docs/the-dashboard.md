@@ -114,9 +114,10 @@ set it first, as the [deploy guide](deploy-cloudflare.md) says.
 Each connected account or channel has a card with its name, status and connection, and the settings its platform has:
 
 - **Publishes** says what Bongsu can do with it: Reels, posts and so on for Instagram, and **Trial Reels** when the
-  account is set up for them.
+  account has enough followers or you turned them on.
 - **Trial Reels by default** (Instagram) says whether the account's Reels start as Trial Reels, shown to non-followers first; each
-  Reel can still choose regular, Trial Reel only, or both. It reads "Not available yet" for an account that can't post them. See
+  Reel can still choose regular, Trial Reel only, or both. Your choice wins over Instagram's minimum of
+  200 followers: under it you can still turn this on, but Instagram may refuse the Trial Reels. See
   [Instagram through Composio](instagram-composio.md) for the limit.
 - **Caption checks** (Instagram) holds the account's own rules: **Hashtags max**, **First line chars** and **Language checks**. See
   [Captions and checks](captions-and-checks.md).

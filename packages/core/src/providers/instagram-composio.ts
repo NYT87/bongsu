@@ -11,7 +11,7 @@ import {
   readPosts,
   refusesLocation,
 } from "./instagram";
-import { TRIAL_MIN_FOLLOWERS } from "./instagram-graph";
+import { trialCheck } from "./instagram-graph";
 import type { Grant } from "./types";
 
 export class ComposioInstagram implements InstagramApi {
@@ -150,7 +150,7 @@ export async function composioGrant(
         platform: "instagram",
         handle: me.username,
         externalId: me.id,
-        capabilities: { trialReels: (me.followers ?? 0) >= TRIAL_MIN_FOLLOWERS },
+        capabilities: trialCheck(me.followers),
       },
     ],
   };

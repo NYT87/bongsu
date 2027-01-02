@@ -161,7 +161,10 @@ const OAUTH_TOKEN = "https://api.instagram.com/oauth/access_token";
 const EXCHANGE = "https://graph.instagram.com/access_token";
 /** Trial Reels need a professional account with this many followers (https://help.instagram.com/1013292530224018;
  *  its 1,000 is for personal accounts, which can't publish through the API). */
-export const TRIAL_MIN_FOLLOWERS = 200;
+const TRIAL_MIN_FOLLOWERS = 200;
+/** What a follower count says about Trial Reels: nothing when Instagram didn't give one. */
+export const trialCheck = (followers: number | null): { trialReels?: boolean } =>
+  followers === null ? {} : { trialReels: followers >= TRIAL_MIN_FOLLOWERS };
 
 /** The account behind a token, as a connection's grant: the token (long-lived) and the one account it reaches. */
 export async function instagramGrant(fetcher: typeof fetch, creds: GraphCredentials): Promise<Grant> {
@@ -176,7 +179,7 @@ export async function instagramGrant(fetcher: typeof fetch, creds: GraphCredenti
         platform: "instagram",
         handle: me.username,
         externalId: me.id,
-        capabilities: { trialReels: (me.followers ?? 0) >= TRIAL_MIN_FOLLOWERS },
+        capabilities: trialCheck(me.followers),
       },
     ],
   };

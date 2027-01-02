@@ -6,7 +6,7 @@ import { adminRoutes, FRESH_S } from "@bongsu/api/dashboard/routes";
 import { appRoutes } from "@bongsu/api/pwa/routes";
 import { createSession } from "@bongsu/api/pwa/session";
 import type { Verifiers } from "@bongsu/api/pwa/webauthn";
-import { addApproval } from "@bongsu/core/data";
+import { addApproval, trialDefault } from "@bongsu/core/data";
 import type { Env } from "@bongsu/core/env";
 import { sha256Hex } from "@bongsu/core/formats/approved";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -461,17 +461,24 @@ describe("signed in", () => {
 
   it("accounts, settings, connections and the audit log", async () => {
     const a = (await call("/admin-api/accounts")).json.accounts as { id: string; trialReels: unknown }[];
-    expect(a.find((x) => x.id === "demo_running")?.trialReels).toEqual({ capable: true, on: true });
+    expect(a.find((x) => x.id === "demo_running")?.trialReels).toEqual({ eligible: true, on: true });
     expect((await call("/admin-api/accounts/demo_running", { trialReels: false, name: "Running" })).status).toBe(200);
     expect(
       ((await call("/admin-api/accounts")).json.accounts as { id: string; trialReels: unknown; name: string }[]).find(
         (x) => x.id === "demo_running",
       ),
     ).toMatchObject({
-      trialReels: { capable: true, on: false },
+      trialReels: { eligible: true, on: false },
       name: "Running",
     });
-    expect((await call("/admin-api/accounts/demo_travel", { trialReels: true })).status).toBe(409); // not possible there
+    // below the follower minimum the owner can still turn them on, and off again; a channel has none
+    for (const on of [true, false]) {
+      expect((await call("/admin-api/accounts/demo_travel", { trialReels: on })).status).toBe(200);
+      const now = (await call("/admin-api/accounts")).json.accounts as { id: string; trialReels: unknown }[];
+      expect(now.find((x) => x.id === "demo_travel")?.trialReels).toEqual({ eligible: false, on });
+      expect(await trialDefault(env.DB, "demo_travel", "default")).toEqual({ capable: on, on });
+    }
+    expect((await call("/admin-api/accounts/main", { trialReels: true })).status).toBe(409);
     expect((await call("/admin-api/settings", { timezone: "Mars/Base" })).status).toBe(400);
     expect((await call("/admin-api/settings", { timezone: "Europe/Madrid", digestHour: 7 })).status).toBe(200);
     expect((await call("/admin-api/settings")).json).toMatchObject({ timezone: "Europe/Madrid", digestHour: 7 });

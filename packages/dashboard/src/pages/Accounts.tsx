@@ -16,7 +16,7 @@ interface Account {
   name: string;
   status: string;
   connection: { id: string; provider: string; label: string | null; status: string } | null;
-  trialReels: { capable: boolean; on: boolean } | null;
+  trialReels: { eligible: boolean; on: boolean } | null;
   captionRules: (LintRules & { defaults: LintRules }) | null;
   youtube: { madeForKids: boolean | null; category: string | null } | null;
   followUp: FollowUp | null;
@@ -144,12 +144,11 @@ function InstagramSettings({ account: a, save }: { account: Account; save: Save 
           <Choice
             label="Trial Reels by default"
             hint={
-              a.trialReels.capable
+              a.trialReels.eligible
                 ? "Reels are shown to non-followers first. Each one can still change it."
-                : "Not available yet on this account."
+                : "Instagram asks for 200 followers, which the last check didn't find here. You can turn this on anyway, but Instagram may refuse the Trial Reels."
             }
             checked={a.trialReels.on}
-            disabled={!a.trialReels.capable}
             onChange={(trialReels) => save({ trialReels })}
           />
         </section>
@@ -365,10 +364,10 @@ const SETTINGS: Record<string, ComponentType<{ account: Account; save: Save }>> 
   youtube: YoutubeSettings,
 };
 
-/** What Bongsu can do with an account: its platform's formats, plus Trial Reels once the account qualifies. */
+/** What Bongsu can do with an account: its platform's formats, plus Trial Reels once the account qualifies or they were turned on anyway. */
 function capabilities(a: Account, p?: PlatformInfo) {
   const can = p?.formats.map((f) => f.plural) ?? [];
-  if (a.trialReels?.capable) can.push("Trial Reels");
+  if (a.trialReels?.eligible || a.trialReels?.on) can.push("Trial Reels");
   if (!can.length && p?.features.comments) can.push("Comments on posts made elsewhere");
   return can.join(", ") || "—";
 }

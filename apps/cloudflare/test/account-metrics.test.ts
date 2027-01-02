@@ -118,12 +118,23 @@ describe("Trial Reels eligibility", () => {
     expect(await trial("demo_travel")).toEqual({ capable: true, on: true });
   });
 
-  it("an eligible account that drops below for a while gets its default back", async () => {
+  it("the owner's choice wins over the count, both ways", async () => {
+    await setAccountSettings(env.DB, "demo_travel", { trialReels: true }, s(T0));
+    await setAccountSettings(env.DB, "demo_running", { trialReels: false }, s(T0));
+    await sampleAt(199, 0);
+    expect(await trial("demo_travel")).toEqual({ capable: true, on: true });
+    expect(await trial("demo_running")).toEqual({ capable: false, on: false });
+    await sampleAt(200, 1);
+    expect(await trial("demo_travel")).toEqual({ capable: true, on: true });
+    expect(await trial("demo_running")).toEqual({ capable: true, on: false });
+  });
+
+  it("an account that drops below the minimum loses them, and they stay off when it's back", async () => {
     expect(await trial("demo_running")).toEqual({ capable: true, on: true });
     await sampleAt(199, 0);
     expect(await trial("demo_running")).toEqual({ capable: false, on: false });
     await sampleAt(200, 1);
-    expect(await trial("demo_running")).toEqual({ capable: true, on: true });
+    expect(await trial("demo_running")).toEqual({ capable: true, on: false });
   });
 
   it("a count Instagram doesn't give changes nothing", async () => {

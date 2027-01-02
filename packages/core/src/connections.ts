@@ -3,7 +3,7 @@
 // verifier server side (oauth_states, single use), and a finished flow's grant becomes a connection (credentials
 // encrypted with ENCRYPTION_KEY) plus the accounts it reaches: existing rows are found again by their platform id, so a
 // reconnect keeps each account's plan and settings. Providers only supply the exchange (providers/index.ts).
-import { listAccounts, withTrialCapable } from "./accounts";
+import { listAccounts, settingsOnTrialCheck } from "./accounts";
 import { decryptSecret, encryptSecret } from "./crypto";
 import type { Db, DbStatement } from "./db";
 import type { Env } from "./env";
@@ -503,7 +503,7 @@ export async function saveGrant(
     const a = match(d);
     if (a) {
       const trial = d.capabilities?.trialReels;
-      const settings = typeof trial === "boolean" ? withTrialCapable(a, trial).settings : a.settings;
+      const settings = typeof trial === "boolean" ? settingsOnTrialCheck(a, trial) : a.settings;
       writes.push(
         db
           .prepare(

@@ -33,7 +33,7 @@ INSERT INTO accounts (id, workspace_id, platform, handle, display_name, connecti
 |---|---|
 | `accounts.id` | the account's key in the plan (`plan_items.account`, `shorts_comments.channel`); for Instagram, use the username |
 | `accounts.external_id` | the Instagram user id / the YouTube channel id |
-| `accounts.capabilities` | what the platform allows, e.g. `{"trialReels": true}` (Instagram requires 200 followers for Trial Reels; updated from the daily follower count) |
+| `accounts.capabilities` | what the platform allows, e.g. `{"trialReels": true}` (Instagram requires 200 followers for Trial Reels; updated from the daily follower count; the owner's choice in `settings` wins over it) |
 | `accounts.settings` | the owner's choices, e.g. the Trial Reels default (set in the dashboard's Accounts page) |
 | `accounts.status` | `active` or `disabled` (disabled accounts get nothing published) |
 | `connections.provider` | `instagram` (Instagram's own API, [instagram-graph.md](instagram-graph.md)), `composio`, `youtube` |
