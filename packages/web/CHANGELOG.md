@@ -1,5 +1,13 @@
 # @bongsu/web
 
+## 0.15.0
+
+### Patch Changes
+
+- Updated dependencies [9195441]
+- Updated dependencies [7044eda]
+  - @bongsu/core@0.15.0
+
 ## 0.14.0
 
 ### Patch Changes
